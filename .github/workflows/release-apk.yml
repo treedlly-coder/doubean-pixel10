@@ -53,13 +53,20 @@ jobs:
           echo "Detected Doubean v${VERSION_NAME} (${VERSION_CODE})"
 
       - name: Decode persistent release signing keystore
-        if: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
         run: |
-          echo "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | base64 --decode > "${{ runner.temp }}/release.keystore"
+          if [ -n "${SIGNING_KEYSTORE_BASE64}" ]; then
+            KEYSTORE_FILE="${RUNNER_TEMP}/release.keystore"
+            printf '%s' "${SIGNING_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_FILE}"
+            echo "SIGNING_KEYSTORE_PATH=${KEYSTORE_FILE}" >> "$GITHUB_ENV"
+          else
+            echo "ERROR: SIGNING_KEYSTORE_BASE64 secret is missing!"
+            exit 1
+          fi
 
       - name: Build Release APK
         env:
-          SIGNING_KEYSTORE_PATH: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' && format('{0}/release.keystore', runner.temp) || '' }}
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
