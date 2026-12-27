@@ -2,8 +2,10 @@ package com.github.bumblebee202111.doubean.core.network.model.subject
 
 import com.github.bumblebee202111.doubean.core.network.model.NetworkRating
 import com.github.bumblebee202111.doubean.core.network.model.fangorns.NetworkPic
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 
 @Serializable
 data class NetworkSimpleCelebrity(
@@ -35,6 +37,7 @@ data class NetworkCreditList(
     val total: Int? = null,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class NetworkVendor(
     val id: String = "",
@@ -42,7 +45,8 @@ data class NetworkVendor(
     val url: String = "",
     val uri: String = "",
     val icon: String = "",
-    @SerialName("gray_icon")
+    @SerialName("grey_icon")
+    @JsonNames("gray_icon")
     val grayIcon: String = "",
     @SerialName("payment_desc")
     val paymentDesc: String = "",

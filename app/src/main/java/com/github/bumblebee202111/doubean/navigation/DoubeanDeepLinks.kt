@@ -107,14 +107,6 @@ private val doubeanDeepLinkMatchers: List<DeepLinkMatcher<NavKey, *>> = listOf(
         "https://m.douban.com/personage/{subjectId}".toUri(),
         serializer<ElessarSubjectNavKey>()
     ),
-    UriDeepLinkMatcher(
-        "https://movie.douban.com/celebrity/{subjectId}".toUri(),
-        serializer<ElessarSubjectNavKey>()
-    ),
-    UriDeepLinkMatcher(
-        "https://book.douban.com/author/{subjectId}".toUri(),
-        serializer<ElessarSubjectNavKey>()
-    ),
 
     UriDeepLinkMatcher(
         "douban://douban.com/account/verify_phone?user_id={userId}".toUri(),

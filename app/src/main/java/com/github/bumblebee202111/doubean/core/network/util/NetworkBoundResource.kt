@@ -1,6 +1,7 @@
 package com.github.bumblebee202111.doubean.core.network.util
 
 import android.util.Log
+import com.github.bumblebee202111.doubean.BuildConfig
 import com.github.bumblebee202111.doubean.model.CachedAppResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -36,11 +37,15 @@ fun <NetworkR : Any, DbEntity : Any, Domain : Any> networkBoundResource(
         if (e is CancellationException) throw e
 
         val appError = handleError(e)
-        Log.i(
-            "networkBoundResource",
-            "Remote fetch/save failed. Type: ${appError::class.simpleName}, Original: ${e.message}",
-            e
-        )
+        if (BuildConfig.DEBUG) {
+            Log.i(
+                "networkBoundResource",
+                "Remote fetch/save failed. Type: ${appError::class.simpleName}, Original: ${e.message}",
+                e
+            )
+        } else {
+            Log.i("networkBoundResource", "Remote fetch/save failed. Type: ${appError::class.simpleName}")
+        }
         
         emitAll(queryDb().map { dbEntity ->
             CachedAppResult.Error(error = appError, cache = dbEntity?.let(mapDbEntityToDomain))

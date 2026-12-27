@@ -5,11 +5,16 @@ import com.github.bumblebee202111.doubean.core.network.model.fangorns.NetworkPic
 import com.github.bumblebee202111.doubean.core.network.model.toRating
 import com.github.bumblebee202111.doubean.model.subject.SearchResultSubjectItem
 import com.github.bumblebee202111.doubean.model.subject.SubjectType
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class NetworkSubjectSubTag(
+    @SerialName("type_name")
+    @JsonNames("name")
     val name: String = "",
     val total: String = "",
     val type: String = "",

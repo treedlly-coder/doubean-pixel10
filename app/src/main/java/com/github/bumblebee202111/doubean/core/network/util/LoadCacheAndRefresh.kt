@@ -1,6 +1,7 @@
 package com.github.bumblebee202111.doubean.core.network.util
 
 import android.util.Log
+import com.github.bumblebee202111.doubean.BuildConfig
 import com.github.bumblebee202111.doubean.model.CachedAppResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -30,11 +31,15 @@ fun <Response : Any, CacheEntity : Any, CacheDomain : Any, Domain : Any> loadCac
         if (e is CancellationException) throw e
 
         val appError = handleError(e)
-        Log.i(
-            "loadCacheAndRefresh",
-            "Remote fetch failed. Type: ${appError::class.simpleName}, Original: ${e.message}",
-            e
-        )
+        if (BuildConfig.DEBUG) {
+            Log.i(
+                "loadCacheAndRefresh",
+                "Remote fetch failed. Type: ${appError::class.simpleName}, Original: ${e.message}",
+                e
+            )
+        } else {
+            Log.i("loadCacheAndRefresh", "Remote fetch failed. Type: ${appError::class.simpleName}")
+        }
         
         emitAll(cacheDomainFlow.map { cacheValue ->
             CachedAppResult.Error(error = appError, cache = cacheValue)

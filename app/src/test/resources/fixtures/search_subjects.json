@@ -1,0 +1,162 @@
+{
+  "types": [
+    {
+      "type": "movie",
+      "type_name": "影视",
+      "total": "13",
+      "uuids": [
+        "1002:1292052",
+        "1002:35278770",
+        "1002:30295032",
+        "2054:40",
+        "2054:25",
+        "1002:30295051",
+        "2054:7567",
+        "2054:3851",
+        "2054:14884",
+        "2054:2283",
+        "2054:2492",
+        "2054:14544",
+        "2054:16082"
+      ]
+    },
+    {
+      "type": "book",
+      "type_name": "图书",
+      "total": "22",
+      "uuids": [
+        "1001:1829226",
+        "1001:26262050",
+        "1001:26654696",
+        "1001:26271687",
+        "1001:24756947",
+        "1001:36065714",
+        "1001:36141200",
+        "1001:37835853",
+        "1001:4097161",
+        "1001:30268595",
+        "1001:24703795",
+        "1001:38236414",
+        "1001:2107819",
+        "1001:5036206",
+        "1001:36710507",
+        "1001:2107820",
+        "1052:486792156",
+        "2054:41",
+        "5015:64700497",
+        "2054:14840"
+      ]
+    },
+    {
+      "type": "drama",
+      "type_name": "舞台剧",
+      "total": "1",
+      "uuids": [
+        "3069:36646960"
+      ]
+    },
+    {
+      "type": "music",
+      "type_name": "音乐",
+      "total": "2",
+      "uuids": [
+        "1003:1418917",
+        "1003:26799887"
+      ]
+    },
+    {
+      "type_name": "播客",
+      "total": "0",
+      "type": "podcast",
+      "uuids": []
+    }
+  ],
+  "banned": "",
+  "subjects": {
+    "items": [
+      {
+        "layout": "subject",
+        "target": {
+          "abstract": "",
+          "card_subtitle": "美国 / 剧情 犯罪 / 弗兰克·德拉邦特 / 蒂姆·罗宾斯 摩根·弗里曼",
+          "controversy_reason": "",
+          "cover_url": "https://qnmob3-sign.doubanio.com/view/photo/large/public/p2936346968.jpg?sa_cv=32d204cac90c1ceb5504314feb14913c&sa_ct=6b311fcf&imageView2/0/q/80/w/9999/h/120/format/webp",
+          "has_linewatch": true,
+          "id": "1292052",
+          "null_rating_reason": "",
+          "rating": {
+            "count": 3376253,
+            "max": 10,
+            "star_count": 5.0,
+            "value": 9.7
+          },
+          "title": "肖申克的救赎",
+          "uri": "douban://douban.com/movie/1292052",
+          "year": "1994"
+        },
+        "target_id": "1292052",
+        "target_type": "movie",
+        "type_name": "电影"
+      },
+      {
+        "layout": "subject",
+        "target": {
+          "abstract": "",
+          "card_subtitle": "英国 / 纪录片 / 蒂姆·罗宾斯 摩根·弗里曼",
+          "controversy_reason": "",
+          "cover_url": "https://qnmob3-sign.doubanio.com/view/photo/large/public/p2722407675.jpg?sa_cv=010328ee2565c0b68200115f2a88cd77&sa_ct=6b311fcf&imageView2/0/q/80/w/9999/h/120/format/webp",
+          "has_linewatch": false,
+          "id": "35278770",
+          "null_rating_reason": "暂无评分",
+          "rating": {
+            "count": 0,
+            "max": 10,
+            "star_count": 0,
+            "value": 0
+          },
+          "title": "《肖申克的救赎》：主演访谈",
+          "uri": "douban://douban.com/movie/35278770",
+          "year": "2004"
+        },
+        "target_id": "35278770",
+        "target_type": "movie",
+        "type_name": "电影"
+      },
+      {
+        "layout": "subject",
+        "target": {
+          "abstract": "",
+          "card_subtitle": "美国 / 纪录片 短片 / Constantine Nasr",
+          "controversy_reason": "",
+          "cover_url": "https://qnmob3-sign.doubanio.com/view/photo/large/public/p2871729824.jpg?sa_cv=cb109bb0cb38523cd771dd4679cf8b7a&sa_ct=6b311fcf&imageView2/0/q/80/w/9999/h/120/format/webp",
+          "has_linewatch": false,
+          "id": "30295032",
+          "null_rating_reason": "暂无评分",
+          "rating": {
+            "count": 0,
+            "max": 10,
+            "star_count": 0,
+            "value": 0
+          },
+          "title": "希望永存：回顾《肖申克的救赎》",
+          "uri": "douban://douban.com/movie/30295032",
+          "year": "2004"
+        },
+        "target_id": "30295032",
+        "target_type": "movie",
+        "type_name": "电影"
+      }
+    ],
+    "show_more_subjects": false,
+    "target_name": "",
+    "total": 13,
+    "start": 0,
+    "count": 20
+  },
+  "contents": {
+    "total": 0,
+    "start": 0,
+    "count": 20,
+    "items": []
+  }
+}

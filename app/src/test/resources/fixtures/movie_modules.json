@@ -1,0 +1,1775 @@
+{
+  "name": "电影",
+  "modules": [
+    {
+      "key": "subject_entrances",
+      "data": {
+        "total": 4,
+        "subject_entrances": [
+          {
+            "title": "找电影",
+            "icon": {
+              "dark": "https://img9.doubanio.com/view/treasury_image/raw/public/7181eeb168d5e75.jpg",
+              "light": "https://img2.doubanio.com/view/treasury_image/raw/public/acb767c6f8b95f1.jpg"
+            },
+            "uri": "douban://douban.com/subject/find_landing/movie?event_source=movie_subject_entrances_category_with_tag",
+            "key": "filter"
+          },
+          {
+            "title": "豆瓣榜单",
+            "uri": "douban://douban.com/movie/recommend_list?index=0&tag=movie&event_source=movie_subject_entrances_collection&target_event=movie_subject_collection_detail_clicked",
+            "icon": {
+              "dark": "https://img9.doubanio.com/view/treasury_image/raw/public/a917a2dc2d563d4.jpg",
+              "light": "https://img3.doubanio.com/view/treasury_image/raw/public/7afc01d0986b51c.jpg"
+            },
+            "key": "entrance"
+          },
+          {
+            "title": "即将上映",
+            "uri": "douban://douban.com/movie/coming_soon?event_source=movie_soon&sortby=time",
+            "icon": {
+              "dark": "https://img9.doubanio.com/view/treasury_image/raw/public/bf06592dbc6e675.jpg",
+              "light": "https://img3.doubanio.com/view/treasury_image/raw/public/f4a91498ee976bb.jpg"
+            },
+            "key": "entrance"
+          },
+          {
+            "title": "豆瓣片单",
+            "uri": "douban://douban.com/movie/recommend_list?index=2&tag=movie",
+            "icon": {
+              "dark": "https://img9.doubanio.com/view/treasury_image/raw/public/68ce1dd5c4d9f44.jpg",
+              "light": "https://img3.doubanio.com/view/treasury_image/raw/public/92a1638ea9ac29c.jpg"
+            },
+            "key": "entrance"
+          }
+        ]
+      },
+      "uri": "",
+      "url": "",
+      "module_name": "movie_subject_entrances"
+    },
+    {
+      "key": "subject_unions",
+      "module_name": "movie_subject_unions",
+      "data": [
+        {
+          "title": "影院热映",
+          "collections": [
+            "movie_showing"
+          ],
+          "type": "movie",
+          "extra": []
+        },
+        {
+          "title": "豆瓣热门",
+          "collections": [
+            "movie_hot_gaia"
+          ],
+          "type": "movie",
+          "extra": []
+        }
+      ]
+    },
+    {
+      "key": "subject_ad",
+      "data": {
+        "type": "movie",
+        "unit": "dale_movie_operated_banner"
+      },
+      "uri": "",
+      "url": "",
+      "module_name": "movie_subject_ad"
+    },
+    {
+      "key": "movie_coming_soon",
+      "data": [
+        {
+          "items": [
+            {
+              "actors": [
+                {
+                  "name": "雅各布·特伦布莱"
+                },
+                {
+                  "name": "朱莉娅·罗伯茨"
+                },
+                {
+                  "name": "伊扎贝拉·维多维奇"
+                },
+                {
+                  "name": "欧文·威尔逊"
+                },
+                {
+                  "name": "诺亚·尤佩"
+                },
+                {
+                  "name": "丹妮尔·罗丝·拉塞尔"
+                },
+                {
+                  "name": "纳吉·杰特"
+                },
+                {
+                  "name": "戴维德·迪格斯"
+                },
+                {
+                  "name": "曼迪·帕廷金"
+                },
+                {
+                  "name": "布莱斯·吉扎尔"
+                },
+                {
+                  "name": "艾尔·麦金农"
+                },
+                {
+                  "name": "泰·孔西利奥"
+                },
+                {
+                  "name": "詹姆斯·休斯"
+                },
+                {
+                  "name": "凯尔·布瑞特科夫"
+                },
+                {
+                  "name": "米莉·戴维斯"
+                },
+                {
+                  "name": "莉娅·朱厄特"
+                },
+                {
+                  "name": "凯琳·布瑞特科夫"
+                },
+                {
+                  "name": "利亚姆·迪金森"
+                },
+                {
+                  "name": "艾玛·特伦布莱"
+                },
+                {
+                  "name": "马克·多兹劳"
+                },
+                {
+                  "name": "鲁奇娅·伯纳德"
+                },
+                {
+                  "name": "J·道格拉斯·斯图瓦特"
+                },
+                {
+                  "name": "阿里·利伯特"
+                },
+                {
+                  "name": "埃丽卡·麦基特里克"
+                },
+                {
+                  "name": "本·伊曼纽尔"
+                },
+                {
+                  "name": "杰森·麦金农"
+                },
+                {
+                  "name": "索尼娅·布拉加"
+                },
+                {
+                  "name": "吉洁特"
+                }
+              ],
+              "album_no_interact": false,
+              "card_subtitle": "2017 / 美国 中国香港 / 剧情 家庭 儿童 / 斯蒂芬·卓博斯基 / 雅各布·特伦布莱 朱莉娅·罗伯茨",
+              "color_scheme": {
+                "_base_color": [
+                  0.12499999999999999,
+                  0.28729281767955805,
+                  0.7098039215686275
+                ],
+                "_avg_color": [
+                  0.12380952380952388,
+                  0.2671755725190839,
+                  0.5137254901960784
+                ],
+                "primary_color_light": "a59976",
+                "primary_color_dark": "7f765a",
+                "secondary_color": "f9f8f4",
+                "is_dark": true
+              },
+              "controversy_reason": "",
+              "cover_url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2938128419.webp",
+              "directors": [
+                {
+                  "name": "斯蒂芬·卓博斯基"
+                }
+              ],
+              "genres": [
+                "剧情",
+                "家庭",
+                "儿童"
+              ],
+              "has_linewatch": true,
+              "id": "26787574",
+              "is_released": true,
+              "is_show": false,
+              "null_rating_reason": "",
+              "pic": {
+                "large": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2938128419.webp",
+                "normal": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2938128419.webp"
+              },
+              "pubdate": [
+                "2018-01-19(中国大陆)"
+              ],
+              "rating": {
+                "count": 612269,
+                "max": 10,
+                "star_count": 4.5,
+                "value": 8.6
+              },
+              "release_date": "2018-01-19",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/26787574",
+              "subtype": "movie",
+              "title": "奇迹男孩",
+              "type": "movie",
+              "uri": "douban://douban.com/movie/26787574",
+              "url": "https://movie.douban.com/subject/26787574/",
+              "year": "2017"
+            },
+            {
+              "actors": [
+                {
+                  "name": "提莫西·查拉梅"
+                },
+                {
+                  "name": "赞达亚"
+                },
+                {
+                  "name": "杰森·莫玛"
+                },
+                {
+                  "name": "哈维尔·巴登"
+                },
+                {
+                  "name": "丽贝卡·弗格森"
+                },
+                {
+                  "name": "弗洛伦丝·皮尤"
+                },
+                {
+                  "name": "罗伯特·帕丁森"
+                },
+                {
+                  "name": "安雅·泰勒-乔伊"
+                },
+                {
+                  "name": "伊萨赫·德·班克尔"
+                },
+                {
+                  "name": "乔什·布洛林"
+                },
+                {
+                  "name": "蕾雅·赛杜"
+                },
+                {
+                  "name": "艾达·布鲁克"
+                },
+                {
+                  "name": "纳科亚·沃尔夫·莫玛"
+                }
+              ],
+              "album_no_interact": false,
+              "card_subtitle": "2026 / 美国 / 剧情 动作 科幻 冒险 / 丹尼斯·维伦纽瓦 / 提莫西·查拉梅 赞达亚",
+              "color_scheme": {
+                "_base_color": [
+                  0.13414634146341464,
+                  0.1646586345381526,
+                  0.9764705882352941
+                ],
+                "_avg_color": [
+                  0.09523809523809523,
+                  0.31284916201117313,
+                  0.7019607843137254
+                ],
+                "primary_color_light": "a5a08a",
+                "primary_color_dark": "7f7b6a",
+                "secondary_color": "f9f8f4",
+                "is_dark": true
+              },
+              "controversy_reason": "",
+              "cover_url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2937021716.webp",
+              "directors": [
+                {
+                  "name": "丹尼斯·维伦纽瓦"
+                }
+              ],
+              "genres": [
+                "剧情",
+                "动作",
+                "科幻"
+              ],
+              "has_linewatch": false,
+              "id": "36787273",
+              "is_released": true,
+              "is_show": false,
+              "null_rating_reason": "暂无评分",
+              "pic": {
+                "large": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2937021716.webp",
+                "normal": "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p2937021716.webp"
+              },
+              "pubdate": [
+                "2026-12-31(中国大陆)"
+              ],
+              "rating": {
+                "count": 0,
+                "max": 10,
+                "star_count": 0,
+                "value": 0
+              },
+              "release_date": "2026-12-31",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/36787273",
+              "subtype": "movie",
+              "title": "沙丘3",
+              "type": "movie",
+              "uri": "douban://douban.com/movie/36787273",
+              "url": "https://movie.douban.com/subject/36787273/",
+              "year": "2026"
+            },
+            {
+              "actors": [
+                {
+                  "name": "克里斯汀·斯图尔特"
+                },
+                {
+                  "name": "罗伯特·帕丁森"
+                },
+                {
+                  "name": "比利·伯克"
+                },
+                {
+                  "name": "阿什丽·格林尼"
+                },
+                {
+                  "name": "妮基·瑞德"
+                },
+                {
+                  "name": "泰勒·洛特纳"
+                },
+                {
+                  "name": "埃迪·盖瑟吉"
+                },
+                {
+                  "name": "迈克·韦尔奇"
+                }
+              ],
+              "album_no_interact": false,
+              "card_subtitle": "2008 / 美国 / 剧情 爱情 惊悚 奇幻 / 凯瑟琳·哈德威克 / 克里斯汀·斯图尔特 罗伯特·帕丁森",
+              "color_scheme": {
+                "_base_color": [
+                  0.5,
+                  0.3584905660377359,
+                  0.20784313725490197
+                ],
+                "_avg_color": [
+                  0.5,
+                  0.3636363636363636,
+                  0.43137254901960786
+                ],
+                "primary_color_light": "497272",
+                "primary_color_dark": "314c4c",
+                "secondary_color": "f4f9f9",
+                "is_dark": true
+              },
+              "controversy_reason": "",
+              "cover_url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2938383919.webp",
+              "directors": [
+                {
+                  "name": "凯瑟琳·哈德威克"
+                }
+              ],
+              "genres": [
+                "剧情",
+                "爱情",
+                "惊悚"
+              ],
+              "has_linewatch": true,
+              "id": "2268359",
+              "is_released": true,
+              "is_show": false,
+              "null_rating_reason": "",
+              "pic": {
+                "large": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2938383919.webp",
+                "normal": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2938383919.webp"
+              },
+              "pubdate": [
+                "2009-11-25(中国大陆)"
+              ],
+              "rating": {
+                "count": 553033,
+                "max": 10,
+                "star_count": 4.0,
+                "value": 7.6
+              },
+              "release_date": "2009-11-25",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/2268359",
+              "subtype": "movie",
+              "title": "暮光之城",
+              "type": "movie",
+              "uri": "douban://douban.com/movie/2268359",
+              "url": "https://movie.douban.com/subject/2268359/",
+              "year": "2008"
+            }
+          ],
+          "type": "movie",
+          "title": "国内即将上映",
+          "total": 28,
+          "total_hot": 10,
+          "uri": "douban://douban.com/movie/coming_soon?sortby=time#domestic"
+        },
+        {
+          "items": [
+            {
+              "actors": [
+                {
+                  "name": "沙梅克·摩尔"
+                },
+                {
+                  "name": "海莉·斯坦菲尔德"
+                },
+                {
+                  "name": "布莱恩·泰里·亨利"
+                },
+                {
+                  "name": "尼古拉斯·凯奇"
+                },
+                {
+                  "name": "卢娜·劳伦·维勒斯"
+                },
+                {
+                  "name": "杰克·约翰逊"
+                },
+                {
+                  "name": "奥斯卡·伊萨克"
+                },
+                {
+                  "name": "詹森·舒瓦兹曼"
+                },
+                {
+                  "name": "伊萨·雷"
+                },
+                {
+                  "name": "卡兰·索尼"
+                },
+                {
+                  "name": "阿曼德拉·斯坦伯格 "
+                },
+                {
+                  "name": "约翰·木兰尼"
+                },
+                {
+                  "name": "贵美子·格伦"
+                },
+                {
+                  "name": "丹尼尔·卡卢亚"
+                },
+                {
+                  "name": "马赫沙拉·阿里"
+                },
+                {
+                  "name": "贾雷尔·杰罗姆"
+                }
+              ],
+              "album_no_interact": false,
+              "card_subtitle": "2027 / 美国 / 喜剧 动作 科幻 动画 奇幻 冒险 / 鲍勃·佩尔西凯蒂 贾斯汀·汤普森 / 沙梅克·摩尔 海莉·斯坦菲尔德",
+              "color_scheme": {
+                "_base_color": [
+                  0.8878205128205128,
+                  0.23008849557522118,
+                  0.8862745098039215
+                ],
+                "_avg_color": [
+                  0.7657657657657658,
+                  0.28244274809160297,
+                  0.5137254901960784
+                ],
+                "primary_color_light": "a57f99",
+                "primary_color_dark": "7f6275",
+                "secondary_color": "f9f4f8",
+                "is_dark": true
+              },
+              "controversy_reason": "",
+              "cover_url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2938044144.webp",
+              "directors": [
+                {
+                  "name": "鲍勃·佩尔西凯蒂"
+                },
+                {
+                  "name": "贾斯汀·汤普森"
+                }
+              ],
+              "genres": [
+                "喜剧",
+                "动作",
+                "科幻"
+              ],
+              "has_linewatch": false,
+              "id": "35715647",
+              "is_released": false,
+              "is_show": false,
+              "null_rating_reason": "尚未上映",
+              "pic": {
+                "large": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2938044144.webp",
+                "normal": "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p2938044144.webp"
+              },
+              "pubdate": [
+                "2027(中国大陆)"
+              ],
+              "rating": {
+                "count": 0,
+                "max": 10,
+                "star_count": 0,
+                "value": 0
+              },
+              "release_date": null,
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/35715647",
+              "subtype": "movie",
+              "title": "蜘蛛侠：超越宇宙",
+              "type": "movie",
+              "uri": "douban://douban.com/movie/35715647",
+              "url": "https://movie.douban.com/subject/35715647/",
+              "year": "2027"
+            },
+            {
+              "actors": [
+                {
+                  "name": "艾略特·提特恩索"
+                },
+                {
+                  "name": "卢克·提特恩索"
+                },
+                {
+                  "name": "尼尔·马斯克尔"
+                },
+                {
+                  "name": "马修·迪伦·罗伯茨"
+                },
+                {
+                  "name": "罗伯特·霍布斯"
+                },
+                {
+                  "name": "扎克·罗兰兹"
+                },
+                {
+                  "name": "卡特里奥娜·安德鲁"
+                },
+                {
+                  "name": "道克·巴特勒"
+                },
+                {
+                  "name": "菲奥娜·拉姆齐"
+                },
+                {
+                  "name": "卡米拉·瓦尔德曼"
+                },
+                {
+                  "name": "迈克尔·理查德"
+                }
+              ],
+              "album_no_interact": false,
+              "card_subtitle": "2025 / 英国 / 剧情 / 奥斯卡·哈德森 / 艾略特·提特恩索 卢克·提特恩索",
+              "color_scheme": {
+                "_base_color": [
+                  0.041666666666666574,
+                  0.062499999999999924,
+                  0.7529411764705882
+                ],
+                "_avg_color": [
+                  0.005555555555555536,
+                  0.1685393258426965,
+                  0.6980392156862745
+                ],
+                "primary_color_light": "a59d9b",
+                "primary_color_dark": "7f7977",
+                "secondary_color": "f9f6f4",
+                "is_dark": true
+              },
+              "controversy_reason": "",
+              "cover_url": "https://img2.doubanio.com/view/photo/m_ratio_poster/public/p2935651781.webp",
+              "directors": [
+                {
+                  "name": "奥斯卡·哈德森"
+                }
+              ],
+              "genres": [
+                "剧情"
+              ],
+              "has_linewatch": false,
+              "id": "37234857",
+              "is_released": true,
+              "is_show": false,
+              "null_rating_reason": "",
+              "pic": {
+                "large": "https://img2.doubanio.com/view/photo/m_ratio_poster/public/p2935651781.webp",
+                "normal": "https://img2.doubanio.com/view/photo/s_ratio_poster/public/p2935651781.webp"
+              },
+              "pubdate": [
+                "2025-09-02(威尼斯电影节)"
+              ],
+              "rating": {
+                "count": 3195,
+                "max": 10,
+                "star_count": 4.0,
+                "value": 7.7
+              },
+              "release_date": null,
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/37234857",
+              "subtype": "movie",
+              "title": "无界之环",
+              "type": "movie",
+              "uri": "douban://douban.com/movie/37234857",
+              "url": "https://movie.douban.com/subject/37234857/",
+              "year": "2025"
+            },
+            {
+              "actors": [
+                {
+                  "name": "小罗伯特·唐尼"
+                },
+                {
+                  "name": "克里斯·埃文斯"
+                },
+                {
+                  "name": "佩德罗·帕斯卡"
+                },
+                {
+                  "name": "凡妮莎·柯比"
+                },
+                {
+                  "name": "汤姆·霍兰德"
+                },
+                {
+                  "name": "安东尼·麦凯"
+                },
+                {
+                  "name": "萨迪·辛克"
+                },
+                {
+                  "name": "诺亚·尤佩"
+                },
+                {
+                  "name": "塞缪尔·杰克逊"
+                },
+                {
+                  "name": "约瑟夫·奎恩"
+                },
+                {
+                  "name": "艾邦·摩斯-巴克拉赫"
+                },
+                {
+                  "name": "怀亚特·罗素"
+                },
+                {
+                  "name": "凯瑟琳·纽顿"
+                },
+                {
+                  "name": "海莉·斯坦菲尔德"
+                },
+                {
+                  "name": "伊曼·韦拉尼"
+                }
+              ],
+              "album_no_interact": false,
+              "card_subtitle": "2027 / 美国 / 动作 科幻 冒险 / 安东尼·罗素 乔·罗素 / 小罗伯特·唐尼 克里斯·埃文斯",
+              "color_scheme": {
+                "_base_color": [
+                  0.6111111111111112,
+                  0.46153846153846156,
+                  0.050980392156862744
+                ],
+                "_avg_color": [
+                  0.5714285714285715,
+                  0.3181818181818182,
+                  0.08627450980392157
+                ],
+                "primary_color_light": "3d4f72",
+                "primary_color_dark": "29344c",
+                "secondary_color": "f4f6f9",
+                "is_dark": true
+              },
+              "controversy_reason": "",
+              "cover_url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2876692689.webp",
+              "directors": [
+                {
+                  "name": "安东尼·罗素"
+                },
+                {
+                  "name": "乔·罗素"
+                }
+              ],
+              "genres": [
+                "动作",
+                "科幻",
+                "冒险"
+              ],
+              "has_linewatch": false,
+              "id": "36011203",
+              "is_released": false,
+              "is_show": false,
+              "null_rating_reason": "尚未上映",
+              "pic": {
+                "large": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2876692689.webp",
+                "normal": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2876692689.webp"
+              },
+              "pubdate": [
+                "2027-12-17(美国)"
+              ],
+              "rating": {
+                "count": 0,
+                "max": 10,
+                "star_count": 0,
+                "value": 0
+              },
+              "release_date": null,
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/36011203",
+              "subtype": "movie",
+              "title": "复仇者联盟6",
+              "type": "movie",
+              "uri": "douban://douban.com/movie/36011203",
+              "url": "https://movie.douban.com/subject/36011203/",
+              "year": "2027"
+            }
+          ],
+          "type": "movie",
+          "title": "全球值得期待",
+          "total": 643,
+          "total_hot": 1,
+          "uri": "douban://douban.com/movie/coming_soon#international"
+        }
+      ],
+      "uri": "",
+      "url": "",
+      "module_name": "movie_coming_soon"
+    },
+    {
+      "key": "subject_collection_boards",
+      "data": {
+        "total": 1,
+        "subject_collection_boards": [
+          {
+            "subject_collection": {
+              "background_color_scheme": {
+                "is_dark": true,
+                "primary_color_dark": "7f7c76",
+                "primary_color_light": "a5a199",
+                "secondary_color": "f9f8f4"
+              },
+              "description": "",
+              "icon_fg_image": "",
+              "id": "movie_hot_gaia",
+              "medium_name": "",
+              "more_description": "",
+              "n_followers": null,
+              "name": "豆瓣热门",
+              "sharing_title": "",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/movie_hot_gaia/",
+              "short_name": "",
+              "show_header_mask": false,
+              "show_rank": true,
+              "subject_type": "",
+              "subtitle": "",
+              "updated_at": null,
+              "uri": "douban://douban.com/subject_collection/movie_hot_gaia",
+              "url": "https://m.douban.com/app_topic/movie_hot_gaia",
+              "subject_count": 358,
+              "display": {
+                "layout": "list"
+              },
+              "cover_url": "",
+              "show_filter_playable": true
+            },
+            "items": [
+              {
+                "cover": {
+                  "url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2938352566.webp",
+                  "width": 2000,
+                  "height": 2800,
+                  "shape": "rectangle"
+                },
+                "title": "以他人之名",
+                "type": "movie",
+                "subtype": "",
+                "info": "西班牙 / 剧情 悬疑 惊悚 / 奥里奥尔·保罗 / 爱德华·费尔南德斯 马里奥·卡萨斯",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "12.11",
+                "actions": [],
+                "uri": "douban://douban.com/movie/37854570",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/37854570",
+                "id": "37854570",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 8.4,
+                  "count": 45843,
+                  "max": 10,
+                  "star_count": 4.0
+                },
+                "directors": [
+                  "奥里奥尔·保罗"
+                ],
+                "actors": [
+                  "爱德华·费尔南德斯",
+                  "马里奥·卡萨斯",
+                  "布兰卡·苏亚雷斯"
+                ],
+                "card_subtitle": "2026 / 西班牙 / 剧情 悬疑 惊悚 犯罪 / 奥里奥尔·保罗 / 爱德华·费尔南德斯 马里奥·卡萨斯",
+                "null_rating_reason": "",
+                "has_linewatch": false
+              },
+              {
+                "cover": {
+                  "url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2937172632.webp",
+                  "width": 911,
+                  "height": 1350,
+                  "shape": "rectangle"
+                },
+                "title": "克里夫·布斯的惊险再冒险",
+                "type": "movie",
+                "subtype": "",
+                "info": "美国 / 剧情 喜剧 惊悚 / 大卫·芬奇 / 布拉德·皮特 伊丽莎白·德比齐",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "11.25",
+                "actions": [],
+                "uri": "douban://douban.com/movie/37296243",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/37296243",
+                "id": "37296243",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 7.9,
+                  "count": 8394,
+                  "max": 10,
+                  "star_count": 4.0
+                },
+                "directors": [
+                  "大卫·芬奇"
+                ],
+                "actors": [
+                  "布拉德·皮特",
+                  "伊丽莎白·德比齐",
+                  "斯科特·凯恩"
+                ],
+                "card_subtitle": "2026 / 美国 / 剧情 喜剧 惊悚 犯罪 / 大卫·芬奇 / 布拉德·皮特 伊丽莎白·德比齐",
+                "null_rating_reason": "",
+                "has_linewatch": false
+              }
+            ],
+            "type": "movie"
+          }
+        ]
+      },
+      "uri": "douban://douban.com/tag/49/subject_collection_boards",
+      "url": "",
+      "module_name": "movie_hot_gaia"
+    },
+    {
+      "key": "subject_ad",
+      "data": {
+        "type": "movie",
+        "unit": "dale_movie_ad_first_banner"
+      },
+      "uri": "",
+      "url": "",
+      "module_name": "movie_subject_ad"
+    },
+    {
+      "key": "selected_collections",
+      "data": {
+        "title": "",
+        "selected_collections": [
+          {
+            "id": "movie_real_time_hotest",
+            "name": "实时热门电影",
+            "description": "豆瓣热门电影作品，根据电影实时热度与关注度得出的综合排名，每小时更新。",
+            "subtitle": "豆瓣榜单",
+            "uri": "douban://douban.com/subject_collection/movie_real_time_hotest?type=rank&category=movie&rank_type=realtime_hot",
+            "url": "",
+            "cover_url": "https://img3.doubanio.com/dae/screenshot/image/v2/html/cos_b8e3a578ea5e934d/profile/chart_cover_url",
+            "header_bg_image": "https://img9.doubanio.com/view/photo/photo/public/p2937094535.webp",
+            "type": "chart",
+            "covers": [
+              "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p2936595686.webp",
+              "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2937801208.webp",
+              "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p2938352566.webp"
+            ],
+            "background_color_scheme": {
+              "primary_color_light": "6f6672",
+              "primary_color_dark": "4a444c",
+              "secondary_color": "f8f4f9",
+              "is_dark": true
+            },
+            "total": 10,
+            "updated_at": "2026-12-27 17:20:33",
+            "items": [
+              {
+                "actors": [
+                  {
+                    "name": "小罗伯特·唐尼"
+                  },
+                  {
+                    "name": "克里斯·埃文斯"
+                  },
+                  {
+                    "name": "克里斯·海姆斯沃斯"
+                  },
+                  {
+                    "name": "佩德罗·帕斯卡"
+                  },
+                  {
+                    "name": "保罗·路德"
+                  },
+                  {
+                    "name": "安东尼·麦凯"
+                  },
+                  {
+                    "name": "弗洛伦丝·皮尤"
+                  },
+                  {
+                    "name": "凡妮莎·柯比"
+                  },
+                  {
+                    "name": "伊恩·麦克莱恩"
+                  },
+                  {
+                    "name": "帕特里克·斯图尔特"
+                  },
+                  {
+                    "name": "休·杰克曼"
+                  },
+                  {
+                    "name": "瑞安·雷诺兹"
+                  },
+                  {
+                    "name": "托比·马奎尔"
+                  },
+                  {
+                    "name": "艾邦·摩斯-巴克拉赫"
+                  },
+                  {
+                    "name": "怀亚特·罗素"
+                  },
+                  {
+                    "name": "查宁·塔图姆"
+                  },
+                  {
+                    "name": "刘思慕"
+                  },
+                  {
+                    "name": "海莉·阿特维尔"
+                  },
+                  {
+                    "name": "汤姆·希德勒斯顿"
+                  },
+                  {
+                    "name": "詹姆斯·麦斯登"
+                  },
+                  {
+                    "name": "约瑟夫·奎恩"
+                  },
+                  {
+                    "name": "塞巴斯蒂安·斯坦"
+                  },
+                  {
+                    "name": "大卫·哈伯"
+                  },
+                  {
+                    "name": "莱蒂希娅·赖特"
+                  },
+                  {
+                    "name": "刘易斯·普尔曼"
+                  },
+                  {
+                    "name": "凯尔希·格兰莫"
+                  },
+                  {
+                    "name": "凯瑟琳·纽顿"
+                  },
+                  {
+                    "name": "欧文·威尔逊"
+                  },
+                  {
+                    "name": "丹尼·拉米雷斯"
+                  },
+                  {
+                    "name": "温斯顿·杜克"
+                  },
+                  {
+                    "name": "艾伦·卡明"
+                  },
+                  {
+                    "name": "汉娜·乔恩-卡门"
+                  },
+                  {
+                    "name": "丽贝卡·罗梅恩"
+                  },
+                  {
+                    "name": "海莉·斯坦菲尔德"
+                  },
+                  {
+                    "name": "伊曼·韦拉尼"
+                  },
+                  {
+                    "name": "特诺切·韦尔塔-梅希亚"
+                  },
+                  {
+                    "name": "梅布尔·卡德纳"
+                  },
+                  {
+                    "name": "亚历克斯·利维纳利"
+                  },
+                  {
+                    "name": "伊丽莎白·奥尔森"
+                  },
+                  {
+                    "name": "韦斯利·霍洛韦"
+                  },
+                  {
+                    "name": "温德尔·皮尔斯"
+                  },
+                  {
+                    "name": "约瑟夫·卡尔普"
+                  },
+                  {
+                    "name": "桑德拉·惠勒"
+                  },
+                  {
+                    "name": "尹迪亚·萝丝·海姆斯沃斯"
+                  }
+                ],
+                "album_no_interact": false,
+                "card_subtitle": "2026 / 美国 / 动作 科幻 冒险 / 安东尼·罗素 乔·罗素 / 小罗伯特·唐尼 克里斯·埃文斯",
+                "color_scheme": {
+                  "_base_color": [
+                    0.4807692307692308,
+                    0.5652173913043478,
+                    0.1803921568627451
+                  ],
+                  "_avg_color": [
+                    0.411764705882353,
+                    0.2394366197183099,
+                    0.2784313725490196
+                  ],
+                  "primary_color_light": "31726b",
+                  "primary_color_dark": "214c47",
+                  "secondary_color": "f4f9f9",
+                  "is_dark": true
+                },
+                "controversy_reason": "",
+                "cover_url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2936595686.webp",
+                "directors": [
+                  {
+                    "name": "安东尼·罗素"
+                  },
+                  {
+                    "name": "乔·罗素"
+                  }
+                ],
+                "genres": [
+                  "动作",
+                  "科幻",
+                  "冒险"
+                ],
+                "has_linewatch": false,
+                "id": "36011202",
+                "is_released": true,
+                "is_show": false,
+                "null_rating_reason": "",
+                "pic": {
+                  "large": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2936595686.webp",
+                  "normal": "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p2936595686.webp"
+                },
+                "pubdate": [
+                  "2026-12-16(中国大陆)"
+                ],
+                "rating": {
+                  "count": 228844,
+                  "max": 10,
+                  "star_count": 3.0,
+                  "value": 5.7
+                },
+                "release_date": null,
+                "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/36011202",
+                "subtype": "movie",
+                "title": "复仇者联盟5",
+                "type": "movie",
+                "uri": "douban://douban.com/movie/36011202",
+                "url": "https://movie.douban.com/subject/36011202/",
+                "year": "2026",
+                "rank_value_changed": 0,
+                "trend_up": false,
+                "trend_equal": true,
+                "trend_down": false
+              },
+              {
+                "actors": [
+                  {
+                    "name": "文森特·林顿"
+                  },
+                  {
+                    "name": "塔哈·拉希姆"
+                  },
+                  {
+                    "name": "卡米尔·科坦"
+                  },
+                  {
+                    "name": "本杰明·拉维赫尼"
+                  },
+                  {
+                    "name": "诺米·梅兰特"
+                  },
+                  {
+                    "name": "瓦西里·施耐德"
+                  },
+                  {
+                    "name": "梅根·诺瑟姆"
+                  },
+                  {
+                    "name": "玛丽·科罗布"
+                  },
+                  {
+                    "name": "路易斯·佩雷斯"
+                  },
+                  {
+                    "name": "弗雷德里克·皮耶罗"
+                  },
+                  {
+                    "name": "莱昂纳尔·西尼奥雷"
+                  },
+                  {
+                    "name": "米丽娅姆·博耶"
+                  },
+                  {
+                    "name": "索尼娅·茹贝尔"
+                  },
+                  {
+                    "name": "乔治娅·西尼科尔尼"
+                  },
+                  {
+                    "name": "菲利普·阿尔诺"
+                  },
+                  {
+                    "name": "莉娅·贝特雷米厄"
+                  },
+                  {
+                    "name": "塞尔日·伯沙"
+                  },
+                  {
+                    "name": "弗兰斯·博耶"
+                  },
+                  {
+                    "name": "阿古斯丁·布鲁佐内"
+                  }
+                ],
+                "album_no_interact": false,
+                "card_subtitle": "2026 / 法国 / 剧情 历史 / 弗雷德·卡瓦耶 / 文森特·林顿 塔哈·拉希姆",
+                "color_scheme": {
+                  "_base_color": [
+                    0.16666666666666666,
+                    0.07762557077625569,
+                    0.8588235294117647
+                  ],
+                  "_avg_color": [
+                    0.1458333333333334,
+                    0.13793103448275862,
+                    0.4549019607843137
+                  ],
+                  "primary_color_light": "727269",
+                  "primary_color_dark": "4c4c46",
+                  "secondary_color": "f9f9f4",
+                  "is_dark": true
+                },
+                "controversy_reason": "",
+                "cover_url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2937801208.webp",
+                "directors": [
+                  {
+                    "name": "弗雷德·卡瓦耶"
+                  }
+                ],
+                "genres": [
+                  "剧情",
+                  "历史"
+                ],
+                "has_linewatch": false,
+                "id": "36778103",
+                "is_released": true,
+                "is_show": false,
+                "null_rating_reason": "",
+                "pic": {
+                  "large": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2937801208.webp",
+                  "normal": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2937801208.webp"
+                },
+                "pubdate": [
+                  "2026-12-04(中国大陆)"
+                ],
+                "rating": {
+                  "count": 87030,
+                  "max": 10,
+                  "star_count": 4.0,
+                  "value": 8.4
+                },
+                "release_date": null,
+                "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/36778103",
+                "subtype": "movie",
+                "title": "悲惨世界",
+                "type": "movie",
+                "uri": "douban://douban.com/movie/36778103",
+                "url": "https://movie.douban.com/subject/36778103/",
+                "year": "2026",
+                "rank_value_changed": 0,
+                "trend_up": false,
+                "trend_equal": true,
+                "trend_down": false
+              }
+            ],
+            "medium_name": "实时热门",
+            "type_text": "实时热门",
+            "icon_fg_image": null
+          },
+          {
+            "id": "movie_weekly_best",
+            "name": "一周口碑电影榜",
+            "description": "每周五更新；关注榜单，第一时间了解最新口碑佳片。",
+            "subtitle": "豆瓣榜单",
+            "uri": "douban://douban.com/subject_collection/movie_weekly_best?type=rank&category=movie&rank_type=weekly",
+            "url": "",
+            "cover_url": "https://img3.doubanio.com/dae/screenshot/image/v2/html/cos_0ca071b671ac15d3/profile/chart_cover_url",
+            "header_bg_image": "https://img2.doubanio.com/view/photo/photo/public/p2938261871.webp",
+            "type": "chart",
+            "covers": [
+              "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p2938352566.webp",
+              "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p2937913304.webp",
+              "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p2935830446.webp"
+            ],
+            "background_color_scheme": {
+              "primary_color_light": "6f6672",
+              "primary_color_dark": "4a444c",
+              "secondary_color": "f8f4f9",
+              "is_dark": true
+            },
+            "total": 10,
+            "updated_at": "2026-12-25 16:29:16",
+            "items": [
+              {
+                "actors": [
+                  {
+                    "name": "爱德华·费尔南德斯"
+                  },
+                  {
+                    "name": "马里奥·卡萨斯"
+                  },
+                  {
+                    "name": "布兰卡·苏亚雷斯"
+                  },
+                  {
+                    "name": "尼古拉斯·弗兰斯拉"
+                  },
+                  {
+                    "name": "亚历山德拉·希门内斯"
+                  },
+                  {
+                    "name": "布兰卡·帕雷斯"
+                  },
+                  {
+                    "name": "哈维尔·贝尔特兰"
+                  },
+                  {
+                    "name": "阿娜·瓦格纳"
+                  },
+                  {
+                    "name": "克里斯蒂娜·普拉萨斯"
+                  },
+                  {
+                    "name": "安东尼奥·布伊尔"
+                  },
+                  {
+                    "name": "玛尔塔·巴亚里"
+                  },
+                  {
+                    "name": "阿里亚德娜·加亚"
+                  },
+                  {
+                    "name": "宝拉·布兰科"
+                  },
+                  {
+                    "name": "Ujin Yoon"
+                  },
+                  {
+                    "name": "约瑟夫·玛丽亚·亚历杭德烈"
+                  }
+                ],
+                "album_no_interact": false,
+                "card_subtitle": "2026 / 西班牙 / 剧情 悬疑 惊悚 犯罪 / 奥里奥尔·保罗 / 爱德华·费尔南德斯 马里奥·卡萨斯",
+                "color_scheme": {
+                  "_base_color": [
+                    0.11111111111111123,
+                    0.07142857142857134,
+                    0.16470588235294117
+                  ],
+                  "_avg_color": [
+                    0.0036231884057971175,
+                    0.6133333333333334,
+                    0.5882352941176471
+                  ],
+                  "primary_color_light": "a5a199",
+                  "primary_color_dark": "7f7c76",
+                  "secondary_color": "f9f8f4",
+                  "is_dark": true
+                },
+                "controversy_reason": "",
+                "cover_url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2938352566.webp",
+                "directors": [
+                  {
+                    "name": "奥里奥尔·保罗"
+                  }
+                ],
+                "genres": [
+                  "剧情",
+                  "悬疑",
+                  "惊悚"
+                ],
+                "has_linewatch": false,
+                "id": "37854570",
+                "is_released": true,
+                "is_show": false,
+                "null_rating_reason": "",
+                "pic": {
+                  "large": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2938352566.webp",
+                  "normal": "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p2938352566.webp"
+                },
+                "pubdate": [
+                  "2026-12-11(西班牙网络)"
+                ],
+                "rating": {
+                  "count": 45843,
+                  "max": 10,
+                  "star_count": 4.0,
+                  "value": 8.4
+                },
+                "release_date": null,
+                "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/37854570",
+                "subtype": "movie",
+                "title": "以他人之名",
+                "type": "movie",
+                "uri": "douban://douban.com/movie/37854570",
+                "url": "https://movie.douban.com/subject/37854570/",
+                "year": "2026",
+                "rank_value_changed": 0,
+                "trend_up": false,
+                "trend_equal": true,
+                "trend_down": false
+              },
+              {
+                "actors": [
+                  {
+                    "name": "兰比尔·卡普尔"
+                  },
+                  {
+                    "name": "亚什"
+                  },
+                  {
+                    "name": "赛·帕拉维"
+                  },
+                  {
+                    "name": "拉维·杜贝"
+                  },
+                  {
+                    "name": "桑尼·戴尔"
+                  },
+                  {
+                    "name": "卡加·艾嘉"
+                  },
+                  {
+                    "name": "阿伦·戈维尔"
+                  },
+                  {
+                    "name": "英迪拉·克里希南"
+                  },
+                  {
+                    "name": "拉腊·杜塔"
+                  },
+                  {
+                    "name": "拉库尔·普雷特·辛格"
+                  },
+                  {
+                    "name": "谢巴·查达"
+                  },
+                  {
+                    "name": "阿米达普·巴强"
+                  },
+                  {
+                    "name": "萨蒂扬·查图尔维迪"
+                  },
+                  {
+                    "name": "坎昌·切坦"
+                  },
+                  {
+                    "name": "帕明德·查达"
+                  }
+                ],
+                "album_no_interact": false,
+                "card_subtitle": "2026 / 印度 / 剧情 动作 奇幻 冒险 / 涅提·蒂瓦里 / 兰比尔·卡普尔 亚什",
+                "color_scheme": {
+                  "_base_color": [
+                    0.8787878787878788,
+                    0.3055555555555556,
+                    0.1411764705882353
+                  ],
+                  "_avg_color": [
+                    0.956140350877193,
+                    0.28358208955223885,
+                    0.2627450980392157
+                  ],
+                  "primary_color_light": "724f69",
+                  "primary_color_dark": "4c3546",
+                  "secondary_color": "f9f4f8",
+                  "is_dark": true
+                },
+                "controversy_reason": "",
+                "cover_url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2937913304.webp",
+                "directors": [
+                  {
+                    "name": "涅提·蒂瓦里"
+                  }
+                ],
+                "genres": [
+                  "剧情",
+                  "动作",
+                  "奇幻"
+                ],
+                "has_linewatch": false,
+                "id": "36899714",
+                "is_released": true,
+                "is_show": false,
+                "null_rating_reason": "",
+                "pic": {
+                  "large": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2937913304.webp",
+                  "normal": "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p2937913304.webp"
+                },
+                "pubdate": [
+                  "2026-11-05(印度)"
+                ],
+                "rating": {
+                  "count": 7005,
+                  "max": 10,
+                  "star_count": 4.0,
+                  "value": 8.4
+                },
+                "release_date": null,
+                "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/36899714",
+                "subtype": "movie",
+                "title": "罗摩衍那：传奇崛起",
+                "type": "movie",
+                "uri": "douban://douban.com/movie/36899714",
+                "url": "https://movie.douban.com/subject/36899714/",
+                "year": "2026",
+                "rank_value_changed": 9,
+                "trend_up": true,
+                "trend_equal": false,
+                "trend_down": false
+              }
+            ],
+            "medium_name": "口碑电影",
+            "type_text": "豆瓣周榜",
+            "icon_fg_image": null,
+            "rank": true,
+            "header_fg_image": "https://img2.doubanio.com/img/files/file-1637045101.jpeg"
+          }
+        ],
+        "total": 7
+      },
+      "uri": "douban://douban.com/movie/recommend_list?index=0&tag=movie&event_source=movie_selected_collections&target_event=movie_subject_collection_detail_exposed",
+      "url": "",
+      "module_name": "movie_selected_collections"
+    },
+    {
+      "key": "selected_chart_collections",
+      "data": {
+        "title": "豆瓣片单",
+        "selected_collections": [
+          {
+            "id": "ECXZF6T2Q",
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/ECXZF6T2Q/",
+            "type": "chart",
+            "uri": "douban://douban.com/subject_collection/ECXZF6T2Q?type=rank&category=movie&rank_type=tmp",
+            "url": "",
+            "category": "movie",
+            "is_merged_cover": true,
+            "cover_url": "https://nenya.doubanio.com/dae/merged_cover/img_handler/chart_cover/round_rec/ECXZF6T2Q-20261130143636_2026-12-21?sa_cv=126a383f06fe2ba5c89ad32d351c5623&sa_ct=6b311f6d",
+            "title": "2026年12月定档热门电影推荐",
+            "done_count": 0,
+            "items_count": 40,
+            "followers_count": 72,
+            "is_official": false,
+            "background_color_scheme": {
+              "primary_color_light": "6f6672",
+              "primary_color_dark": "4a444c",
+              "secondary_color": "f8f4f9",
+              "is_dark": true
+            }
+          },
+          {
+            "id": "ECQJFZRVQ",
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/ECQJFZRVQ/",
+            "type": "chart",
+            "uri": "douban://douban.com/subject_collection/ECQJFZRVQ?type=rank&category=movie&rank_type=award_movie",
+            "url": "",
+            "category": "movie",
+            "is_merged_cover": true,
+            "cover_url": "https://nenya.doubanio.com/dae/merged_cover/img_handler/chart_cover/round_rec/ECQJFZRVQ-20261208181606_2026-12-21?sa_cv=958bea00b08e4fb38342cd7ca646db12&sa_ct=6b311f6d",
+            "title": "第84届金球奖电影奖提名名单",
+            "done_count": 0,
+            "items_count": 39,
+            "followers_count": 206,
+            "is_official": true,
+            "background_color_scheme": {
+              "primary_color_light": "6f6672",
+              "primary_color_dark": "4a444c",
+              "secondary_color": "f8f4f9",
+              "is_dark": true
+            }
+          },
+          {
+            "id": "ECZZAE37I",
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/ECZZAE37I/",
+            "type": "chart",
+            "uri": "douban://douban.com/subject_collection/ECZZAE37I?type=rank&category=movie&rank_type=year",
+            "url": "",
+            "category": "movie",
+            "is_merged_cover": true,
+            "cover_url": "https://nenya.doubanio.com/dae/merged_cover/img_handler/chart_cover/round_rec/ECZZAE37I-20251223123458_2026-12-21?sa_cv=e62cd4c15c72763ba4617663a12f6ff3&sa_ct=6b311f6d",
+            "title": "2025年度榜单高分电影精选",
+            "done_count": 0,
+            "items_count": 18,
+            "followers_count": 4703,
+            "is_official": false,
+            "background_color_scheme": {
+              "is_dark": true,
+              "primary_color_light": "727268",
+              "secondary_color": "f9f9f4",
+              "primary_color_dark": "4c4c45"
+            }
+          },
+          {
+            "id": "ECE472UNY",
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/ECE472UNY/",
+            "type": "chart",
+            "uri": "douban://douban.com/subject_collection/ECE472UNY?type=rank&category=movie&rank_type=year",
+            "url": "",
+            "category": "movie",
+            "is_merged_cover": false,
+            "cover_url": "https://img3.doubanio.com/dae/screenshot/image/v2/html/cos_fce3150b1e98184d/profile/chart_cover_url",
+            "title": "豆瓣2025评分最高华语电影",
+            "done_count": 0,
+            "items_count": 8,
+            "followers_count": 10198,
+            "is_official": false,
+            "background_color_scheme": {
+              "is_dark": true,
+              "primary_color_light": "727268",
+              "secondary_color": "f9f9f4",
+              "primary_color_dark": "4c4c45"
+            }
+          },
+          {
+            "id": "ECB5AE5EQ",
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/ECB5AE5EQ/",
+            "type": "chart",
+            "uri": "douban://douban.com/subject_collection/ECB5AE5EQ?type=rank&category=movie&rank_type=year",
+            "url": "",
+            "category": "movie",
+            "is_merged_cover": false,
+            "cover_url": "https://img3.doubanio.com/dae/screenshot/image/v2/html/cos_ced39a29df75ab96/profile/chart_cover_url",
+            "title": "豆瓣2025评分最高外语电影",
+            "done_count": 0,
+            "items_count": 10,
+            "followers_count": 9546,
+            "is_official": false,
+            "background_color_scheme": {
+              "primary_color_light": "6f6672",
+              "primary_color_dark": "4a444c",
+              "secondary_color": "f8f4f9",
+              "is_dark": true
+            }
+          },
+          {
+            "id": "ECFM7Z3AA",
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/ECFM7Z3AA/",
+            "type": "chart",
+            "uri": "douban://douban.com/subject_collection/ECFM7Z3AA?type=rank&category=movie&rank_type=year",
+            "url": "",
+            "category": "movie",
+            "is_merged_cover": false,
+            "cover_url": "https://img3.doubanio.com/dae/screenshot/image/v2/html/cos_d217cd8217edef6c/profile/chart_cover_url",
+            "title": "豆瓣2025冷门佳片",
+            "done_count": 0,
+            "items_count": 10,
+            "followers_count": 9616,
+            "is_official": false,
+            "background_color_scheme": {
+              "is_dark": true,
+              "primary_color_light": "a5603d",
+              "secondary_color": "f9f6f4",
+              "primary_color_dark": "7f4a2f"
+            }
+          }
+        ],
+        "total": 6
+      },
+      "uri": "douban://douban.com/movie/recommend_list?index=2&tag=movie",
+      "url": "",
+      "module_name": "movie_selected_chart_collections"
+    },
+    {
+      "key": "subject_collection_boards",
+      "data": {
+        "total": 1,
+        "subject_collection_boards": [
+          {
+            "subject_collection": {
+              "background_color_scheme": {
+                "is_dark": true,
+                "primary_color_dark": "4a444c",
+                "primary_color_light": "6f6672",
+                "secondary_color": "f8f4f9"
+              },
+              "description": "",
+              "icon_fg_image": "",
+              "id": "movie_showing",
+              "medium_name": "",
+              "more_description": "",
+              "n_followers": null,
+              "name": "影院热映",
+              "sharing_title": "",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/movie_showing/",
+              "short_name": "",
+              "show_header_mask": false,
+              "show_rank": true,
+              "subject_type": "",
+              "subtitle": "",
+              "updated_at": null,
+              "uri": "douban://douban.com/subject_collection/movie_showing",
+              "url": "https://m.douban.com/app_topic/movie_showing",
+              "subject_count": 66,
+              "display": {
+                "layout": "grid"
+              },
+              "cover_url": ""
+            },
+            "items": [
+              {
+                "cover": {
+                  "url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2936595686.webp",
+                  "width": 5224,
+                  "height": 8191,
+                  "shape": "rectangle"
+                },
+                "title": "复仇者联盟5",
+                "type": "movie",
+                "subtype": "",
+                "info": "美国 / 动作 科幻 冒险 / 安东尼·罗素 / 小罗伯特·唐尼 克里斯·埃文斯",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "12.16",
+                "actions": [],
+                "uri": "douban://douban.com/movie/36011202",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/36011202",
+                "id": "36011202",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 5.7,
+                  "count": 228844,
+                  "max": 10,
+                  "star_count": 3.0
+                },
+                "directors": [
+                  "安东尼·罗素"
+                ],
+                "actors": [
+                  "小罗伯特·唐尼",
+                  "克里斯·埃文斯",
+                  "克里斯·海姆斯沃斯"
+                ],
+                "card_subtitle": "2026 / 美国 / 动作 科幻 冒险 / 安东尼·罗素 乔·罗素 / 小罗伯特·唐尼 克里斯·埃文斯",
+                "null_rating_reason": "",
+                "has_linewatch": false
+              },
+              {
+                "cover": {
+                  "url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2937801208.webp",
+                  "width": 2867,
+                  "height": 4300,
+                  "shape": "rectangle"
+                },
+                "title": "悲惨世界",
+                "type": "movie",
+                "subtype": "",
+                "info": "法国 / 剧情 历史 / 弗雷德·卡瓦耶 / 文森特·林顿 塔哈·拉希姆",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "12.04",
+                "actions": [],
+                "uri": "douban://douban.com/movie/36778103",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/36778103",
+                "id": "36778103",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 8.4,
+                  "count": 87030,
+                  "max": 10,
+                  "star_count": 4.0
+                },
+                "directors": [
+                  "弗雷德·卡瓦耶"
+                ],
+                "actors": [
+                  "文森特·林顿",
+                  "塔哈·拉希姆",
+                  "卡米尔·科坦"
+                ],
+                "card_subtitle": "2026 / 法国 / 剧情 历史 / 弗雷德·卡瓦耶 / 文森特·林顿 塔哈·拉希姆",
+                "null_rating_reason": "",
+                "has_linewatch": false
+              }
+            ],
+            "type": "movie"
+          }
+        ]
+      },
+      "uri": "douban://douban.com/tag/49/subject_collection_boards",
+      "url": "",
+      "module_name": "movie_showing"
+    },
+    {
+      "key": "subject_suggestion",
+      "data": {
+        "title": "找电影",
+        "type": "movie"
+      },
+      "uri": "",
+      "url": "",
+      "module_name": "movie_subject_suggestion"
+    }
+  ]
+}

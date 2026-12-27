@@ -1,9 +1,9 @@
 package com.github.bumblebee202111.doubean.core.network
 
-import android.util.Base64
 import com.github.bumblebee202111.doubean.security.hmacSha1
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.Base64
 
 internal object FrodoApiConfig {
     const val FRODO_HOST = "frodo.douban.com"
@@ -36,6 +36,6 @@ internal object FrodoApiConfig {
 
         val digest = canonical.toByteArray(StandardCharsets.UTF_8)
             .hmacSha1(HMAC_KEY.toByteArray(StandardCharsets.UTF_8))
-        return Base64.encodeToString(digest, Base64.NO_WRAP)
+        return Base64.getEncoder().encodeToString(digest)
     }
 }

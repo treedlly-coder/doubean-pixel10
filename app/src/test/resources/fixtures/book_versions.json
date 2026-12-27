@@ -1,0 +1,120 @@
+{
+  "total": 262,
+  "unfiltered_total": 262,
+  "start": 0,
+  "count": 2,
+  "versions": [
+    {
+      "author": [
+        "曹雪芹",
+        "无名氏 续"
+      ],
+      "book_subtitle": "",
+      "card_subtitle": "曹雪芹 无名氏 续 / 2018 / 人民文学出版社",
+      "color_scheme": {
+        "_base_color": [
+          0.9958847736625515,
+          0.5364238410596026,
+          0.592156862745098
+        ],
+        "_avg_color": [
+          0.0,
+          0.37647058823529406,
+          0.6666666666666666
+        ],
+        "primary_color_light": "a54c4f",
+        "primary_color_dark": "7f3b3c",
+        "secondary_color": "f9f4f5",
+        "is_dark": true
+      },
+      "controversy_reason": "",
+      "cover_url": "https://img9.doubanio.com/view/subject/l/public/s29683585.webp",
+      "id": "30137806",
+      "is_released": true,
+      "is_show": false,
+      "null_rating_reason": "",
+      "pages": [
+        "1436"
+      ],
+      "pic": {
+        "large": "https://img9.doubanio.com/view/subject/l/public/s29683585.webp",
+        "normal": "https://img9.doubanio.com/view/subject/m/public/s29683585.webp"
+      },
+      "press": [
+        "人民文学出版社"
+      ],
+      "pubdate": [
+        "2018-1"
+      ],
+      "rating": {
+        "count": 16136,
+        "max": 10,
+        "star_count": 5.0,
+        "value": 9.8
+      },
+      "sharing_url": "https://www.douban.com/doubanapp/dispatch/book/30137806",
+      "subtype": "book",
+      "title": "红楼梦",
+      "type": "book",
+      "uri": "douban://douban.com/book/30137806",
+      "url": "https://book.douban.com/subject/30137806/",
+      "interest": null
+    },
+    {
+      "author": [
+        "曹雪芹",
+        "高鹗"
+      ],
+      "book_subtitle": "",
+      "card_subtitle": "曹雪芹 高鹗 / 1999 / 岳麓书社",
+      "color_scheme": {
+        "_base_color": [
+          0.06666666666666667,
+          0.6896551724137931,
+          0.9098039215686274
+        ],
+        "_avg_color": [
+          0.07268170426065163,
+          0.591111111111111,
+          0.8823529411764706
+        ],
+        "primary_color_light": "a56133",
+        "primary_color_dark": "7f4a27",
+        "secondary_color": "f9f6f4",
+        "is_dark": true
+      },
+      "controversy_reason": "",
+      "cover_url": "https://img9.doubanio.com/view/subject/l/public/s1707395.webp",
+      "id": "1213945",
+      "is_released": true,
+      "is_show": false,
+      "null_rating_reason": "",
+      "pages": [
+        "889"
+      ],
+      "pic": {
+        "large": "https://img9.doubanio.com/view/subject/l/public/s1707395.webp",
+        "normal": "https://img9.doubanio.com/view/subject/m/public/s1707395.webp"
+      },
+      "press": [
+        "岳麓书社"
+      ],
+      "pubdate": [
+        "1999-11-1"
+      ],
+      "rating": {
+        "count": 11575,
+        "max": 10,
+        "star_count": 5.0,
+        "value": 9.6
+      },
+      "sharing_url": "https://www.douban.com/doubanapp/dispatch/book/1213945",
+      "subtype": "book",
+      "title": "红楼梦",
+      "type": "book",
+      "uri": "douban://douban.com/book/1213945",
+      "url": "https://book.douban.com/subject/1213945/",
+      "interest": null
+    }
+  ]
+}

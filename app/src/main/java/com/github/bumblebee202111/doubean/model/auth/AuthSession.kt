@@ -1,5 +1,8 @@
 package com.github.bumblebee202111.doubean.model.auth
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class AuthSession(
     val userId: String,
     val accessToken: String,

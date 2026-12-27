@@ -1,6 +1,7 @@
 package com.github.bumblebee202111.doubean.core.network.util
 
 import android.util.Log
+import com.github.bumblebee202111.doubean.BuildConfig
 import com.github.bumblebee202111.doubean.core.network.model.NetworkApiError
 import com.github.bumblebee202111.doubean.model.ApiError
 import com.github.bumblebee202111.doubean.model.AppError
@@ -24,7 +25,7 @@ internal suspend fun handleError(e: Exception): AppError = when (e) {
 
 private suspend fun handleServerError(e: ServerResponseException): ApiError {
     val status = e.response.status.value
-    val requestUrl = e.response.request.url.toString()
+    val requestUrl = e.response.request.url.encodedPath
     return try {
         val serverError = e.response.body<NetworkApiError>()
         ApiError(
@@ -35,11 +36,13 @@ private suspend fun handleServerError(e: ServerResponseException): ApiError {
             originalError = e
         )
     } catch (parseEx: Exception) {
-        Log.w(
-            "handleServerError",
-            "Failed to parse error response body for $status status. URL: $requestUrl",
-            parseEx
-        )
+        if (BuildConfig.DEBUG) {
+            Log.w(
+                "handleServerError",
+                "Failed to parse error response body for $status status. Path: $requestUrl",
+                parseEx
+            )
+        }
         ApiError(
             status = status,
             message = "Server error occurred (${status}).",
@@ -52,7 +55,7 @@ private suspend fun handleServerError(e: ServerResponseException): ApiError {
 
 private suspend fun handleClientError(e: ClientRequestException): ApiError {
     val status = e.response.status.value
-    val requestUrl = e.response.request.url.toString()
+    val requestUrl = e.response.request.url.encodedPath
     return try {
         val apiError = e.response.body<NetworkApiError>()
         ApiError(
@@ -64,11 +67,13 @@ private suspend fun handleClientError(e: ClientRequestException): ApiError {
             originalError = e
         )
     } catch (parseEx: Exception) {
-        Log.w(
-            "handleClientError",
-            "Failed to parse error response body for $status status. URL: $requestUrl",
-            parseEx
-        )
+        if (BuildConfig.DEBUG) {
+            Log.w(
+                "handleClientError",
+                "Failed to parse error response body for $status status. Path: $requestUrl",
+                parseEx
+            )
+        }
         ApiError(
             status = status,
             code = status,

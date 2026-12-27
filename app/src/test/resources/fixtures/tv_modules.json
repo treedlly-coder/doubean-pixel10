@@ -1,0 +1,2509 @@
+{
+  "name": "电视",
+  "modules": [
+    {
+      "key": "subject_entrances",
+      "data": {
+        "total": 4,
+        "subject_entrances": [
+          {
+            "title": "找电视",
+            "icon": {
+              "dark": "https://img9.doubanio.com/view/treasury_image/raw/public/7181eeb168d5e75.jpg",
+              "light": "https://img2.doubanio.com/view/treasury_image/raw/public/acb767c6f8b95f1.jpg"
+            },
+            "uri": "douban://douban.com/subject/find_landing/tv?event_source=tv_subject_entrances_category",
+            "key": "filter"
+          },
+          {
+            "title": "豆瓣榜单",
+            "uri": "douban://douban.com/movie/recommend_list?index=1&tag=tv&event_source=tv_subject_entrances_collection&target_event=tv_subject_collection_detail_clicked",
+            "icon": {
+              "dark": "https://img9.doubanio.com/view/treasury_image/raw/public/a917a2dc2d563d4.jpg",
+              "light": "https://img3.doubanio.com/view/treasury_image/raw/public/7afc01d0986b51c.jpg"
+            },
+            "key": "entrance"
+          },
+          {
+            "title": "即将播出",
+            "uri": "douban://douban.com/tv/coming_soon?event_source=tv_coming_soon",
+            "icon": {
+              "dark": "https://img9.doubanio.com/view/treasury_image/raw/public/bf06592dbc6e675.jpg",
+              "light": "https://img3.doubanio.com/view/treasury_image/raw/public/f4a91498ee976bb.jpg"
+            },
+            "key": "entrance"
+          },
+          {
+            "title": "播出时间表",
+            "uri": "douban://douban.com/tv/updates?event_source=tv_subject_entrances_guide",
+            "icon": {
+              "dark": "https://img3.doubanio.com/view/treasury_image/raw/public/6e9558ba93ae07a.jpg",
+              "light": "https://img3.doubanio.com/view/treasury_image/raw/public/90a4def48ef61d3.jpg"
+            },
+            "key": "entrance"
+          }
+        ]
+      },
+      "uri": "",
+      "url": "",
+      "module_name": "tv_subject_entrances"
+    },
+    {
+      "key": "subject_unions",
+      "module_name": "tv_subject_unions",
+      "data": [
+        {
+          "title": "热播新剧",
+          "collections": [
+            "tv_hot",
+            "tv_domestic",
+            "tv_american",
+            "tv_japanese",
+            "tv_korean",
+            "tv_animation",
+            "tv_documentary"
+          ],
+          "extra": [],
+          "type": "tv"
+        },
+        {
+          "title": "热播综艺",
+          "collections": [
+            "show_hot",
+            "show_domestic",
+            "show_foreign"
+          ],
+          "extra": [],
+          "type": "show"
+        }
+      ]
+    },
+    {
+      "key": "subject_ad",
+      "data": {
+        "type": "tv",
+        "unit": "dale_tv_operated_banner"
+      },
+      "uri": "",
+      "url": "",
+      "module_name": "tv_subject_ad"
+    },
+    {
+      "key": "coming_soon",
+      "data": {
+        "items": [
+          {
+            "actors": [
+              {
+                "name": "裴秀智"
+              },
+              {
+                "name": "金宣虎"
+              },
+              {
+                "name": "许峻豪"
+              },
+              {
+                "name": "崔显旭"
+              },
+              {
+                "name": "李学周"
+              },
+              {
+                "name": "申帅贤"
+              },
+              {
+                "name": "李珠妍"
+              },
+              {
+                "name": "金海娜"
+              },
+              {
+                "name": "金英光"
+              }
+            ],
+            "album_no_interact": false,
+            "card_subtitle": "2027 / 韩国 / 爱情 悬疑 奇幻 / 韩在林 / 裴秀智 金宣虎",
+            "color_scheme": {
+              "_base_color": [
+                0.8809523809523809,
+                0.18421052631578946,
+                0.14901960784313725
+              ],
+              "_avg_color": [
+                0.888888888888889,
+                0.09473684210526312,
+                0.37254901960784315
+              ],
+              "primary_color_light": "725d6c",
+              "primary_color_dark": "4c3e48",
+              "secondary_color": "f9f4f8",
+              "is_dark": true
+            },
+            "controversy_reason": "",
+            "cover_url": "https://img2.doubanio.com/view/photo/m_ratio_poster/public/p2938307651.webp",
+            "directors": [
+              {
+                "name": "韩在林"
+              }
+            ],
+            "genres": [
+              "爱情",
+              "悬疑",
+              "奇幻"
+            ],
+            "has_linewatch": false,
+            "id": "35588193",
+            "is_released": false,
+            "is_show": false,
+            "null_rating_reason": "尚未播出",
+            "pic": {
+              "large": "https://img2.doubanio.com/view/photo/m_ratio_poster/public/p2938307651.webp",
+              "normal": "https://img2.doubanio.com/view/photo/s_ratio_poster/public/p2938307651.webp"
+            },
+            "pubdate": [
+              "2027-01-06(韩国)"
+            ],
+            "rating": {
+              "count": 0,
+              "max": 10,
+              "star_count": 0,
+              "value": 0
+            },
+            "release_date": null,
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/35588193",
+            "subtype": "tv",
+            "title": "魅惑",
+            "type": "tv",
+            "uri": "douban://douban.com/tv/35588193",
+            "url": "https://movie.douban.com/subject/35588193/",
+            "year": "2027"
+          },
+          {
+            "actors": [
+              {
+                "name": "玛雅·厄斯金"
+              },
+              {
+                "name": "布兰达·宋"
+              },
+              {
+                "name": "达伦·巴内特"
+              },
+              {
+                "name": "丘增"
+              },
+              {
+                "name": "肯尼思·布拉纳"
+              },
+              {
+                "name": "武井乔治"
+              },
+              {
+                "name": "田川洋行"
+              },
+              {
+                "name": "兰道尔·朴"
+              },
+              {
+                "name": "许玮伦"
+              },
+              {
+                "name": "温明娜"
+              },
+              {
+                "name": "岑勇康"
+              },
+              {
+                "name": "马克·达卡斯考斯"
+              },
+              {
+                "name": "乔纳森·普雷斯"
+              },
+              {
+                "name": "乔尔·金·布斯特"
+              },
+              {
+                "name": "雪莉·可拉"
+              },
+              {
+                "name": "派崔克·盖勒"
+              },
+              {
+                "name": "奥利·玛丽子·格林"
+              },
+              {
+                "name": "J·B·塔德纳"
+              },
+              {
+                "name": "富田谭玲"
+              },
+              {
+                "name": "阿兰·乌伊"
+              },
+              {
+                "name": "渡边戈登"
+              },
+              {
+                "name": "基内·扬"
+              },
+              {
+                "name": "刘思慕"
+              },
+              {
+                "name": "查理·考克斯"
+              },
+              {
+                "name": "詹森·艾萨克"
+              },
+              {
+                "name": "阿尔弗雷德·莫里纳"
+              },
+              {
+                "name": "威尔·保尔特"
+              },
+              {
+                "name": "波利·沃克"
+              },
+              {
+                "name": "艾米·卢·伍德"
+              },
+              {
+                "name": "多米尼克·莫纳汉"
+              }
+            ],
+            "album_no_interact": false,
+            "card_subtitle": "2027 / 美国 / 剧情 动作 动画 惊悚 历史 冒险 / 吴怡君 / 玛雅·厄斯金 布兰达·宋",
+            "color_scheme": {
+              "_base_color": [
+                0.5493827160493828,
+                0.41860465116279066,
+                0.5058823529411764
+              ],
+              "_avg_color": [
+                0.5515873015873015,
+                0.3589743589743589,
+                0.4588235294117647
+              ],
+              "primary_color_light": "426472",
+              "primary_color_dark": "2c434c",
+              "secondary_color": "f4f8f9",
+              "is_dark": true
+            },
+            "controversy_reason": "",
+            "cover_url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2925040422.webp",
+            "directors": [
+              {
+                "name": "吴怡君"
+              }
+            ],
+            "genres": [
+              "剧情",
+              "动作",
+              "动画"
+            ],
+            "has_linewatch": false,
+            "id": "36683611",
+            "is_released": false,
+            "is_show": false,
+            "null_rating_reason": "尚未播出",
+            "pic": {
+              "large": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2925040422.webp",
+              "normal": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2925040422.webp"
+            },
+            "pubdate": [
+              "2027-01-19(美国)"
+            ],
+            "rating": {
+              "count": 0,
+              "max": 10,
+              "star_count": 0,
+              "value": 0
+            },
+            "release_date": null,
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/36683611",
+            "subtype": "tv",
+            "title": "蓝眼武士 第二季",
+            "type": "tv",
+            "uri": "douban://douban.com/tv/36683611",
+            "url": "https://movie.douban.com/subject/36683611/",
+            "year": "2027"
+          },
+          {
+            "actors": [
+              {
+                "name": "诺亚·怀尔"
+              },
+              {
+                "name": "帕特里克·鲍尔"
+              },
+              {
+                "name": "凯瑟琳·拉纳萨"
+              },
+              {
+                "name": "菲奥娜·道里夫"
+              },
+              {
+                "name": "泰勒·德尔登"
+              },
+              {
+                "name": "伊莎·布里昂斯"
+              },
+              {
+                "name": "杰乐伦·霍威尔"
+              },
+              {
+                "name": "莎巴娜·阿齐兹"
+              },
+              {
+                "name": "阿耶莎·哈里斯"
+              },
+              {
+                "name": "肖恩·海托西"
+              },
+              {
+                "name": "卢伊·巴通 "
+              },
+              {
+                "name": "阿尔·巴彦"
+              },
+              {
+                "name": "马拉奇·比斯利"
+              },
+              {
+                "name": "艾米林恩·阿贝莱拉"
+              },
+              {
+                "name": "莎拉·张"
+              }
+            ],
+            "album_no_interact": false,
+            "card_subtitle": "2027 / 美国 / 剧情 / 达米安·马尔卡诺 乌塔·布里泽维茨 约翰·卡梅伦 肖恩·海托西 诺亚·怀尔 洛根·基本斯 / 诺亚·怀尔 帕特里克·鲍尔",
+            "color_scheme": {
+              "_base_color": [
+                0.14130434782608695,
+                0.9426229508196721,
+                0.9568627450980393
+              ],
+              "_avg_color": [
+                0.13873370577281194,
+                0.922680412371134,
+                0.7607843137254902
+              ],
+              "primary_color_light": "a58d09",
+              "primary_color_dark": "7f6d07",
+              "secondary_color": "f9f9f4",
+              "is_dark": true
+            },
+            "controversy_reason": "",
+            "cover_url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2938404769.webp",
+            "directors": [
+              {
+                "name": "达米安·马尔卡诺"
+              },
+              {
+                "name": "乌塔·布里泽维茨"
+              },
+              {
+                "name": "约翰·卡梅伦"
+              },
+              {
+                "name": "肖恩·海托西"
+              },
+              {
+                "name": "诺亚·怀尔"
+              },
+              {
+                "name": "洛根·基本斯"
+              }
+            ],
+            "genres": [
+              "剧情"
+            ],
+            "has_linewatch": false,
+            "id": "37916271",
+            "is_released": false,
+            "is_show": false,
+            "null_rating_reason": "尚未播出",
+            "pic": {
+              "large": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2938404769.webp",
+              "normal": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2938404769.webp"
+            },
+            "pubdate": [
+              "2027-01-07(美国)"
+            ],
+            "rating": {
+              "count": 0,
+              "max": 10,
+              "star_count": 0,
+              "value": 0
+            },
+            "release_date": null,
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/37916271",
+            "subtype": "tv",
+            "title": "匹兹堡医护前线 第三季",
+            "type": "tv",
+            "uri": "douban://douban.com/tv/37916271",
+            "url": "https://movie.douban.com/subject/37916271/",
+            "year": "2027"
+          }
+        ],
+        "type": "tv",
+        "title": "即将播出",
+        "total": 379,
+        "total_hot": 1,
+        "uri": "douban://douban.com/tv/coming_soon"
+      },
+      "uri": "douban://douban.com/tv/coming_soon",
+      "url": "",
+      "module_name": "tv_coming_soon"
+    },
+    {
+      "key": "subject_collection_boards",
+      "data": {
+        "total": 1,
+        "subject_collection_boards": [
+          {
+            "subject_collection": {
+              "background_color_scheme": {
+                "is_dark": true,
+                "primary_color_dark": "4c301e",
+                "primary_color_light": "72482d",
+                "secondary_color": "f9f6f4"
+              },
+              "description": "",
+              "icon_fg_image": "",
+              "id": "tv_hot",
+              "medium_name": "",
+              "more_description": "",
+              "n_followers": null,
+              "name": "近期热门剧集",
+              "sharing_title": "豆瓣热播剧集",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/tv_hot/",
+              "short_name": "综合",
+              "show_header_mask": false,
+              "show_rank": true,
+              "subject_type": "",
+              "subtitle": "",
+              "updated_at": null,
+              "uri": "douban://douban.com/subject_collection/tv_hot",
+              "url": "https://m.douban.com/app_topic/tv_hot",
+              "subject_count": 237,
+              "display": {
+                "layout": "list"
+              },
+              "cover_url": "",
+              "show_filter_playable": true
+            },
+            "items": [
+              {
+                "cover": {
+                  "url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2938305183.webp",
+                  "width": 633,
+                  "height": 938,
+                  "shape": "rectangle"
+                },
+                "title": "哈利·波特与魔法石",
+                "type": "tv",
+                "subtype": "",
+                "info": "美国 英国 / 奇幻 冒险 / 马克·梅罗德 / 多米尼克·麦克劳克林 阿拉贝拉·斯坦顿",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "12.25",
+                "actions": [],
+                "uri": "douban://douban.com/tv/36343738",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/36343738",
+                "id": "36343738",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 8.9,
+                  "count": 38020,
+                  "max": 10,
+                  "star_count": 4.5
+                },
+                "episodes_info": "",
+                "directors": [
+                  "马克·梅罗德"
+                ],
+                "actors": [
+                  "多米尼克·麦克劳克林",
+                  "阿拉贝拉·斯坦顿",
+                  "阿拉斯泰尔·斯托特"
+                ],
+                "card_subtitle": "2026 / 美国 英国 / 奇幻 冒险 / 马克·梅罗德 / 多米尼克·麦克劳克林 阿拉贝拉·斯坦顿",
+                "null_rating_reason": "",
+                "has_linewatch": false,
+                "is_new_tv": false
+              },
+              {
+                "cover": {
+                  "url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2938330984.webp",
+                  "width": 1500,
+                  "height": 2222,
+                  "shape": "rectangle"
+                },
+                "title": "梦响年代",
+                "type": "tv",
+                "subtype": "",
+                "info": "韩国 / 剧情 爱情 历史 / 李允正 / 宋慧乔 孔刘",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "12.11",
+                "actions": [],
+                "uri": "douban://douban.com/tv/36924132",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/36924132",
+                "id": "36924132",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 9.0,
+                  "count": 16689,
+                  "max": 10,
+                  "star_count": 4.5
+                },
+                "episodes_info": "",
+                "directors": [
+                  "李允正"
+                ],
+                "actors": [
+                  "宋慧乔",
+                  "孔刘",
+                  "金雪炫"
+                ],
+                "card_subtitle": "2026 / 韩国 / 剧情 爱情 历史 / 李允正 / 宋慧乔 孔刘",
+                "null_rating_reason": "",
+                "has_linewatch": false,
+                "is_new_tv": false
+              }
+            ],
+            "type": "tv"
+          }
+        ]
+      },
+      "uri": "douban://douban.com/collection_lists/tv#tv_hot",
+      "url": "",
+      "module_name": "tv_hot"
+    },
+    {
+      "key": "subject_ad",
+      "data": {
+        "type": "tv",
+        "unit": "dale_tv_ad_first_banner"
+      },
+      "uri": "",
+      "url": "",
+      "module_name": "tv_subject_ad"
+    },
+    {
+      "key": "subject_collection_boards",
+      "data": {
+        "total": 1,
+        "subject_collection_boards": [
+          {
+            "subject_collection": {
+              "background_color_scheme": {
+                "is_dark": true,
+                "primary_color_dark": "4c110c",
+                "primary_color_light": "721912",
+                "secondary_color": "f9f5f4"
+              },
+              "description": "",
+              "icon_fg_image": "",
+              "id": "tv_domestic",
+              "medium_name": "",
+              "more_description": "",
+              "n_followers": null,
+              "name": "近期热门国产剧",
+              "sharing_title": "",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/tv_domestic/",
+              "short_name": "国产剧",
+              "show_header_mask": false,
+              "show_rank": true,
+              "subject_type": "",
+              "subtitle": "",
+              "updated_at": null,
+              "uri": "douban://douban.com/subject_collection/tv_domestic",
+              "url": "https://m.douban.com/app_topic/tv_domestic",
+              "subject_count": 49,
+              "display": {
+                "layout": "grid"
+              },
+              "cover_url": "",
+              "show_filter_playable": true
+            },
+            "items": [
+              {
+                "cover": {
+                  "url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2938529886.webp",
+                  "width": 4000,
+                  "height": 6000,
+                  "shape": "rectangle"
+                },
+                "title": "明日乐园",
+                "type": "tv",
+                "subtype": "",
+                "info": "中国大陆 / 悬疑 奇幻 / 杨宇飞 / 钟楚曦 尹昉",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "12.24",
+                "actions": [],
+                "uri": "douban://douban.com/tv/36449422",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/36449422",
+                "id": "36449422",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": null,
+                "episodes_info": "更新至8集",
+                "directors": [
+                  "杨宇飞"
+                ],
+                "actors": [
+                  "钟楚曦",
+                  "尹昉",
+                  "敖子逸"
+                ],
+                "card_subtitle": "2026 / 中国大陆 / 悬疑 奇幻 / 杨宇飞 / 钟楚曦 尹昉",
+                "null_rating_reason": "暂无评分",
+                "has_linewatch": true,
+                "is_new_tv": false
+              },
+              {
+                "cover": {
+                  "url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2936060033.webp",
+                  "width": 5906,
+                  "height": 10498,
+                  "shape": "rectangle"
+                },
+                "title": "云初令",
+                "type": "tv",
+                "subtype": "",
+                "info": "中国大陆 / 古装 / 朱锐斌 / 虞书欣 张云龙",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "12.09",
+                "actions": [],
+                "uri": "douban://douban.com/tv/37069655",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/37069655",
+                "id": "37069655",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 6.3,
+                  "count": 88297,
+                  "max": 10,
+                  "star_count": 3.0
+                },
+                "episodes_info": "24集全",
+                "directors": [
+                  "朱锐斌"
+                ],
+                "actors": [
+                  "虞书欣",
+                  "张云龙",
+                  "张天阳"
+                ],
+                "card_subtitle": "2026 / 中国大陆 / 古装 / 朱锐斌 / 虞书欣 张云龙",
+                "null_rating_reason": "",
+                "has_linewatch": true,
+                "is_new_tv": false
+              }
+            ],
+            "type": "tv"
+          }
+        ]
+      },
+      "uri": "douban://douban.com/collection_lists/tv#tv_domestic",
+      "url": "",
+      "module_name": "tv_domestic"
+    },
+    {
+      "key": "subject_collection_boards",
+      "data": {
+        "total": 1,
+        "subject_collection_boards": [
+          {
+            "subject_collection": {
+              "background_color_scheme": {
+                "is_dark": true,
+                "primary_color_dark": "4c301e",
+                "primary_color_light": "72482d",
+                "secondary_color": "f9f6f4"
+              },
+              "description": "",
+              "icon_fg_image": "",
+              "id": "tv_american",
+              "medium_name": "",
+              "more_description": "",
+              "n_followers": null,
+              "name": "近期热门美剧",
+              "sharing_title": "",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/tv_american/",
+              "short_name": "欧美剧",
+              "show_header_mask": false,
+              "show_rank": true,
+              "subject_type": "",
+              "subtitle": "",
+              "updated_at": null,
+              "uri": "douban://douban.com/subject_collection/tv_american",
+              "url": "https://m.douban.com/app_topic/tv_american",
+              "subject_count": 50,
+              "display": {
+                "layout": "grid"
+              },
+              "cover_url": "",
+              "show_filter_playable": true
+            },
+            "items": [
+              {
+                "cover": {
+                  "url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2938305183.webp",
+                  "width": 633,
+                  "height": 938,
+                  "shape": "rectangle"
+                },
+                "title": "哈利·波特与魔法石",
+                "type": "tv",
+                "subtype": "",
+                "info": "美国 英国 / 奇幻 冒险 / 马克·梅罗德 / 多米尼克·麦克劳克林 阿拉贝拉·斯坦顿",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "12.25",
+                "actions": [],
+                "uri": "douban://douban.com/tv/36343738",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/36343738",
+                "id": "36343738",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 8.9,
+                  "count": 38020,
+                  "max": 10,
+                  "star_count": 4.5
+                },
+                "episodes_info": "",
+                "directors": [
+                  "马克·梅罗德"
+                ],
+                "actors": [
+                  "多米尼克·麦克劳克林",
+                  "阿拉贝拉·斯坦顿",
+                  "阿拉斯泰尔·斯托特"
+                ],
+                "card_subtitle": "2026 / 美国 英国 / 奇幻 冒险 / 马克·梅罗德 / 多米尼克·麦克劳克林 阿拉贝拉·斯坦顿",
+                "null_rating_reason": "",
+                "has_linewatch": false,
+                "is_new_tv": false
+              },
+              {
+                "cover": {
+                  "url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2938085795.webp",
+                  "width": 1200,
+                  "height": 1778,
+                  "shape": "rectangle"
+                },
+                "title": "艾米丽在巴黎 第六季",
+                "type": "tv",
+                "subtype": "",
+                "info": "美国 法国 / 剧情 喜剧 爱情 / 安德鲁·弗莱明 / 莉莉·柯林斯 菲利平·勒鲁瓦-博利约",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "12.24",
+                "actions": [],
+                "uri": "douban://douban.com/tv/38188333",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/38188333",
+                "id": "38188333",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": null,
+                "episodes_info": "",
+                "directors": [
+                  "安德鲁·弗莱明"
+                ],
+                "actors": [
+                  "莉莉·柯林斯",
+                  "菲利平·勒鲁瓦-博利约",
+                  "阿什利·朴"
+                ],
+                "card_subtitle": "2026 / 美国 法国 / 剧情 喜剧 爱情 / 安德鲁·弗莱明 / 莉莉·柯林斯 菲利平·勒鲁瓦-博利约",
+                "null_rating_reason": "暂无评分",
+                "has_linewatch": false,
+                "is_new_tv": false
+              }
+            ],
+            "type": "tv"
+          }
+        ]
+      },
+      "uri": "douban://douban.com/collection_lists/tv#tv_american",
+      "url": "",
+      "module_name": "tv_american"
+    },
+    {
+      "key": "subject_collection_boards",
+      "data": {
+        "total": 1,
+        "subject_collection_boards": [
+          {
+            "subject_collection": {
+              "background_color_scheme": {
+                "is_dark": true,
+                "primary_color_dark": "4c3228",
+                "primary_color_light": "724c3c",
+                "secondary_color": "f9f6f4"
+              },
+              "description": "",
+              "icon_fg_image": "",
+              "id": "tv_japanese",
+              "medium_name": "",
+              "more_description": "",
+              "n_followers": null,
+              "name": "近期热门日剧",
+              "sharing_title": "",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/tv_japanese/",
+              "short_name": "日剧",
+              "show_header_mask": false,
+              "show_rank": true,
+              "subject_type": "",
+              "subtitle": "",
+              "updated_at": null,
+              "uri": "douban://douban.com/subject_collection/tv_japanese",
+              "url": "https://m.douban.com/app_topic/tv_japanese",
+              "subject_count": 22,
+              "display": {
+                "layout": "grid"
+              },
+              "cover_url": "",
+              "show_filter_playable": true
+            },
+            "items": [
+              {
+                "cover": {
+                  "url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2936517289.webp",
+                  "width": 1031,
+                  "height": 1460,
+                  "shape": "rectangle"
+                },
+                "title": "深夜食堂6",
+                "type": "tv",
+                "subtype": "",
+                "info": "日本 / 剧情 / 松冈锭司 / 小林薰 松重丰",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "10.20",
+                "actions": [],
+                "uri": "douban://douban.com/tv/38382925",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/38382925",
+                "id": "38382925",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 8.6,
+                  "count": 3242,
+                  "max": 10,
+                  "star_count": 4.5
+                },
+                "episodes_info": "",
+                "directors": [
+                  "松冈锭司"
+                ],
+                "actors": [
+                  "小林薰",
+                  "松重丰",
+                  "光石研"
+                ],
+                "card_subtitle": "2026 / 日本 / 剧情 / 松冈锭司 / 小林薰 松重丰",
+                "null_rating_reason": "",
+                "has_linewatch": false,
+                "is_new_tv": false
+              },
+              {
+                "cover": {
+                  "url": "https://img2.doubanio.com/view/photo/m_ratio_poster/public/p2936110521.webp",
+                  "width": 2894,
+                  "height": 4096,
+                  "shape": "rectangle"
+                },
+                "title": "有人刚好提起我吗？",
+                "type": "tv",
+                "subtype": "",
+                "info": "日本 / 剧情 喜剧 / 金子文纪 / 役所广司 滨田雅功",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "10.22",
+                "actions": [],
+                "uri": "douban://douban.com/tv/36961929",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/36961929",
+                "id": "36961929",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 8.3,
+                  "count": 11517,
+                  "max": 10,
+                  "star_count": 4.0
+                },
+                "episodes_info": "",
+                "directors": [
+                  "金子文纪"
+                ],
+                "actors": [
+                  "役所广司",
+                  "滨田雅功",
+                  "贺来贤人"
+                ],
+                "card_subtitle": "2026 / 日本 / 剧情 喜剧 / 金子文纪 坂上卓哉 渡部笃史 / 役所广司 滨田雅功",
+                "null_rating_reason": "",
+                "has_linewatch": false,
+                "is_new_tv": false
+              }
+            ],
+            "type": "tv"
+          }
+        ]
+      },
+      "uri": "douban://douban.com/collection_lists/tv#tv_japanese",
+      "url": "",
+      "module_name": "tv_japanese"
+    },
+    {
+      "key": "subject_collection_boards",
+      "data": {
+        "total": 1,
+        "subject_collection_boards": [
+          {
+            "subject_collection": {
+              "background_color_scheme": {
+                "is_dark": true,
+                "primary_color_dark": "7f572e",
+                "primary_color_light": "a5713c",
+                "secondary_color": "f9f7f4"
+              },
+              "description": "",
+              "icon_fg_image": "",
+              "id": "tv_korean",
+              "medium_name": "",
+              "more_description": "",
+              "n_followers": null,
+              "name": "近期热门韩剧",
+              "sharing_title": "",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/tv_korean/",
+              "short_name": "韩剧",
+              "show_header_mask": false,
+              "show_rank": true,
+              "subject_type": "",
+              "subtitle": "",
+              "updated_at": null,
+              "uri": "douban://douban.com/subject_collection/tv_korean",
+              "url": "https://m.douban.com/app_topic/tv_korean",
+              "subject_count": 29,
+              "display": {
+                "layout": "list"
+              },
+              "cover_url": "",
+              "show_filter_playable": true
+            },
+            "items": [
+              {
+                "cover": {
+                  "url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2938330984.webp",
+                  "width": 1500,
+                  "height": 2222,
+                  "shape": "rectangle"
+                },
+                "title": "梦响年代",
+                "type": "tv",
+                "subtype": "",
+                "info": "韩国 / 剧情 爱情 历史 / 李允正 / 宋慧乔 孔刘",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "12.11",
+                "actions": [],
+                "uri": "douban://douban.com/tv/36924132",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/36924132",
+                "id": "36924132",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 9.0,
+                  "count": 16689,
+                  "max": 10,
+                  "star_count": 4.5
+                },
+                "episodes_info": "",
+                "directors": [
+                  "李允正"
+                ],
+                "actors": [
+                  "宋慧乔",
+                  "孔刘",
+                  "金雪炫"
+                ],
+                "card_subtitle": "2026 / 韩国 / 剧情 爱情 历史 / 李允正 / 宋慧乔 孔刘",
+                "null_rating_reason": "",
+                "has_linewatch": false,
+                "is_new_tv": false
+              },
+              {
+                "cover": {
+                  "url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2937733355.webp",
+                  "width": 2117,
+                  "height": 3000,
+                  "shape": "rectangle"
+                },
+                "title": "第二个信号",
+                "type": "tv",
+                "subtype": "",
+                "info": "韩国 / 剧情 悬疑 犯罪 / 安泰镇 / 李帝勋 金惠秀",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "12.07",
+                "actions": [],
+                "uri": "douban://douban.com/tv/34607563",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/34607563",
+                "id": "34607563",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 9.1,
+                  "count": 15686,
+                  "max": 10,
+                  "star_count": 4.5
+                },
+                "episodes_info": "",
+                "directors": [
+                  "安泰镇"
+                ],
+                "actors": [
+                  "李帝勋",
+                  "金惠秀",
+                  "赵震雄"
+                ],
+                "card_subtitle": "2026 / 韩国 / 剧情 悬疑 犯罪 / 安泰镇 / 李帝勋 金惠秀",
+                "null_rating_reason": "",
+                "has_linewatch": false,
+                "is_new_tv": false
+              }
+            ],
+            "type": "tv"
+          }
+        ]
+      },
+      "uri": "douban://douban.com/collection_lists/tv#tv_korean",
+      "url": "",
+      "module_name": "tv_korean"
+    },
+    {
+      "key": "subject_collection_boards",
+      "data": {
+        "total": 1,
+        "subject_collection_boards": [
+          {
+            "subject_collection": {
+              "background_color_scheme": {
+                "is_dark": true,
+                "primary_color_dark": "7e7f7c",
+                "primary_color_light": "a4a5a2",
+                "secondary_color": "f8f9f4"
+              },
+              "description": "",
+              "icon_fg_image": "",
+              "id": "tv_animation",
+              "medium_name": "",
+              "more_description": "",
+              "n_followers": null,
+              "name": "近期热门动画",
+              "sharing_title": "",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/tv_animation/",
+              "short_name": "动画",
+              "show_header_mask": false,
+              "show_rank": true,
+              "subject_type": "",
+              "subtitle": "",
+              "updated_at": null,
+              "uri": "douban://douban.com/subject_collection/tv_animation",
+              "url": "https://m.douban.com/app_topic/tv_animation",
+              "subject_count": 42,
+              "display": {
+                "layout": "list"
+              },
+              "cover_url": "",
+              "show_filter_playable": true
+            },
+            "items": [
+              {
+                "cover": {
+                  "url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2935297047.webp",
+                  "width": 1428,
+                  "height": 2000,
+                  "shape": "rectangle"
+                },
+                "title": "冰之城墙 第2季",
+                "type": "tv",
+                "subtype": "",
+                "info": "日本 / 喜剧 爱情 动画 / 万球 / 永濑安奈 和泉风花",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "10.01",
+                "actions": [],
+                "uri": "douban://douban.com/tv/38540867",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/38540867",
+                "id": "38540867",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 8.3,
+                  "count": 2050,
+                  "max": 10,
+                  "star_count": 4.0
+                },
+                "episodes_info": "",
+                "directors": [
+                  "万球"
+                ],
+                "actors": [
+                  "永濑安奈",
+                  "和泉风花",
+                  "千叶翔也"
+                ],
+                "card_subtitle": "2026 / 日本 / 喜剧 爱情 动画 / 万球 / 永濑安奈 和泉风花",
+                "null_rating_reason": "",
+                "has_linewatch": false,
+                "is_new_tv": false
+              },
+              {
+                "cover": {
+                  "url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2938355163.webp",
+                  "width": 770,
+                  "height": 1080,
+                  "shape": "rectangle"
+                },
+                "title": "雪中悍刀行",
+                "type": "tv",
+                "subtype": "",
+                "info": "中国大陆 / 剧情 动作 动画 / 赵勇 / 余昌宇 贺文潇",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "12.17",
+                "actions": [
+                  "可播放"
+                ],
+                "uri": "douban://douban.com/tv/35170007",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/35170007",
+                "id": "35170007",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": null,
+                "episodes_info": "更新至5集",
+                "directors": [
+                  "赵勇"
+                ],
+                "actors": [
+                  "余昌宇",
+                  "贺文潇",
+                  "白雪岑"
+                ],
+                "card_subtitle": "2026 / 中国大陆 / 剧情 动作 动画 武侠 古装 / 赵勇 马华 / 余昌宇 贺文潇",
+                "null_rating_reason": "暂无评分",
+                "has_linewatch": true,
+                "is_new_tv": false
+              }
+            ],
+            "type": "tv"
+          }
+        ]
+      },
+      "uri": "douban://douban.com/collection_lists/tv#tv_animation",
+      "url": "",
+      "module_name": "tv_animation"
+    },
+    {
+      "key": "subject_collection_boards",
+      "data": {
+        "total": 1,
+        "subject_collection_boards": [
+          {
+            "subject_collection": {
+              "background_color_scheme": {
+                "is_dark": true,
+                "primary_color_dark": "4c3629",
+                "primary_color_light": "72523e",
+                "secondary_color": "f9f6f4"
+              },
+              "description": "",
+              "icon_fg_image": "",
+              "id": "tv_documentary",
+              "medium_name": "",
+              "more_description": "",
+              "n_followers": null,
+              "name": "近期热门纪录片",
+              "sharing_title": "",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/tv_documentary/",
+              "short_name": "纪录片",
+              "show_header_mask": false,
+              "show_rank": true,
+              "subject_type": "",
+              "subtitle": "",
+              "updated_at": null,
+              "uri": "douban://douban.com/subject_collection/tv_documentary",
+              "url": "https://m.douban.com/app_topic/tv_documentary",
+              "subject_count": 28,
+              "display": {
+                "layout": "list"
+              },
+              "cover_url": "",
+              "show_filter_playable": true
+            },
+            "items": [
+              {
+                "cover": {
+                  "url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2937214976.webp",
+                  "width": 1080,
+                  "height": 1920,
+                  "shape": "rectangle"
+                },
+                "title": "人生一串 第四季",
+                "type": "tv",
+                "subtype": "",
+                "info": "中国大陆 / 纪录片 / 陈英杰 / ",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "11.05",
+                "actions": [],
+                "uri": "douban://douban.com/tv/36559386",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/36559386",
+                "id": "36559386",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": null,
+                "episodes_info": "8集全",
+                "directors": [
+                  "陈英杰"
+                ],
+                "actors": [],
+                "card_subtitle": "2026 / 中国大陆 / 纪录片 / 陈英杰",
+                "null_rating_reason": "暂无评分",
+                "has_linewatch": true,
+                "is_new_tv": false
+              },
+              {
+                "cover": {
+                  "url": "https://img2.doubanio.com/view/photo/m_ratio_poster/public/p2935626681.webp",
+                  "width": 480,
+                  "height": 640,
+                  "shape": "rectangle"
+                },
+                "title": "生命奇观2",
+                "type": "tv",
+                "subtype": "",
+                "info": "中国大陆 / 纪录片 / 桂皓璇 / 张辰亮",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "09.17",
+                "actions": [],
+                "uri": "douban://douban.com/tv/38646835",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/38646835",
+                "id": "38646835",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 9.3,
+                  "count": 8040,
+                  "max": 10,
+                  "star_count": 4.5
+                },
+                "episodes_info": "",
+                "directors": [
+                  "桂皓璇"
+                ],
+                "actors": [
+                  "张辰亮"
+                ],
+                "card_subtitle": "2026 / 中国大陆 / 纪录片 / 桂皓璇 侯雨萌 李静 张恺鑫 蒋艳 / 张辰亮",
+                "null_rating_reason": "",
+                "has_linewatch": true,
+                "is_new_tv": false
+              }
+            ],
+            "type": "tv"
+          }
+        ]
+      },
+      "uri": "douban://douban.com/collection_lists/tv#tv_documentary",
+      "url": "",
+      "module_name": "tv_documentary"
+    },
+    {
+      "key": "subject_collection_boards",
+      "data": {
+        "total": 1,
+        "subject_collection_boards": [
+          {
+            "subject_collection": {
+              "background_color_scheme": {
+                "is_dark": true,
+                "primary_color_dark": "28587f",
+                "primary_color_light": "3473a5",
+                "secondary_color": "f4f7f9"
+              },
+              "description": "",
+              "icon_fg_image": "",
+              "id": "show_hot",
+              "medium_name": "",
+              "more_description": "",
+              "n_followers": null,
+              "name": "近期热门综艺节目",
+              "sharing_title": "豆瓣热播综艺",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/show_hot/",
+              "short_name": "综合",
+              "show_header_mask": false,
+              "show_rank": true,
+              "subject_type": "",
+              "subtitle": "",
+              "updated_at": null,
+              "uri": "douban://douban.com/subject_collection/show_hot",
+              "url": "https://m.douban.com/app_topic/show_hot",
+              "subject_count": 67,
+              "display": {
+                "layout": "list"
+              },
+              "cover_url": ""
+            },
+            "items": [
+              {
+                "cover": {
+                  "url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2936933522.webp",
+                  "width": 1696,
+                  "height": 2560,
+                  "shape": "rectangle"
+                },
+                "title": "后会友期",
+                "type": "tv",
+                "subtype": "",
+                "info": "中国大陆 / 真人秀 / 赵文海 / 李维嘉 张泉灵",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "10.22",
+                "actions": [],
+                "uri": "douban://douban.com/tv/37100984",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/37100984",
+                "id": "37100984",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 8.1,
+                  "count": 98708,
+                  "max": 10,
+                  "star_count": 4.0
+                },
+                "episodes_info": "",
+                "directors": [
+                  "赵文海"
+                ],
+                "actors": [
+                  "李维嘉",
+                  "张泉灵",
+                  "苏醒"
+                ],
+                "card_subtitle": "2026 / 中国大陆 / 真人秀 / 赵文海 / 李维嘉 张泉灵",
+                "null_rating_reason": "",
+                "has_linewatch": true
+              },
+              {
+                "cover": {
+                  "url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2936261227.webp",
+                  "width": 2250,
+                  "height": 4167,
+                  "shape": "rectangle"
+                },
+                "title": "现在就出发 第四季",
+                "type": "tv",
+                "subtype": "",
+                "info": "中国大陆 / 真人秀 / 王海龙 / 沈腾 白敬亭",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "10.10",
+                "actions": [],
+                "uri": "douban://douban.com/tv/37816990",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/37816990",
+                "id": "37816990",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 8.0,
+                  "count": 33606,
+                  "max": 10,
+                  "star_count": 4.0
+                },
+                "episodes_info": "",
+                "directors": [
+                  "王海龙"
+                ],
+                "actors": [
+                  "沈腾",
+                  "白敬亭",
+                  "贾冰"
+                ],
+                "card_subtitle": "2026 / 中国大陆 / 真人秀 / 王海龙 / 沈腾 白敬亭",
+                "null_rating_reason": "",
+                "has_linewatch": true
+              }
+            ],
+            "type": "tv"
+          }
+        ]
+      },
+      "uri": "douban://douban.com/collection_lists/show#show_hot",
+      "url": "",
+      "module_name": "show_hot"
+    },
+    {
+      "key": "subject_collection_boards",
+      "data": {
+        "total": 1,
+        "subject_collection_boards": [
+          {
+            "subject_collection": {
+              "background_color_scheme": {
+                "is_dark": true,
+                "primary_color_dark": "28587f",
+                "primary_color_light": "3473a5",
+                "secondary_color": "f4f7f9"
+              },
+              "description": "",
+              "icon_fg_image": "",
+              "id": "show_domestic",
+              "medium_name": "",
+              "more_description": "",
+              "n_followers": null,
+              "name": "近期热门国内综艺",
+              "sharing_title": "",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/show_domestic/",
+              "short_name": "国内",
+              "show_header_mask": false,
+              "show_rank": true,
+              "subject_type": "",
+              "subtitle": "",
+              "updated_at": null,
+              "uri": "douban://douban.com/subject_collection/show_domestic",
+              "url": "https://m.douban.com/app_topic/show_domestic",
+              "subject_count": 30,
+              "display": {
+                "layout": "list"
+              },
+              "cover_url": "",
+              "show_filter_playable": true
+            },
+            "items": [
+              {
+                "cover": {
+                  "url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2936933522.webp",
+                  "width": 1696,
+                  "height": 2560,
+                  "shape": "rectangle"
+                },
+                "title": "后会友期",
+                "type": "tv",
+                "subtype": "",
+                "info": "中国大陆 / 真人秀 / 赵文海 / 李维嘉 张泉灵",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "10.22",
+                "actions": [],
+                "uri": "douban://douban.com/tv/37100984",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/37100984",
+                "id": "37100984",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 8.1,
+                  "count": 98708,
+                  "max": 10,
+                  "star_count": 4.0
+                },
+                "episodes_info": "",
+                "directors": [
+                  "赵文海"
+                ],
+                "actors": [
+                  "李维嘉",
+                  "张泉灵",
+                  "苏醒"
+                ],
+                "card_subtitle": "2026 / 中国大陆 / 真人秀 / 赵文海 / 李维嘉 张泉灵",
+                "null_rating_reason": "",
+                "has_linewatch": true
+              },
+              {
+                "cover": {
+                  "url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2936261227.webp",
+                  "width": 2250,
+                  "height": 4167,
+                  "shape": "rectangle"
+                },
+                "title": "现在就出发 第四季",
+                "type": "tv",
+                "subtype": "",
+                "info": "中国大陆 / 真人秀 / 王海龙 / 沈腾 白敬亭",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "10.10",
+                "actions": [],
+                "uri": "douban://douban.com/tv/37816990",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/37816990",
+                "id": "37816990",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 8.0,
+                  "count": 33606,
+                  "max": 10,
+                  "star_count": 4.0
+                },
+                "episodes_info": "",
+                "directors": [
+                  "王海龙"
+                ],
+                "actors": [
+                  "沈腾",
+                  "白敬亭",
+                  "贾冰"
+                ],
+                "card_subtitle": "2026 / 中国大陆 / 真人秀 / 王海龙 / 沈腾 白敬亭",
+                "null_rating_reason": "",
+                "has_linewatch": true
+              }
+            ],
+            "type": "tv"
+          }
+        ]
+      },
+      "uri": "douban://douban.com/collection_lists/show#show_domestic",
+      "url": "",
+      "module_name": "show_domestic"
+    },
+    {
+      "key": "subject_collection_boards",
+      "data": {
+        "total": 1,
+        "subject_collection_boards": [
+          {
+            "subject_collection": {
+              "background_color_scheme": {
+                "is_dark": true,
+                "primary_color_dark": "4c1519",
+                "primary_color_light": "722026",
+                "secondary_color": "f9f4f5"
+              },
+              "description": "",
+              "icon_fg_image": "",
+              "id": "show_foreign",
+              "medium_name": "",
+              "more_description": "",
+              "n_followers": null,
+              "name": "近期热门国外综艺",
+              "sharing_title": "",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/show_foreign/",
+              "short_name": "国外",
+              "show_header_mask": false,
+              "show_rank": true,
+              "subject_type": "",
+              "subtitle": "",
+              "updated_at": null,
+              "uri": "douban://douban.com/subject_collection/show_foreign",
+              "url": "https://m.douban.com/app_topic/show_foreign",
+              "subject_count": 37,
+              "display": {
+                "layout": "list"
+              },
+              "cover_url": "",
+              "show_filter_playable": true
+            },
+            "items": [
+              {
+                "cover": {
+                  "url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2937797772.webp",
+                  "width": 1280,
+                  "height": 1800,
+                  "shape": "rectangle"
+                },
+                "title": "扯淡电影史",
+                "type": "tv",
+                "subtype": "",
+                "info": "英国 / 纪录片 真人秀 / 阿尔·坎贝尔 / 戴安·摩根 迈克尔·贝",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "11.12",
+                "actions": [],
+                "uri": "douban://douban.com/tv/38422419",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/38422419",
+                "id": "38422419",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 8.4,
+                  "count": 8294,
+                  "max": 10,
+                  "star_count": 4.0
+                },
+                "episodes_info": "",
+                "directors": [
+                  "阿尔·坎贝尔"
+                ],
+                "actors": [
+                  "戴安·摩根",
+                  "迈克尔·贝",
+                  "马克·卡曾斯"
+                ],
+                "card_subtitle": "2026 / 英国 / 纪录片 真人秀 / 阿尔·坎贝尔 / 戴安·摩根 迈克尔·贝",
+                "null_rating_reason": "",
+                "has_linewatch": false
+              },
+              {
+                "cover": {
+                  "url": "https://img9.doubanio.com/view/photo/m_ratio_poster/public/p2937919685.webp",
+                  "width": 700,
+                  "height": 992,
+                  "shape": "rectangle"
+                },
+                "title": "恋爱兄妹2",
+                "type": "tv",
+                "subtype": "",
+                "info": "韩国 / 爱情 真人秀 / 李真姝 / 韩惠珍 Code Kunst",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": "11.27",
+                "actions": [],
+                "uri": "douban://douban.com/tv/36722426",
+                "url": "https://www.douban.com/doubanapp/dispatch/movie/36722426",
+                "id": "36722426",
+                "reviewer_name": "",
+                "label": null,
+                "year": "2026",
+                "interest": null,
+                "rating": {
+                  "value": 7.7,
+                  "count": 1229,
+                  "max": 10,
+                  "star_count": 4.0
+                },
+                "episodes_info": "",
+                "directors": [
+                  "李真姝"
+                ],
+                "actors": [
+                  "韩惠珍",
+                  "Code Kunst",
+                  "曹薇娟"
+                ],
+                "card_subtitle": "2026 / 韩国 / 爱情 真人秀 / 李真姝 / 韩惠珍 Code Kunst",
+                "null_rating_reason": "",
+                "has_linewatch": false
+              }
+            ],
+            "type": "tv"
+          }
+        ]
+      },
+      "uri": "douban://douban.com/collection_lists/show#show_foreign",
+      "url": "",
+      "module_name": "show_foreign"
+    },
+    {
+      "key": "selected_collections",
+      "data": {
+        "title": "",
+        "selected_collections": [
+          {
+            "id": "tv_real_time_hotest",
+            "name": "实时热门电视",
+            "description": "豆瓣热门影视作品，根据剧集、综艺实时热度与关注度得出的综合排名，每小时更新。",
+            "subtitle": "豆瓣榜单",
+            "uri": "douban://douban.com/subject_collection/tv_real_time_hotest?type=rank&category=movie&rank_type=realtime_hot",
+            "url": "",
+            "cover_url": "https://img3.doubanio.com/dae/screenshot/image/v2/html/cos_73fadef1f12251df/profile/chart_cover_url",
+            "header_bg_image": "https://img3.doubanio.com/view/photo/photo/public/p2931026129.webp",
+            "type": "chart",
+            "covers": [
+              "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2938305183.webp",
+              "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2936933522.webp",
+              "https://img9.doubanio.com/view/photo/s_ratio_poster/public/p2938529886.webp"
+            ],
+            "background_color_scheme": {
+              "primary_color_light": "6f6672",
+              "primary_color_dark": "4a444c",
+              "secondary_color": "f8f4f9",
+              "is_dark": true
+            },
+            "total": 10,
+            "updated_at": "2026-12-27 16:25:24",
+            "items": [
+              {
+                "actors": [
+                  {
+                    "name": "多米尼克·麦克劳克林"
+                  },
+                  {
+                    "name": "阿拉贝拉·斯坦顿"
+                  },
+                  {
+                    "name": "阿拉斯泰尔·斯托特"
+                  },
+                  {
+                    "name": "约翰·利思戈"
+                  },
+                  {
+                    "name": "珍妮特·麦克蒂尔"
+                  },
+                  {
+                    "name": "帕帕·埃西杜"
+                  },
+                  {
+                    "name": "尼克·弗罗斯特"
+                  },
+                  {
+                    "name": "罗里·威尔莫特"
+                  },
+                  {
+                    "name": "洛克斯·普拉特"
+                  },
+                  {
+                    "name": "利奥·厄尔利"
+                  },
+                  {
+                    "name": "以利亚·奥申"
+                  },
+                  {
+                    "name": "特里斯坦·哈兰德"
+                  },
+                  {
+                    "name": "加布里埃尔·哈兰德"
+                  },
+                  {
+                    "name": "鲁阿瑞·斯普纳"
+                  },
+                  {
+                    "name": "阿莱西亚·莱昂尼"
+                  },
+                  {
+                    "name": "西恩娜·穆萨"
+                  },
+                  {
+                    "name": "芬恩·史蒂芬斯"
+                  },
+                  {
+                    "name": "威廉·纳什"
+                  },
+                  {
+                    "name": "沃里克·戴维斯"
+                  },
+                  {
+                    "name": "席琳·萨巴"
+                  },
+                  {
+                    "name": "丹尼尔·里格比"
+                  },
+                  {
+                    "name": "蓓尔·波利"
+                  },
+                  {
+                    "name": "保罗·怀特豪斯"
+                  },
+                  {
+                    "name": "强尼·弗林"
+                  },
+                  {
+                    "name": "伯蒂·卡维尔"
+                  },
+                  {
+                    "name": "卢克·萨隆"
+                  },
+                  {
+                    "name": "凯瑟琳·帕金森"
+                  },
+                  {
+                    "name": "阿莫斯·基特森"
+                  },
+                  {
+                    "name": "格蕾西·科克伦"
+                  },
+                  {
+                    "name": "理查德·杜顿"
+                  },
+                  {
+                    "name": "露易丝·布瑞丽"
+                  },
+                  {
+                    "name": "布里德·布伦南"
+                  },
+                  {
+                    "name": "雷伊·吉尔"
+                  },
+                  {
+                    "name": "安东·莱瑟"
+                  },
+                  {
+                    "name": "哈利·基尔比"
+                  },
+                  {
+                    "name": "贾斯珀·塔尔博特"
+                  },
+                  {
+                    "name": "汉娜·奇恩"
+                  }
+                ],
+                "album_no_interact": false,
+                "card_subtitle": "2026 / 美国 英国 / 奇幻 冒险 / 马克·梅罗德 / 多米尼克·麦克劳克林 阿拉贝拉·斯坦顿",
+                "color_scheme": {
+                  "_base_color": [
+                    0.06521739130434782,
+                    0.6052631578947368,
+                    0.14901960784313725
+                  ],
+                  "_avg_color": [
+                    0.07575757575757576,
+                    0.4583333333333333,
+                    0.3764705882352941
+                  ],
+                  "primary_color_light": "72482d",
+                  "primary_color_dark": "4c301e",
+                  "secondary_color": "f9f6f4",
+                  "is_dark": true
+                },
+                "controversy_reason": "",
+                "cover_url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2938305183.webp",
+                "directors": [
+                  {
+                    "name": "马克·梅罗德"
+                  }
+                ],
+                "genres": [
+                  "奇幻",
+                  "冒险"
+                ],
+                "has_linewatch": false,
+                "id": "36343738",
+                "is_released": true,
+                "is_show": false,
+                "null_rating_reason": "",
+                "pic": {
+                  "large": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2938305183.webp",
+                  "normal": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2938305183.webp"
+                },
+                "pubdate": [
+                  "2026-12-25(美国)"
+                ],
+                "rating": {
+                  "count": 38020,
+                  "max": 10,
+                  "star_count": 4.5,
+                  "value": 8.9
+                },
+                "release_date": null,
+                "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/36343738",
+                "subtype": "tv",
+                "title": "哈利·波特与魔法石",
+                "type": "tv",
+                "uri": "douban://douban.com/tv/36343738",
+                "url": "https://movie.douban.com/subject/36343738/",
+                "year": "2026",
+                "rank_value_changed": 0,
+                "trend_up": false,
+                "trend_equal": true,
+                "trend_down": false
+              },
+              {
+                "actors": [
+                  {
+                    "name": "李维嘉"
+                  },
+                  {
+                    "name": "张泉灵"
+                  },
+                  {
+                    "name": "苏醒"
+                  },
+                  {
+                    "name": "周笔畅"
+                  },
+                  {
+                    "name": "黄子弘凡"
+                  },
+                  {
+                    "name": "喻丰"
+                  },
+                  {
+                    "name": "黄婷婷"
+                  },
+                  {
+                    "name": "何洁"
+                  },
+                  {
+                    "name": "陈晓楠"
+                  },
+                  {
+                    "name": "沈凌"
+                  },
+                  {
+                    "name": "易立竞"
+                  },
+                  {
+                    "name": "伊能静"
+                  },
+                  {
+                    "name": "唐九洲"
+                  },
+                  {
+                    "name": "厉娜"
+                  },
+                  {
+                    "name": "许飞"
+                  },
+                  {
+                    "name": "张萌"
+                  },
+                  {
+                    "name": "马天宇"
+                  },
+                  {
+                    "name": "王子璇"
+                  },
+                  {
+                    "name": "文吉儿"
+                  },
+                  {
+                    "name": "青稚"
+                  },
+                  {
+                    "name": "白小纯"
+                  }
+                ],
+                "album_no_interact": false,
+                "card_subtitle": "2026 / 中国大陆 / 真人秀 / 赵文海 / 李维嘉 张泉灵",
+                "color_scheme": {
+                  "_base_color": [
+                    0.5743589743589744,
+                    0.6842105263157894,
+                    0.7450980392156863
+                  ],
+                  "_avg_color": [
+                    0.5627450980392156,
+                    0.5182926829268293,
+                    0.6431372549019608
+                  ],
+                  "primary_color_light": "3473a5",
+                  "primary_color_dark": "28587f",
+                  "secondary_color": "f4f7f9",
+                  "is_dark": true
+                },
+                "controversy_reason": "",
+                "cover_url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2936933522.webp",
+                "directors": [
+                  {
+                    "name": "赵文海"
+                  }
+                ],
+                "genres": [
+                  "真人秀"
+                ],
+                "has_linewatch": true,
+                "id": "37100984",
+                "is_released": true,
+                "is_show": true,
+                "null_rating_reason": "",
+                "pic": {
+                  "large": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2936933522.webp",
+                  "normal": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2936933522.webp"
+                },
+                "pubdate": [
+                  "2026-10-22(中国大陆)"
+                ],
+                "rating": {
+                  "count": 98708,
+                  "max": 10,
+                  "star_count": 4.0,
+                  "value": 8.1
+                },
+                "release_date": null,
+                "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/37100984",
+                "subtype": "tv",
+                "title": "后会友期",
+                "type": "tv",
+                "uri": "douban://douban.com/tv/37100984",
+                "url": "https://movie.douban.com/subject/37100984/",
+                "year": "2026",
+                "rank_value_changed": 0,
+                "trend_up": false,
+                "trend_equal": true,
+                "trend_down": false
+              }
+            ],
+            "medium_name": "",
+            "type_text": "实时热门",
+            "icon_fg_image": null
+          },
+          {
+            "id": "tv_chinese_best_weekly",
+            "name": "华语口碑剧集榜",
+            "description": "每周三更新；关注榜单，第一时间了解最新华语口碑好剧。",
+            "subtitle": "豆瓣榜单",
+            "uri": "douban://douban.com/subject_collection/tv_chinese_best_weekly?type=rank&category=movie&rank_type=weekly",
+            "url": "",
+            "cover_url": "https://img3.doubanio.com/dae/screenshot/image/v2/html/cos_bcb0b7cbfb78f9da/profile/chart_cover_url",
+            "header_bg_image": "https://img3.doubanio.com/view/photo/photo/public/p2936706589.webp",
+            "type": "chart",
+            "covers": [
+              "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2936465959.webp",
+              "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2933504597.webp",
+              "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2935903589.webp"
+            ],
+            "background_color_scheme": {
+              "primary_color_light": "6f6672",
+              "primary_color_dark": "4a444c",
+              "secondary_color": "f8f4f9",
+              "is_dark": true
+            },
+            "total": 10,
+            "updated_at": "2026-12-23 16:19:48",
+            "items": [
+              {
+                "actors": [
+                  {
+                    "name": "于和伟"
+                  },
+                  {
+                    "name": "曹磊"
+                  },
+                  {
+                    "name": "何政军"
+                  },
+                  {
+                    "name": "王劲松"
+                  },
+                  {
+                    "name": "吴健"
+                  },
+                  {
+                    "name": "李泓良"
+                  },
+                  {
+                    "name": "郭广平"
+                  },
+                  {
+                    "name": "朱刚日尧"
+                  },
+                  {
+                    "name": "万茜"
+                  },
+                  {
+                    "name": "啜妮"
+                  },
+                  {
+                    "name": "张晚意"
+                  },
+                  {
+                    "name": "张桐"
+                  },
+                  {
+                    "name": "黄晓明"
+                  },
+                  {
+                    "name": "陈永胜"
+                  },
+                  {
+                    "name": "刘奕铁"
+                  },
+                  {
+                    "name": "林家川"
+                  },
+                  {
+                    "name": "史彭元"
+                  },
+                  {
+                    "name": "李乃文"
+                  },
+                  {
+                    "name": "成泰燊"
+                  },
+                  {
+                    "name": "张晶伟"
+                  }
+                ],
+                "album_no_interact": false,
+                "card_subtitle": "2026 / 中国大陆 / 剧情 历史 战争 / 张永新 / 于和伟 曹磊",
+                "color_scheme": {
+                  "_base_color": [
+                    0.7619047619047619,
+                    0.30434782608695654,
+                    0.1803921568627451
+                  ],
+                  "_avg_color": [
+                    0.8205128205128206,
+                    0.24074074074074067,
+                    0.21176470588235294
+                  ],
+                  "primary_color_light": "634f72",
+                  "primary_color_dark": "42354c",
+                  "secondary_color": "f7f4f9",
+                  "is_dark": true
+                },
+                "controversy_reason": "",
+                "cover_url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2936465959.webp",
+                "directors": [
+                  {
+                    "name": "张永新"
+                  }
+                ],
+                "genres": [
+                  "剧情",
+                  "历史",
+                  "战争"
+                ],
+                "has_linewatch": true,
+                "id": "36155236",
+                "is_released": true,
+                "is_show": false,
+                "null_rating_reason": "",
+                "pic": {
+                  "large": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2936465959.webp",
+                  "normal": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2936465959.webp"
+                },
+                "pubdate": [
+                  "2026-10-09(中国大陆)"
+                ],
+                "rating": {
+                  "count": 37659,
+                  "max": 10,
+                  "star_count": 4.5,
+                  "value": 8.8
+                },
+                "release_date": null,
+                "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/36155236",
+                "subtype": "tv",
+                "title": "伟大的长征",
+                "type": "tv",
+                "uri": "douban://douban.com/tv/36155236",
+                "url": "https://movie.douban.com/subject/36155236/",
+                "year": "2026",
+                "rank_value_changed": 0,
+                "trend_up": false,
+                "trend_equal": true,
+                "trend_down": false
+              },
+              {
+                "actors": [
+                  {
+                    "name": "王清曜"
+                  },
+                  {
+                    "name": "叶知秋"
+                  },
+                  {
+                    "name": "藤新"
+                  },
+                  {
+                    "name": "常蓉珊"
+                  },
+                  {
+                    "name": "李乘风"
+                  },
+                  {
+                    "name": "莫然"
+                  },
+                  {
+                    "name": "李昊甲"
+                  },
+                  {
+                    "name": "林帽帽"
+                  },
+                  {
+                    "name": "杨塑坤"
+                  },
+                  {
+                    "name": "郝祥海"
+                  },
+                  {
+                    "name": "玖少"
+                  }
+                ],
+                "album_no_interact": false,
+                "card_subtitle": "2026 / 中国大陆 / 剧情 动画 奇幻 / 刘一帆 / 王清曜 叶知秋",
+                "color_scheme": {
+                  "_base_color": [
+                    0.8188405797101449,
+                    0.32857142857142857,
+                    0.5490196078431373
+                  ],
+                  "_avg_color": [
+                    0.8452380952380953,
+                    0.2000000000000001,
+                    0.5490196078431373
+                  ],
+                  "primary_color_light": "a16fa5",
+                  "primary_color_dark": "7b557f",
+                  "secondary_color": "f9f4f9",
+                  "is_dark": true
+                },
+                "controversy_reason": "",
+                "cover_url": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2933504597.webp",
+                "directors": [
+                  {
+                    "name": "刘一帆"
+                  }
+                ],
+                "genres": [
+                  "剧情",
+                  "动画",
+                  "奇幻"
+                ],
+                "has_linewatch": true,
+                "id": "37000930",
+                "is_released": true,
+                "is_show": false,
+                "null_rating_reason": "",
+                "pic": {
+                  "large": "https://img3.doubanio.com/view/photo/m_ratio_poster/public/p2933504597.webp",
+                  "normal": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2933504597.webp"
+                },
+                "pubdate": [
+                  "2026-08-07(中国大陆)"
+                ],
+                "rating": {
+                  "count": 9507,
+                  "max": 10,
+                  "star_count": 4.5,
+                  "value": 9.0
+                },
+                "release_date": null,
+                "sharing_url": "https://www.douban.com/doubanapp/dispatch/movie/37000930",
+                "subtype": "tv",
+                "title": "谷雨街后巷",
+                "type": "tv",
+                "uri": "douban://douban.com/tv/37000930",
+                "url": "https://movie.douban.com/subject/37000930/",
+                "year": "2026",
+                "rank_value_changed": 1,
+                "trend_up": true,
+                "trend_equal": false,
+                "trend_down": false
+              }
+            ],
+            "medium_name": "华语口碑剧集",
+            "type_text": "豆瓣周榜",
+            "icon_fg_image": null,
+            "header_fg_image": "https://img3.doubanio.com/img/files/file-1637045067.jpeg"
+          }
+        ],
+        "total": 5
+      },
+      "uri": "douban://douban.com/movie/recommend_list?index=1&tag=tv&event_source=tv_selected_collections&target_event=tv_subject_collection_detail_exposed",
+      "url": "",
+      "module_name": "tv_selected_collections"
+    },
+    {
+      "key": "selected_chart_collections",
+      "data": {
+        "title": "豆瓣片单",
+        "selected_collections": [
+          {
+            "id": "ECOBF3XYQ",
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/ECOBF3XYQ/",
+            "type": "chart",
+            "uri": "douban://douban.com/subject_collection/ECOBF3XYQ?type=rank&category=movie&rank_type=tmp",
+            "url": "",
+            "category": "movie",
+            "is_merged_cover": true,
+            "cover_url": "https://nenya.doubanio.com/dae/merged_cover/img_handler/chart_cover/round_rec/ECOBF3XYQ-20261130130212_2026-12-21?sa_cv=b561f1a9037549de20dd68ae6b94be93&sa_ct=6b311f6f",
+            "title": "2026年12月定档热门新剧推荐",
+            "done_count": 0,
+            "items_count": 20,
+            "followers_count": 38,
+            "is_official": false,
+            "background_color_scheme": {
+              "primary_color_light": "6f6672",
+              "primary_color_dark": "4a444c",
+              "secondary_color": "f8f4f9",
+              "is_dark": true
+            }
+          },
+          {
+            "id": "ECOJFYX4Y",
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/ECOJFYX4Y/",
+            "type": "chart",
+            "uri": "douban://douban.com/subject_collection/ECOJFYX4Y?type=rank&category=movie&rank_type=award_movie",
+            "url": "",
+            "category": "movie",
+            "is_merged_cover": true,
+            "cover_url": "https://nenya.doubanio.com/dae/merged_cover/img_handler/chart_cover/round_rec/ECOJFYX4Y-20261208181613_2026-12-21?sa_cv=28c6ba41775d74c14358b2f7a5dde448&sa_ct=6b311f6f",
+            "title": "第84届金球奖电视奖提名名单",
+            "done_count": 0,
+            "items_count": 41,
+            "followers_count": 36,
+            "is_official": true,
+            "background_color_scheme": {
+              "primary_color_light": "6f6672",
+              "primary_color_dark": "4a444c",
+              "secondary_color": "f8f4f9",
+              "is_dark": true
+            }
+          },
+          {
+            "id": "EC2FACYKQ",
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/EC2FACYKQ/",
+            "type": "chart",
+            "uri": "douban://douban.com/subject_collection/EC2FACYKQ?type=rank&category=movie&rank_type=year",
+            "url": "",
+            "category": "movie",
+            "is_merged_cover": false,
+            "cover_url": "https://img3.doubanio.com/dae/screenshot/image/v2/html/cos_c15e9f74c5c4f811/profile/chart_cover_url",
+            "title": "豆瓣2025评分最高华语剧集",
+            "done_count": 0,
+            "items_count": 10,
+            "followers_count": 6641,
+            "is_official": false,
+            "background_color_scheme": {
+              "is_dark": true,
+              "primary_color_light": "5489a5",
+              "secondary_color": "f4f8f9",
+              "primary_color_dark": "41697f"
+            }
+          },
+          {
+            "id": "ECHNAB4LY",
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/ECHNAB4LY/",
+            "type": "chart",
+            "uri": "douban://douban.com/subject_collection/ECHNAB4LY?type=rank&category=movie&rank_type=year",
+            "url": "",
+            "category": "movie",
+            "is_merged_cover": false,
+            "cover_url": "https://img3.doubanio.com/dae/screenshot/image/v2/html/cos_3f8a784066781871/profile/chart_cover_url",
+            "title": "豆瓣2025评分最高英美新剧",
+            "done_count": 0,
+            "items_count": 10,
+            "followers_count": 7474,
+            "is_official": false,
+            "background_color_scheme": {
+              "is_dark": true,
+              "primary_color_light": "a59e9e",
+              "secondary_color": "f9f5f4",
+              "primary_color_dark": "7f7a79"
+            }
+          },
+          {
+            "id": "ECWQ7ZJGY",
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/ECWQ7ZJGY/",
+            "type": "chart",
+            "uri": "douban://douban.com/subject_collection/ECWQ7ZJGY?type=rank&category=movie&rank_type=year",
+            "url": "",
+            "category": "movie",
+            "is_merged_cover": false,
+            "cover_url": "https://img3.doubanio.com/dae/screenshot/image/v2/html/cos_b81e85c051ffb8ac/profile/chart_cover_url",
+            "title": "豆瓣2025评分最高英美续订剧",
+            "done_count": 0,
+            "items_count": 10,
+            "followers_count": 3878,
+            "is_official": false,
+            "background_color_scheme": {
+              "is_dark": true,
+              "primary_color_light": "6f6672",
+              "secondary_color": "f8f4f9",
+              "primary_color_dark": "4a444c"
+            }
+          }
+        ],
+        "total": 5
+      },
+      "uri": "douban://douban.com/movie/recommend_list?index=2&tag=tv",
+      "url": "",
+      "module_name": "tv_selected_chart_collections"
+    },
+    {
+      "key": "subject_suggestion",
+      "data": {
+        "title": "找电视",
+        "type": "tv"
+      },
+      "uri": "",
+      "url": "",
+      "module_name": "tv_subject_suggestion"
+    }
+  ]
+}

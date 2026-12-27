@@ -1,0 +1,533 @@
+{
+  "color_scheme": {
+    "_base_color": [
+      0.065,
+      0.666,
+      0.541
+    ],
+    "_avg_color": [
+      0.065,
+      0.666,
+      0.541
+    ],
+    "primary_color_light": "a56237",
+    "primary_color_dark": "7f4b2a",
+    "secondary_color": "f9f3ef",
+    "is_dark": true
+  },
+  "cover": {
+    "large": {
+      "height": 0,
+      "url": "https://img3.doubanio.com/view/celebrity/l/public/p230.webp",
+      "width": 0
+    },
+    "normal": {
+      "height": 0,
+      "url": "https://img3.doubanio.com/view/celebrity/m/public/p230.webp",
+      "width": 0
+    }
+  },
+  "cover_img": {
+    "height": 0,
+    "id": "",
+    "url": "https://img3.doubanio.com/view/celebrity/l/public/p230.webp",
+    "width": 0
+  },
+  "created_at": "2017-11-24 16:54:26",
+  "desc": "<div class=\"content\"><p>弗兰克·德拉邦特（Frank Darabont），导演、编剧及制片人，具有匈牙利家庭背景。其父母在1956年匈牙利革命失败后逃离匈牙利，德拉邦特出生于法国的一处难民营，幼年随家人移居美国，后来在洛杉矶长大并就读于好莱坞高中。</p><p>德拉邦特于20世纪80年代初进入电影行业，最初担任制作助理、布景师等幕后工作。1981年，他在低成本恐怖片《地狱之夜》（Hell Night）担任制作助理，此后多年在艺术部门工作，同时尝试成为编剧。1987年，他参与编写《猛鬼街3》（A Nightmare on Elm Street 3: Dream Warriors），之后又参与《变形怪体》（The Blob，1988）和《变蝇人2》（The Fly II，1989）等恐怖片的剧本创作。</p><p>德拉邦特与作家斯蒂芬·金的作品有着长期而密切的联系。早在1983年，他便将金的短篇小说改编成短片《房间里的女人》（The Woman in the Room）。1994年，他自编自导根据斯蒂芬·金中篇小说改编的《肖申克的救赎》（The Shawshank Redemption），完成个人院线长片导演处女作。影片获得七项奥斯卡提名，其中德拉邦特本人获得最佳改编剧本提名，并逐渐成为其最具代表性的作品。</p><p>1999年，他再次改编斯蒂芬·金作品，自编、自导并制片《绿里奇迹》（The Green Mile）。该片获得包括最佳影片和最佳改编剧本在内的四项奥斯卡提名，德拉邦特以制片人和编剧身份获得其中两项提名。加上《肖申克的救赎》，他个人共获得三次奥斯卡提名。此后他执导了金·凯瑞主演的《电影人生》（The Majestic，2001），并于2007年第三次将斯蒂芬·金的作品搬上大银幕，执导恐怖片《迷雾》（The Mist）。</p><p>2010年，德拉邦特将罗伯特·柯克曼的漫画《行尸走肉》（The Walking Dead）开发为 AMC 电视剧，并担任早期执行制片人、编剧及导演。他执导的首集《Days Gone Bye》获得美国导演工会剧情类电视剧导演奖提名，并为该剧确立了早期的视觉风格和叙事基调。</p><p>此后德拉邦特逐渐淡出导演工作。经过约十一年的导演休业期，他为 Netflix 剧集《怪奇物语》第五季复出，执导第3集《The Turnbow Trap》和第5集《Shock Jock》，两集于2025年播出。他表示，自己和妻子长期喜爱《怪奇物语》，该剧所具有的情感和积极内核是吸引他重新执导的重要原因。</p></div><style>            body { font-family: -apple-system; }            .content {            color: #494949;            }            .content a:link,            .content a:hover,            .content a:visited,            .content a:active {            color: #42BD56;            text-decoration: none;            }            .abstract {            font-size: 13px;            line-height: 18px;            }            .detail {            font-size: 15px;            }            .abstract p {            margin-bottom: 18px;            }            .content p:last-child {            margin: 0;            }            </style>",
+  "extra": {
+    "header_img": "https://img3.doubanio.com/view/celebrity/raw/public/p230.jpg",
+    "info": [
+      [
+        "性别",
+        "男"
+      ],
+      [
+        "出生日期",
+        "1959年1月28日"
+      ],
+      [
+        "出生地",
+        "法国,杜省,蒙贝利亚尔"
+      ],
+      [
+        "更多中文名",
+        "弗兰克·达拉邦特"
+      ],
+      [
+        "更多外文名",
+        "Frank A. Darabont"
+      ],
+      [
+        "家庭成员",
+        "Sara Rae Darabont(妻)"
+      ],
+      [
+        "IMDb编号",
+        "nm0001104"
+      ]
+    ],
+    "short_info": "编剧 导演 制片人 / 肖申克的救赎 绿里奇迹 迷雾"
+  },
+  "followed_count": 15690,
+  "greeting_action": null,
+  "greeting_beanshop": null,
+  "header_bg_color": "#3ba94d",
+  "id": "27253735",
+  "is_followed": false,
+  "latin_title": "Frank Darabont",
+  "modules": [
+    {
+      "payload": null,
+      "type": "user_collection"
+    },
+    {
+      "payload": {
+        "collections": [
+          {
+            "id": "",
+            "title": "影视",
+            "total": 55,
+            "works": [
+              {
+                "roles": [
+                  "导演",
+                  "编剧"
+                ],
+                "subject": {
+                  "cover": {
+                    "large": {
+                      "height": 0,
+                      "url": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2936346968.webp",
+                      "width": 0
+                    },
+                    "normal": {
+                      "height": 0,
+                      "url": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2936346968.webp",
+                      "width": 0
+                    }
+                  },
+                  "extra": {
+                    "has_linewatch": true,
+                    "header_img": null,
+                    "info": [
+                      [
+                        "导演",
+                        "弗兰克·德拉邦特 Frank Darabont"
+                      ],
+                      [
+                        "主演",
+                        "蒂姆·罗宾斯 Tim Robbins / 摩根·弗里曼 Morgan Freeman / 鲍勃·冈顿 Bob Gunton / 威廉姆·赛德勒 William Sadler / 克兰西·布朗 Clancy Brown / 吉尔·贝罗斯 Gil Bellows / 马克·罗斯顿 Mark Rolston / 詹姆斯·惠特摩 James Whitmore / 杰弗里·德曼 Jeffrey DeMunn / 拉里·布兰登伯格 Larry Brandenburg / 尼尔·吉恩托利 Neil Giuntoli / 布赖恩·利比 Brian Libby / 大卫·普罗瓦尔 David Proval / 约瑟夫·劳格诺 Joseph Ragno / 祖德·塞克利拉 Jude Ciccolella / 保罗·麦克兰尼 Paul McCrane / 芮妮·布莱恩 Renee Blaine / 阿方索·弗里曼 Alfonso Freeman / V·J·福斯特 V.J. Foster / 弗兰克·梅德拉诺 Frank Medrano / 马克·迈尔斯 Mack Miles / 尼尔·萨默斯 Neil Summers / 耐德·巴拉米 Ned Bellamy / 布赖恩·戴拉特 Brian Delate / 唐·麦克马纳斯 Don McManus"
+                      ]
+                    ],
+                    "rating_group": {
+                      "null_rating_reason": "",
+                      "rating": {
+                        "count": 3376237,
+                        "max": 10,
+                        "star_count": 5.0,
+                        "value": 9.7
+                      }
+                    },
+                    "short_info": "1994 / 美国 / 剧情 犯罪 / 弗兰克·德拉邦特 / 蒂姆·罗宾斯 摩根·弗里曼",
+                    "year": "1994"
+                  },
+                  "id": "1292052",
+                  "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=%2Fsubject%2F1292052&fallback=https%3A%2F%2Fmovie.douban.com%2Fsubject%2F1292052%2F",
+                  "subtype": "movie",
+                  "title": "肖申克的救赎",
+                  "type": "subject",
+                  "uri": "douban://douban.com/subject/1292052?subtype=movie",
+                  "url": "https://movie.douban.com/subject/1292052/"
+                }
+              },
+              {
+                "roles": [
+                  "导演",
+                  "制片人",
+                  "编剧"
+                ],
+                "subject": {
+                  "cover": {
+                    "large": {
+                      "height": 0,
+                      "url": "https://img2.doubanio.com/view/photo/s_ratio_poster/public/p767586451.webp",
+                      "width": 0
+                    },
+                    "normal": {
+                      "height": 0,
+                      "url": "https://img2.doubanio.com/view/photo/s_ratio_poster/public/p767586451.webp",
+                      "width": 0
+                    }
+                  },
+                  "extra": {
+                    "has_linewatch": true,
+                    "header_img": null,
+                    "info": [
+                      [
+                        "导演",
+                        "弗兰克·德拉邦特 Frank Darabont"
+                      ],
+                      [
+                        "主演",
+                        "汤姆·汉克斯 Tom Hanks / 大卫·摩斯 David Morse / 迈克·克拉克·邓肯 Michael Clarke Duncan / 邦尼·亨特 Bonnie Hunt / 詹姆斯·克伦威尔 James Cromwell / 迈克尔·杰特 Michael Jeter / 格雷厄姆·格林 Graham Greene / 道格·休切逊 Doug Hutchison / 山姆·洛克威尔 Sam Rockwell / 巴里·佩珀 Barry Pepper / 杰弗里·德曼 Jeffrey DeMunn / 派翠西娅·克拉克森 Patricia Clarkson / 哈利·戴恩·斯坦通 Harry Dean Stanton / 戴布思·格里尔 Dabbs Greer / Eve Brent"
+                      ]
+                    ],
+                    "rating_group": {
+                      "null_rating_reason": "",
+                      "rating": {
+                        "count": 400586,
+                        "max": 10,
+                        "star_count": 4.5,
+                        "value": 8.9
+                      }
+                    },
+                    "short_info": "1999 / 美国 / 剧情 悬疑 犯罪 奇幻 / 弗兰克·德拉邦特 / 汤姆·汉克斯 大卫·摩斯",
+                    "year": "1999"
+                  },
+                  "id": "1300374",
+                  "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=%2Fsubject%2F1300374&fallback=https%3A%2F%2Fmovie.douban.com%2Fsubject%2F1300374%2F",
+                  "subtype": "movie",
+                  "title": "绿里奇迹",
+                  "type": "subject",
+                  "uri": "douban://douban.com/subject/1300374?subtype=movie",
+                  "url": "https://movie.douban.com/subject/1300374/"
+                }
+              }
+            ]
+          }
+        ],
+        "id": "47978",
+        "title": "作品集"
+      },
+      "type": "work_collections"
+    },
+    {
+      "payload": {
+        "id": "",
+        "photos": [
+          {
+            "allow_comment": true,
+            "comments_count": 125,
+            "create_time": "2010-09-25 13:41:01",
+            "description": "",
+            "id": "643072179",
+            "image": {
+              "large": {
+                "height": 1069,
+                "url": "https://img3.doubanio.com/view/photo/l/public/p643072179.webp",
+                "width": 1600
+              },
+              "normal": {
+                "height": 400,
+                "url": "https://img3.doubanio.com/view/photo/photo/public/p643072179.webp",
+                "width": 600
+              },
+              "small": {
+                "height": 113,
+                "url": "https://img3.doubanio.com/view/photo/s/public/p643072179.webp",
+                "width": 170
+              }
+            },
+            "likers_count": 52,
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/photo/643072179/",
+            "type": "photo",
+            "uri": "douban://douban.com/photo/643072179",
+            "url": "https://www.douban.com/personage/27253735/photo/643072179/"
+          },
+          {
+            "allow_comment": true,
+            "comments_count": 59,
+            "create_time": "2010-09-25 13:41:14",
+            "description": "",
+            "id": "643072517",
+            "image": {
+              "large": {
+                "height": 1000,
+                "url": "https://img3.doubanio.com/view/photo/l/public/p643072517.webp",
+                "width": 698
+              },
+              "normal": {
+                "height": 600,
+                "url": "https://img3.doubanio.com/view/photo/photo/public/p643072517.webp",
+                "width": 418
+              },
+              "small": {
+                "height": 170,
+                "url": "https://img3.doubanio.com/view/photo/s/public/p643072517.webp",
+                "width": 118
+              }
+            },
+            "likers_count": 21,
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/photo/643072517/",
+            "type": "photo",
+            "uri": "douban://douban.com/photo/643072517",
+            "url": "https://www.douban.com/personage/27253735/photo/643072517/"
+          }
+        ],
+        "title": "相册",
+        "total": 42
+      },
+      "type": "photos"
+    },
+    {
+      "payload": {
+        "awards": [
+          {
+            "category": {
+              "title": "最佳剧情类剧集导演"
+            },
+            "ceremony": {
+              "id": "111462",
+              "number": 63,
+              "pic": {
+                "large": "https://img3.doubanio.com/view/photo/m/public/p2917709483.webp",
+                "normal": "https://img3.doubanio.com/view/photo/m/public/p2917709483.webp"
+              },
+              "sharing_url": "",
+              "title": "第63届美国导演工会奖",
+              "type": "ceremony",
+              "uri": "douban://douban.com/ceremony/111462",
+              "url": "https://movie.douban.com/awards/dgaa/63/",
+              "year": 2011
+            },
+            "is_won": false,
+            "subject": {
+              "color_scheme": {
+                "_base_color": [
+                  0.065,
+                  0.666,
+                  0.541
+                ],
+                "_avg_color": [
+                  0.065,
+                  0.666,
+                  0.541
+                ],
+                "primary_color_light": "a56237",
+                "primary_color_dark": "7f4b2a",
+                "secondary_color": "f9f3ef",
+                "is_dark": true
+              },
+              "cover": {
+                "large": {
+                  "height": 0,
+                  "url": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p639055192.webp",
+                  "width": 0
+                },
+                "normal": {
+                  "height": 0,
+                  "url": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p639055192.webp",
+                  "width": 0
+                }
+              },
+              "cover_img": {
+                "height": 0,
+                "id": "",
+                "url": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p639055192.webp",
+                "width": 0
+              },
+              "created_at": null,
+              "extra": {
+                "has_linewatch": false,
+                "header_img": null,
+                "info": [
+                  [
+                    "导演",
+                    "弗兰克·德拉邦特 Frank Darabont / 乔韩·瑞克 Johan Renck / 米歇尔·麦克拉伦 Michelle MacLaren / 格温妮丝·豪特尔-佩顿 Gwyneth Horder-Payton / 盖·费尔兰德 Guy Ferland / 厄内斯特·R·迪克森 Ernest R. Dickerson"
+                  ],
+                  [
+                    "主演",
+                    "安德鲁·林肯 Andrew Lincoln / 乔·博恩瑟 Jon Bernthal / 劳瑞·侯登 Laurie Holden / 莎拉·韦恩·卡丽丝 Sarah Wayne Callies / 杰弗里·德曼 Jeffrey DeMunn / 史蒂文·袁 Steven Yeun / 诺曼·瑞杜斯 Norman Reedus / 连尼·詹姆斯 Lennie James / 艾玛·贝尔 Emma Bell"
+                  ]
+                ],
+                "rating_group": {
+                  "null_rating_reason": "",
+                  "rating": {
+                    "count": 155339,
+                    "max": 10,
+                    "star_count": 4.5,
+                    "value": 8.8
+                  }
+                },
+                "short_info": "2010 / 美国 / 剧情 恐怖 / 弗兰克·德拉邦特 约翰·伦克 米歇尔·麦克拉伦 格温妮丝·霍德-佩顿 盖·费尔兰德 厄内斯特·R·迪克森 / 安德鲁·林肯 乔·博恩瑟",
+                "year": "2010"
+              },
+              "followed_count": 0,
+              "header_bg_color": "7f4b2a",
+              "id": "4067152",
+              "is_followed": false,
+              "latin_title": "",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=%2Fsubject%2F4067152&fallback=https%3A%2F%2Fmovie.douban.com%2Fsubject%2F4067152%2F",
+              "subtype": "tv",
+              "title": "行尸走肉 第一季",
+              "type": "subject",
+              "uri": "douban://douban.com/subject/4067152?subtype=tv",
+              "url": "https://movie.douban.com/subject/4067152/"
+            },
+            "type": "celebrity_award"
+          },
+          {
+            "category": {
+              "title": "电影 最佳电影导演"
+            },
+            "ceremony": {
+              "id": "123996",
+              "number": 34,
+              "pic": {
+                "large": "https://asset.doubanio.com/cuphead/movie-static/pics/celebrity-default-large.png",
+                "normal": "https://asset.doubanio.com/cuphead/movie-static/pics/celebrity-default-large.png"
+              },
+              "sharing_url": "",
+              "title": "第34届土星奖",
+              "type": "ceremony",
+              "uri": "douban://douban.com/ceremony/123996",
+              "url": "https://movie.douban.com/awards/saturn/34/",
+              "year": 2008
+            },
+            "is_won": false,
+            "subject": {
+              "color_scheme": {
+                "_base_color": [
+                  0.065,
+                  0.666,
+                  0.541
+                ],
+                "_avg_color": [
+                  0.065,
+                  0.666,
+                  0.541
+                ],
+                "primary_color_light": "a56237",
+                "primary_color_dark": "7f4b2a",
+                "secondary_color": "f9f3ef",
+                "is_dark": true
+              },
+              "cover": {
+                "large": {
+                  "height": 0,
+                  "url": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2363134750.webp",
+                  "width": 0
+                },
+                "normal": {
+                  "height": 0,
+                  "url": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2363134750.webp",
+                  "width": 0
+                }
+              },
+              "cover_img": {
+                "height": 0,
+                "id": "",
+                "url": "https://img3.doubanio.com/view/photo/s_ratio_poster/public/p2363134750.webp",
+                "width": 0
+              },
+              "created_at": null,
+              "extra": {
+                "has_linewatch": true,
+                "header_img": null,
+                "info": [
+                  [
+                    "导演",
+                    "弗兰克·德拉邦特 Frank Darabont"
+                  ],
+                  [
+                    "主演",
+                    "托马斯·简 Thomas Jane / 马西娅·盖伊·哈登 Marcia Gay Harden / 劳瑞·侯登 Laurie Holden / 安德鲁·布劳尔 Andre Braugher / 托比·琼斯 Toby Jones / 威廉姆·赛德勒 William Sadler / 内森·甘宝 Nathan Gamble"
+                  ]
+                ],
+                "rating_group": {
+                  "null_rating_reason": "",
+                  "rating": {
+                    "count": 402665,
+                    "max": 10,
+                    "star_count": 4.0,
+                    "value": 8.1
+                  }
+                },
+                "short_info": "2007 / 美国 / 科幻 惊悚 恐怖 / 弗兰克·德拉邦特 / 托马斯·简 马西娅·盖伊·哈登",
+                "year": "2007"
+              },
+              "followed_count": 0,
+              "header_bg_color": "7f4b2a",
+              "id": "1945330",
+              "is_followed": false,
+              "latin_title": "",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=%2Fsubject%2F1945330&fallback=https%3A%2F%2Fmovie.douban.com%2Fsubject%2F1945330%2F",
+              "subtype": "movie",
+              "title": "迷雾",
+              "type": "subject",
+              "uri": "douban://douban.com/subject/1945330?subtype=movie",
+              "url": "https://movie.douban.com/subject/1945330/"
+            },
+            "type": "celebrity_award"
+          }
+        ],
+        "id": "47978",
+        "title": "获奖经历",
+        "total": 12,
+        "uri": "douban://douban.com/subject/award_collection/47978"
+      },
+      "type": "award_result_collection"
+    },
+    {
+      "payload": {
+        "id": "",
+        "subjects": [
+          {
+            "cover": {
+              "large": {
+                "height": 0,
+                "url": "https://img3.doubanio.com/view/personage/l/public/8ef8ac8a5e1352c677d5804209c95320.webp",
+                "width": 0
+              },
+              "normal": {
+                "height": 0,
+                "url": "https://img3.doubanio.com/view/personage/m/public/8ef8ac8a5e1352c677d5804209c95320.webp",
+                "width": 0
+              }
+            },
+            "id": "27219506",
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=%2Fsubject%2F27219506&fallback=https%3A%2F%2Fwww.douban.com%2Fpersonage%2F27219506",
+            "subtype": "person",
+            "title": "诺曼·瑞杜斯",
+            "type": "subject",
+            "uri": "douban://douban.com/subject/27219506?subtype=person",
+            "url": "https://www.douban.com/personage/27219506"
+          },
+          {
+            "cover": {
+              "large": {
+                "height": 0,
+                "url": "https://img3.doubanio.com/view/personage/l/public/4572352c8050d0a2eeced48216836a22.webp",
+                "width": 0
+              },
+              "normal": {
+                "height": 0,
+                "url": "https://img3.doubanio.com/view/personage/m/public/4572352c8050d0a2eeced48216836a22.webp",
+                "width": 0
+              }
+            },
+            "id": "27233117",
+            "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=%2Fsubject%2F27233117&fallback=https%3A%2F%2Fwww.douban.com%2Fpersonage%2F27233117",
+            "subtype": "person",
+            "title": "连尼·詹姆斯",
+            "type": "subject",
+            "uri": "douban://douban.com/subject/27233117?subtype=person",
+            "url": "https://www.douban.com/personage/27233117"
+          }
+        ],
+        "title": "合作过的人物",
+        "total": 250
+      },
+      "type": "subject_collection"
+    }
+  ],
+  "received_greetings_count": 0,
+  "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=%2Fsubject%2F27253735&fallback=https%3A%2F%2Fwww.douban.com%2Fpersonage%2F27253735",
+  "subtype": "person",
+  "title": "弗兰克·德拉邦特",
+  "type": "subject",
+  "ugc_tabs": [],
+  "uri": "douban://douban.com/subject/27253735?subtype=person",
+  "url": "https://www.douban.com/personage/27253735"
+}

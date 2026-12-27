@@ -1,7 +1,5 @@
 package com.github.bumblebee202111.doubean.feature.subjects.review
 
-import android.text.Spanned
-import android.text.style.URLSpan
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -40,12 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.text.HtmlCompat
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.github.bumblebee202111.doubean.R
-import com.github.bumblebee202111.doubean.model.SizedPhoto
 import com.github.bumblebee202111.doubean.model.subject.ReviewDetail
 import com.github.bumblebee202111.doubean.model.subject.ReviewSubject
 import com.github.bumblebee202111.doubean.ui.component.DoubeanHorizontalDivider
@@ -55,19 +52,10 @@ import com.github.bumblebee202111.doubean.util.DateTimeStyle
 import com.github.bumblebee202111.doubean.util.OpenInUtils
 import com.github.bumblebee202111.doubean.util.toRelativeString
 
-private sealed interface ReviewBlock {
-    data class Paragraph(val text: AnnotatedString) : ReviewBlock
-    data class Quote(val text: AnnotatedString) : ReviewBlock
-    data class Image(val url: String, val largeUrl: String, val aspectRatio: Float, val caption: String?) : ReviewBlock
-}
-
-private val BLOCK_SPLIT_REGEX = Regex(
-    """(?is)<img[^>]*src=["']([^"']+)["'][^>]*>|<blockquote>([\s\S]*?)</blockquote>|<p[^>]*>([\s\S]*?)</p>"""
-)
-
 @Composable
 internal fun ReviewNativeContent(
     review: ReviewDetail,
+    blocks: List<ParsedReviewBlock>,
     innerPadding: PaddingValues,
     displayInvalidImageUrl: () -> Unit,
     onImageClick: (String) -> Unit,
@@ -83,15 +71,6 @@ internal fun ReviewNativeContent(
                 OpenInUtils.openInBrowser(context, url)
             }
         }
-    }
-
-    val blocks = remember(review.id, review.content, review.photos, linkColor) {
-        parseReviewBlocks(
-            rawContent = review.content.ifBlank { review.abstract },
-            photos = review.photos,
-            linkColor = linkColor,
-            onLinkClick = handleLink,
-        )
     }
 
     LazyColumn(
@@ -166,18 +145,24 @@ internal fun ReviewNativeContent(
 
         items(
             items = blocks,
-            key = { block -> block.hashCode() },
+            key = { block -> "block_${block.id}" },
         ) { block ->
             when (block) {
-                is ReviewBlock.Paragraph -> {
+                is ParsedReviewBlock.Paragraph -> {
+                    val annotated = remember(block.id, block.text, block.links, linkColor) {
+                        buildLinkedAnnotatedString(block.text, block.links, linkColor, handleLink)
+                    }
                     Text(
-                        text = block.text,
+                        text = annotated,
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
 
-                is ReviewBlock.Quote -> {
+                is ParsedReviewBlock.Quote -> {
+                    val annotated = remember(block.id, block.text, block.links, linkColor) {
+                        buildLinkedAnnotatedString(block.text, block.links, linkColor, handleLink)
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -194,14 +179,14 @@ internal fun ReviewNativeContent(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = block.text,
+                            text = annotated,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
 
-                is ReviewBlock.Image -> {
+                is ParsedReviewBlock.Image -> {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         AsyncImage(
                             model = ImageRequest.Builder(context)
@@ -261,11 +246,43 @@ internal fun ReviewNativeContent(
     }
 }
 
+private fun buildLinkedAnnotatedString(
+    text: String,
+    links: List<ReviewLinkSpan>,
+    linkColor: Color,
+    onLinkClick: (String) -> Unit,
+): AnnotatedString {
+    if (links.isEmpty()) return AnnotatedString(text)
+    return buildAnnotatedString {
+        append(text)
+        links.forEach { link ->
+            val start = link.start.coerceIn(0, text.length)
+            val end = link.end.coerceIn(start, text.length)
+            if (end > start) {
+                addLink(
+                    clickable = LinkAnnotation.Clickable(
+                        tag = link.url,
+                        styles = TextLinkStyles(
+                            style = SpanStyle(
+                                color = linkColor,
+                                textDecoration = TextDecoration.Underline,
+                            )
+                        ),
+                        linkInteractionListener = { onLinkClick(link.url) },
+                    ),
+                    start = start,
+                    end = end,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun ReviewBadge(
     text: String,
-    containerColor: androidx.compose.ui.graphics.Color,
-    contentColor: androidx.compose.ui.graphics.Color,
+    containerColor: Color,
+    contentColor: Color,
 ) {
     Surface(
         shape = RoundedCornerShape(8.dp),
@@ -390,143 +407,6 @@ private fun ReviewSubjectCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-        }
-    }
-}
-
-private fun parseReviewBlocks(
-    rawContent: String,
-    photos: List<SizedPhoto>,
-    linkColor: androidx.compose.ui.graphics.Color,
-    onLinkClick: (String) -> Unit,
-): List<ReviewBlock> {
-    val result = mutableListOf<ReviewBlock>()
-    val usedUrls = mutableSetOf<String>()
-
-    val matches = BLOCK_SPLIT_REGEX.findAll(rawContent).toList()
-    if (matches.isEmpty()) {
-        rawContent
-            .split(Regex("""\n{2,}"""))
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .forEach { para ->
-                val annotated = htmlToAnnotatedString(para, linkColor, onLinkClick)
-                if (annotated.text.isNotBlank()) {
-                    result.add(ReviewBlock.Paragraph(annotated))
-                }
-            }
-    } else {
-        var cursor = 0
-        for (match in matches) {
-            if (match.range.first > cursor) {
-                val between = rawContent.substring(cursor, match.range.first)
-                val annotated = htmlToAnnotatedString(between, linkColor, onLinkClick)
-                if (annotated.text.isNotBlank()) {
-                    result.add(ReviewBlock.Paragraph(annotated))
-                }
-            }
-            val imgUrl = match.groupValues[1]
-            val quoteHtml = match.groupValues[2]
-            val paraHtml = match.groupValues[3]
-            when {
-                imgUrl.isNotBlank() -> {
-                    val matchedPhoto = photos.firstOrNull {
-                        it.image.normal.url == imgUrl || it.image.large.url == imgUrl
-                    }
-                    val aspect = matchedPhoto?.image?.normal?.let { img ->
-                        if (img.height > 0 && img.width > 0) img.width.toFloat() / img.height else 16f / 9f
-                    } ?: (16f / 9f)
-                    val large = matchedPhoto?.image?.large?.url?.ifBlank { imgUrl } ?: imgUrl
-                    usedUrls.add(imgUrl)
-                    usedUrls.add(large)
-                    result.add(
-                        ReviewBlock.Image(
-                            url = imgUrl,
-                            largeUrl = large,
-                            aspectRatio = aspect,
-                            caption = matchedPhoto?.description?.takeIf { it.isNotBlank() },
-                        )
-                    )
-                }
-
-                quoteHtml.isNotBlank() -> {
-                    val annotated = htmlToAnnotatedString(quoteHtml, linkColor, onLinkClick)
-                    if (annotated.text.isNotBlank()) {
-                        result.add(ReviewBlock.Quote(annotated))
-                    }
-                }
-
-                paraHtml.isNotBlank() -> {
-                    val annotated = htmlToAnnotatedString(paraHtml, linkColor, onLinkClick)
-                    if (annotated.text.isNotBlank()) {
-                        result.add(ReviewBlock.Paragraph(annotated))
-                    }
-                }
-            }
-            cursor = match.range.last + 1
-        }
-        if (cursor < rawContent.length) {
-            val tail = rawContent.substring(cursor)
-            val annotated = htmlToAnnotatedString(tail, linkColor, onLinkClick)
-            if (annotated.text.isNotBlank()) {
-                result.add(ReviewBlock.Paragraph(annotated))
-            }
-        }
-    }
-
-    photos.forEach { photo ->
-        val normalUrl = photo.image.normal.url
-        val largeUrl = photo.image.large.url.ifBlank { normalUrl }
-        if (normalUrl.isNotBlank() && normalUrl !in usedUrls && largeUrl !in usedUrls) {
-            val aspect = if (photo.image.normal.height > 0 && photo.image.normal.width > 0) {
-                photo.image.normal.width.toFloat() / photo.image.normal.height
-            } else {
-                16f / 9f
-            }
-            result.add(
-                ReviewBlock.Image(
-                    url = normalUrl,
-                    largeUrl = largeUrl,
-                    aspectRatio = aspect,
-                    caption = photo.description.takeIf { it.isNotBlank() },
-                )
-            )
-        }
-    }
-
-    return result
-}
-
-private fun htmlToAnnotatedString(
-    html: String,
-    linkColor: androidx.compose.ui.graphics.Color,
-    onLinkClick: (String) -> Unit,
-): AnnotatedString {
-    val spanned: Spanned = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT)
-    val plain = spanned.toString().trim()
-    if (plain.isEmpty()) return AnnotatedString("")
-    val leadingTrim = spanned.toString().indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0)
-    return buildAnnotatedString {
-        append(plain)
-        spanned.getSpans(0, spanned.length, URLSpan::class.java).forEach { span ->
-            val start = (spanned.getSpanStart(span) - leadingTrim).coerceIn(0, plain.length)
-            val end = (spanned.getSpanEnd(span) - leadingTrim).coerceIn(start, plain.length)
-            if (end > start && !span.url.isNullOrBlank()) {
-                addLink(
-                    clickable = LinkAnnotation.Clickable(
-                        tag = span.url,
-                        styles = TextLinkStyles(
-                            style = SpanStyle(
-                                color = linkColor,
-                                textDecoration = TextDecoration.Underline,
-                            )
-                        ),
-                        linkInteractionListener = { onLinkClick(span.url) },
-                    ),
-                    start = start,
-                    end = end,
-                )
             }
         }
     }

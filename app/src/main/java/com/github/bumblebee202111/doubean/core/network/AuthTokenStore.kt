@@ -9,6 +9,9 @@ class AuthTokenStore @Inject constructor() {
     var accessToken: String? = null
         private set
 
+    @Volatile
+    var onUnauthorized: (suspend (failedToken: String) -> String?)? = null
+
     fun updateToken(token: String?) {
         accessToken = token?.takeIf { it.isNotBlank() }
     }

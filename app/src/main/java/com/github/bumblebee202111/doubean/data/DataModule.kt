@@ -2,7 +2,9 @@ package com.github.bumblebee202111.doubean.data
 
 import android.content.Context
 import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage
+import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.Companion.authSecureDataStore
 import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.Companion.dataStore
+import com.github.bumblebee202111.doubean.security.AuthSessionCipher
 import com.github.bumblebee202111.doubean.util.UdidStorage
 import dagger.Module
 import dagger.Provides
@@ -20,9 +22,15 @@ internal object DataModule {
     @Provides
     fun providePreferenceStorage(
         @ApplicationContext context: Context,
+        authSessionCipher: AuthSessionCipher,
         json: Json,
     ): PreferenceStorage =
-        PreferenceStorage(context.dataStore, json)
+        PreferenceStorage(
+            dataStore = context.dataStore,
+            authSecureDataStore = context.authSecureDataStore,
+            authSessionCipher = authSessionCipher,
+            json = json,
+        )
 
     @Singleton
     @Provides

@@ -1,0 +1,518 @@
+{
+  "name": "音乐",
+  "modules": [
+    {
+      "key": "subject_collection_boards",
+      "data": {
+        "total": 1,
+        "subject_collection_boards": [
+          {
+            "subject_collection": {
+              "background_color_scheme": {
+                "is_dark": true,
+                "primary_color_dark": "7e7e7f",
+                "primary_color_light": "a4a4a5",
+                "secondary_color": "f4f4f9"
+              },
+              "description": "",
+              "icon_fg_image": "",
+              "id": "music_chinese",
+              "medium_name": "",
+              "more_description": "",
+              "n_followers": null,
+              "name": "华语新碟榜",
+              "sharing_title": "",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/music_chinese/",
+              "short_name": "华语",
+              "show_header_mask": false,
+              "show_rank": true,
+              "subject_type": "",
+              "subtitle": "",
+              "updated_at": null,
+              "uri": "douban://douban.com/subject_collection/music_chinese",
+              "url": "https://m.douban.com/app_topic/music_chinese",
+              "subject_count": 30,
+              "display": {
+                "layout": "grid"
+              },
+              "cover_url": ""
+            },
+            "items": [
+              {
+                "cover": {
+                  "url": "https://img9.doubanio.com/view/subject/m/public/s35761446.webp",
+                  "width": 0,
+                  "height": 0,
+                  "shape": "square"
+                },
+                "title": "是名王菲",
+                "type": "music",
+                "subtype": "",
+                "info": "王菲/流行/2026-12-15",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": null,
+                "actions": [],
+                "uri": "douban://douban.com/music/39137738",
+                "url": "https://www.douban.com/doubanapp/dispatch/music/39137738",
+                "id": "39137738",
+                "reviewer_name": "",
+                "label": null,
+                "year": null,
+                "interest": null,
+                "rating": null,
+                "pubdate": [
+                  "2026-12-15"
+                ],
+                "singer": [
+                  "王菲"
+                ],
+                "card_subtitle": "王菲 / 2026",
+                "null_rating_reason": "暂无评分"
+              },
+              {
+                "cover": {
+                  "url": "https://img9.doubanio.com/view/subject/m/public/s35790466.webp",
+                  "width": 0,
+                  "height": 0,
+                  "shape": "square"
+                },
+                "title": "独白",
+                "type": "music",
+                "subtype": "",
+                "info": "单依纯/流行/2026-12-20",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": null,
+                "actions": [],
+                "uri": "douban://douban.com/music/39152566",
+                "url": "https://www.douban.com/doubanapp/dispatch/music/39152566",
+                "id": "39152566",
+                "reviewer_name": "",
+                "label": null,
+                "year": null,
+                "interest": null,
+                "rating": null,
+                "pubdate": [
+                  "2026-12-20"
+                ],
+                "singer": [
+                  "单依纯"
+                ],
+                "card_subtitle": "单依纯 / 2026",
+                "null_rating_reason": "暂无评分"
+              }
+            ],
+            "type": "music"
+          }
+        ]
+      },
+      "uri": "douban://douban.com/collection_lists/music#music_chinese",
+      "url": "",
+      "module_name": "music_chinese"
+    },
+    {
+      "key": "subject_collection_boards",
+      "data": {
+        "total": 1,
+        "subject_collection_boards": [
+          {
+            "subject_collection": {
+              "background_color_scheme": {
+                "is_dark": false,
+                "primary_color_dark": "dbe7f2",
+                "primary_color_light": "dbe7f2",
+                "secondary_color": "f4f7f9"
+              },
+              "description": "",
+              "icon_fg_image": "",
+              "id": "music_occident",
+              "medium_name": "",
+              "more_description": "",
+              "n_followers": null,
+              "name": "欧美新碟榜",
+              "sharing_title": "",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/music_occident/",
+              "short_name": "欧美",
+              "show_header_mask": false,
+              "show_rank": true,
+              "subject_type": "",
+              "subtitle": "",
+              "updated_at": null,
+              "uri": "douban://douban.com/subject_collection/music_occident",
+              "url": "https://m.douban.com/app_topic/music_occident",
+              "subject_count": 13,
+              "display": {
+                "layout": "grid"
+              },
+              "cover_url": ""
+            },
+            "items": [
+              {
+                "cover": {
+                  "url": "https://img9.doubanio.com/view/subject/m/public/s35787244.webp",
+                  "width": 0,
+                  "height": 0,
+                  "shape": "square"
+                },
+                "title": "SHEN",
+                "type": "music",
+                "subtype": "",
+                "info": "周深/流行/2026-12-22",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": null,
+                "actions": [],
+                "uri": "douban://douban.com/music/39156185",
+                "url": "https://www.douban.com/doubanapp/dispatch/music/39156185",
+                "id": "39156185",
+                "reviewer_name": "",
+                "label": null,
+                "year": null,
+                "interest": null,
+                "rating": null,
+                "pubdate": [
+                  "2026-12-22"
+                ],
+                "singer": [
+                  "周深"
+                ],
+                "card_subtitle": "周深 Shen Zhou / 2026",
+                "null_rating_reason": "暂无评分"
+              },
+              {
+                "cover": {
+                  "url": "https://img3.doubanio.com/view/subject/m/public/s35759397.webp",
+                  "width": 0,
+                  "height": 0,
+                  "shape": "square"
+                },
+                "title": "the eternal sunshine tour live album",
+                "type": "music",
+                "subtype": "",
+                "info": "Ariana Grande/流行/2026-12-12",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": null,
+                "actions": [],
+                "uri": "douban://douban.com/music/39113673",
+                "url": "https://www.douban.com/doubanapp/dispatch/music/39113673",
+                "id": "39113673",
+                "reviewer_name": "",
+                "label": null,
+                "year": null,
+                "interest": null,
+                "rating": null,
+                "pubdate": [
+                  "2026-12-12"
+                ],
+                "singer": [
+                  "Ariana Grande"
+                ],
+                "card_subtitle": "Ariana Grande / 2026",
+                "null_rating_reason": "暂无评分"
+              }
+            ],
+            "type": "music"
+          }
+        ]
+      },
+      "uri": "douban://douban.com/collection_lists/music#music_occident",
+      "url": "",
+      "module_name": "music_occident"
+    },
+    {
+      "key": "subject_collection_boards",
+      "data": {
+        "total": 1,
+        "subject_collection_boards": [
+          {
+            "subject_collection": {
+              "background_color_scheme": {
+                "is_dark": false,
+                "primary_color_dark": "f2f0ed",
+                "primary_color_light": "f2f0ed",
+                "secondary_color": "f9f7f4"
+              },
+              "description": "",
+              "icon_fg_image": "",
+              "id": "music_japan_korea",
+              "medium_name": "",
+              "more_description": "",
+              "n_followers": null,
+              "name": "日韩新碟榜",
+              "sharing_title": "",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/music_japan_korea/",
+              "short_name": "日韩",
+              "show_header_mask": false,
+              "show_rank": true,
+              "subject_type": "",
+              "subtitle": "",
+              "updated_at": null,
+              "uri": "douban://douban.com/subject_collection/music_japan_korea",
+              "url": "https://m.douban.com/app_topic/music_japan_korea",
+              "subject_count": 9,
+              "display": {
+                "layout": "grid"
+              },
+              "cover_url": ""
+            },
+            "items": [
+              {
+                "cover": {
+                  "url": "https://img2.doubanio.com/view/subject/m/public/s35726261.webp",
+                  "width": 0,
+                  "height": 0,
+                  "shape": "square"
+                },
+                "title": "33",
+                "type": "music",
+                "subtype": "",
+                "info": "Hyukoh/摇滚/2026-11-25",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": null,
+                "actions": [],
+                "uri": "douban://douban.com/music/39043778",
+                "url": "https://www.douban.com/doubanapp/dispatch/music/39043778",
+                "id": "39043778",
+                "reviewer_name": "",
+                "label": null,
+                "year": null,
+                "interest": null,
+                "rating": {
+                  "value": 7.9,
+                  "count": 1232,
+                  "max": 10,
+                  "star_count": 4.0
+                },
+                "pubdate": [
+                  "2026-11-25"
+                ],
+                "singer": [
+                  "Hyukoh"
+                ],
+                "card_subtitle": "Hyukoh 혁오 / 2026",
+                "null_rating_reason": ""
+              },
+              {
+                "cover": {
+                  "url": "https://img2.doubanio.com/view/subject/m/public/s35732581.webp",
+                  "width": 0,
+                  "height": 0,
+                  "shape": "square"
+                },
+                "title": "Unspecial",
+                "type": "music",
+                "subtype": "",
+                "info": "金泰妍/流行/2026-11-30",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": null,
+                "actions": [],
+                "uri": "douban://douban.com/music/39046061",
+                "url": "https://www.douban.com/doubanapp/dispatch/music/39046061",
+                "id": "39046061",
+                "reviewer_name": "",
+                "label": null,
+                "year": null,
+                "interest": null,
+                "rating": {
+                  "value": 7.7,
+                  "count": 704,
+                  "max": 10,
+                  "star_count": 4.0
+                },
+                "pubdate": [
+                  "2026-11-30"
+                ],
+                "singer": [
+                  "金泰妍"
+                ],
+                "card_subtitle": "金泰妍 TAEYEON 태연 太妍 / 2026",
+                "null_rating_reason": ""
+              }
+            ],
+            "type": "music"
+          }
+        ]
+      },
+      "uri": "douban://douban.com/collection_lists/music#music_japan_korea",
+      "url": "",
+      "module_name": "music_japan_korea"
+    },
+    {
+      "key": "subject_collection_boards",
+      "data": {
+        "total": 1,
+        "subject_collection_boards": [
+          {
+            "subject_collection": {
+              "background_color_scheme": {
+                "is_dark": true,
+                "primary_color_dark": "4c403a",
+                "primary_color_light": "726158",
+                "secondary_color": "f9f6f4"
+              },
+              "description": "",
+              "icon_fg_image": "",
+              "id": "music_single",
+              "medium_name": "",
+              "more_description": "",
+              "n_followers": null,
+              "name": "热门单曲榜",
+              "sharing_title": "",
+              "sharing_url": "https://www.douban.com/doubanapp/dispatch?uri=/subject_collection/music_single/",
+              "short_name": "",
+              "show_header_mask": false,
+              "show_rank": true,
+              "subject_type": "",
+              "subtitle": "",
+              "updated_at": null,
+              "uri": "douban://douban.com/subject_collection/music_single",
+              "url": "https://m.douban.com/app_topic/music_single",
+              "subject_count": 26,
+              "display": {
+                "layout": "grid"
+              },
+              "cover_url": ""
+            },
+            "items": [
+              {
+                "cover": {
+                  "url": "https://img3.doubanio.com/view/subject/m/public/s35759090.webp",
+                  "width": 0,
+                  "height": 0,
+                  "shape": "square"
+                },
+                "title": "三万孤单",
+                "type": "music",
+                "subtype": "",
+                "info": "那艺娜/电子/2026-12-11",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": null,
+                "actions": [],
+                "uri": "douban://douban.com/music/39134173",
+                "url": "https://www.douban.com/doubanapp/dispatch/music/39134173",
+                "id": "39134173",
+                "reviewer_name": "",
+                "label": null,
+                "year": null,
+                "interest": null,
+                "rating": null,
+                "pubdate": [
+                  "2026-12-11"
+                ],
+                "singer": [
+                  "那艺娜"
+                ],
+                "card_subtitle": "那艺娜 / 2026",
+                "null_rating_reason": "暂无评分"
+              },
+              {
+                "cover": {
+                  "url": "https://img3.doubanio.com/view/subject/m/public/s35763248.webp",
+                  "width": 0,
+                  "height": 0,
+                  "shape": "square"
+                },
+                "title": "我不难过",
+                "type": "music",
+                "subtype": "",
+                "info": "李荣浩/流行/2026-12-07",
+                "description": "",
+                "date": null,
+                "price": null,
+                "original_price": null,
+                "release_date": null,
+                "actions": [],
+                "uri": "douban://douban.com/music/39122904",
+                "url": "https://www.douban.com/doubanapp/dispatch/music/39122904",
+                "id": "39122904",
+                "reviewer_name": "",
+                "label": null,
+                "year": null,
+                "interest": null,
+                "rating": null,
+                "pubdate": [
+                  "2026-12-07"
+                ],
+                "singer": [
+                  "李荣浩"
+                ],
+                "card_subtitle": "李荣浩 / 2026",
+                "null_rating_reason": "暂无评分"
+              }
+            ],
+            "type": "music"
+          }
+        ]
+      },
+      "uri": "douban://douban.com/collection_lists/music#music_single",
+      "url": "",
+      "module_name": "music_single"
+    },
+    {
+      "key": "subject_union",
+      "data": {
+        "title": "新碟榜",
+        "collections": [
+          "music_chinese",
+          "music_occident",
+          "music_japan_korea"
+        ],
+        "extra": [],
+        "type": "music"
+      },
+      "uri": "douban://douban.com/collection_lists/music#home",
+      "url": "",
+      "module_name": "music_subject_union"
+    },
+    {
+      "key": "subject_ad",
+      "data": {
+        "type": "music",
+        "unit": "dale_music_operated_banner"
+      },
+      "uri": "",
+      "url": "",
+      "module_name": "music_subject_ad"
+    },
+    {
+      "key": "hot_channels",
+      "data": {
+        "channels": [],
+        "type": "music",
+        "title": "分类浏览"
+      },
+      "uri": "douban://douban.com/subject/find_landing/music",
+      "url": "",
+      "module_name": "music_hot_channels"
+    },
+    {
+      "key": "subject_suggestion",
+      "data": {
+        "title": "为你推荐",
+        "type": "music"
+      },
+      "uri": "",
+      "url": "",
+      "module_name": "music_subject_suggestion"
+    }
+  ]
+}

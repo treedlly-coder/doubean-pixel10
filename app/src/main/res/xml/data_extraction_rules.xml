@@ -3,8 +3,11 @@
     <cloud-backup>
         <exclude domain="database" path="doubean-cache-db" />
         <exclude domain="file" path="datastore/doubean.preferences_pb" />
+        <exclude domain="file" path="datastore/doubean_auth_secure.preferences_pb" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="database" path="doubean-cache-db" />
+        <exclude domain="file" path="datastore/doubean.preferences_pb" />
+        <exclude domain="file" path="datastore/doubean_auth_secure.preferences_pb" />
     </device-transfer>
 </data-extraction-rules>

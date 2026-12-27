@@ -1,6 +1,8 @@
 package com.github.bumblebee202111.doubean.core.network.util
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -26,7 +28,8 @@ object DoubanLocalDateTimeSerializer : KSerializer<LocalDateTime> {
 
     override fun deserialize(decoder: Decoder): LocalDateTime {
         val raw = decoder.decodeString().trim()
-        return parseOrNull(raw) ?: LocalDateTime.now()
+        return parseOrNull(raw)
+            ?: throw SerializationException("Unparseable Douban datetime: '$raw'")
     }
 
     internal fun parseOrNull(raw: String): LocalDateTime? {
@@ -39,20 +42,26 @@ object DoubanLocalDateTimeSerializer : KSerializer<LocalDateTime> {
     }
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 object NullableDoubanLocalDateTimeSerializer : KSerializer<LocalDateTime?> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("NullableDoubanLocalDateTime", PrimitiveKind.STRING)
 
     override fun serialize(encoder: Encoder, value: LocalDateTime?) {
         if (value == null) {
-            encoder.encodeString("")
+            encoder.encodeNull()
         } else {
             DoubanLocalDateTimeSerializer.serialize(encoder, value)
         }
     }
 
     override fun deserialize(decoder: Decoder): LocalDateTime? {
-        val raw = runCatching { decoder.decodeString().trim() }.getOrNull() ?: return null
+        if (!decoder.decodeNotNullMark()) {
+            return decoder.decodeNull()
+        }
+        val raw = decoder.decodeString().trim()
+        if (raw.isEmpty()) return null
         return DoubanLocalDateTimeSerializer.parseOrNull(raw)
+            ?: throw SerializationException("Unparseable nullable Douban datetime: '$raw'")
     }
 }

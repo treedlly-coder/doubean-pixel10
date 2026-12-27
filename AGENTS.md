@@ -2,13 +2,13 @@
 
 ## Overview
 
-Doubean is an unofficial Android app for Douban (Groups, Books, Movies, TVs).
+Doubean (Pixel 10 Edition) is an unofficial Android 17 native app for Douban Subjects (Books, Movies, TVs, Music).
 
 ## Tech Stack
 
 - **UI**: Kotlin, Compose Material 3, Navigation 3, Coil
 - **Architecture**: In flux (Vertical Slicing + Layered Data/Core), MVVM (ViewModel, Flow, Paging)
-- **Data**: Room, DataStore, Ktor, Kotlinx Serialization
+- **Data**: Room, DataStore (with Keystore AES-GCM for auth), Ktor, Kotlinx Serialization
 - **DI**: Hilt
 - **Other**: libsu (Root)
 
@@ -24,7 +24,8 @@ Source: `app/src/main/java/com/github/bumblebee202111/doubean`
 - `navigation/`, `security/`, `coroutines/`, `util/`: Top-level infrastructure.
 
 ## Workflow
-- **Env**: JDK 17+, Android SDK 35
+- **Env**: JDK 21, Android SDK 37 (Android 17, Pixel 10 `arm64-v8a`, 16KB page alignment)
+- **Upgrade guarantee**: Lossless Room migrations from v18+ (`AppDatabase` v18→v19→v20); legacy v1..v17 use destructive fallback.
 
 ## Guidelines
 

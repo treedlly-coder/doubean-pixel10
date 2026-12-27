@@ -10,6 +10,7 @@ on:
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - "compose_stability.conf"
+      - "gradle.properties"
       - ".github/workflows/release-apk.yml"
   workflow_dispatch:
 
@@ -19,6 +20,9 @@ permissions:
 concurrency:
   group: release-apk-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  EXPECTED_CERT_SHA256: "4e7de63872d89021d12e6cad6d4c988f9d235425fb50963e4126f51ef439441b"
 
 jobs:
   build-and-release:
@@ -42,15 +46,38 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Extract version metadata
+      - name: Extract & validate monotonic immutable version
         id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
           VERSION_CODE=$(grep -E 'versionCode\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*=\s*([0-9]+).*/\1/')
+          TAG="v${VERSION_NAME}"
           echo "name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
           echo "code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
-          echo "tag=v${VERSION_NAME}" >> "$GITHUB_OUTPUT"
-          echo "Detected Doubean v${VERSION_NAME} (${VERSION_CODE})"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Detected Doubean ${TAG} (${VERSION_CODE})"
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "ERROR: Immutable release tag ${TAG} already exists! Increment versionName and versionCode before publishing."
+            exit 1
+          fi
+
+          LAST_BODY=$(gh release list --limit 1 --json tagName --jq '.[0].tagName' | xargs -r gh release view --json body --jq '.body' 2>/dev/null || true)
+          LAST_CODE=$(printf '%s' "${LAST_BODY}" | grep -oE '\(`[0-9]+`\)' | grep -oE '[0-9]+' | head -n1 || true)
+          if [ -n "${LAST_CODE}" ]; then
+            echo "Previous release versionCode=${LAST_CODE}, new versionCode=${VERSION_CODE}"
+            if [ "${VERSION_CODE}" -le "${LAST_CODE}" ]; then
+              echo "ERROR: versionCode (${VERSION_CODE}) must be strictly greater than previous release (${LAST_CODE})!"
+              exit 1
+            fi
+          fi
+
+      - name: Run unit test suite (Frodo schemas, Auth validation, Review parser)
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Decode persistent release signing keystore
         env:
@@ -71,10 +98,9 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          chmod +x gradlew
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Stage & verify signed Pixel 10 APK
+      - name: Stage & verify signed Pixel 10 APK (certificate pin + 16KB alignment)
         id: apk
         run: |
           mkdir -p dist
@@ -86,7 +112,16 @@ jobs:
           fi
           TARGET_NAME="doubean_${{ steps.version.outputs.name }}.apk"
           cp "${RAW_APK}" "dist/${TARGET_NAME}"
-          "${ANDROID_HOME}/build-tools/37.0.0/apksigner" verify --verbose "dist/${TARGET_NAME}"
+
+          CERT_OUTPUT=$("${ANDROID_HOME}/build-tools/37.0.0/apksigner" verify --verbose --print-certs "dist/${TARGET_NAME}")
+          echo "${CERT_OUTPUT}"
+          ACTUAL_SHA256=$(echo "${CERT_OUTPUT}" | grep -i "certificate SHA-256 digest:" | head -n1 | awk '{print tolower($NF)}')
+          if [ "${ACTUAL_SHA256}" != "${EXPECTED_CERT_SHA256}" ]; then
+            echo "ERROR: Signing certificate mismatch! Expected=${EXPECTED_CERT_SHA256}, Actual=${ACTUAL_SHA256}"
+            exit 1
+          fi
+          echo "Verified pinned release certificate SHA-256: ${ACTUAL_SHA256}"
+
           "${ANDROID_HOME}/build-tools/37.0.0/zipalign" -c -P 16 -v 4 "dist/${TARGET_NAME}" | tail -n 5
           sha256sum "dist/${TARGET_NAME}" | tee "dist/${TARGET_NAME}.sha256"
           echo "path=dist/${TARGET_NAME}" >> "$GITHUB_OUTPUT"
@@ -100,7 +135,14 @@ jobs:
             dist/${{ steps.apk.outputs.filename }}
             dist/${{ steps.apk.outputs.filename }}.sha256
 
-      - name: Publish GitHub Release with direct APK download
+      - name: Upload R8 mapping artifact (private CI artifact only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: doubean-${{ steps.version.outputs.name }}-r8-mapping
+          path: app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+
+      - name: Publish immutable GitHub Release with direct APK download
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -110,13 +152,10 @@ jobs:
           SHA_PATH="${{ steps.apk.outputs.path }}.sha256"
           NOTES="Pixel 10 专属版（Android 17 / API 37 · arm64-v8a · 16KB 页对齐 · 固定签名支持覆盖安装）
           - Version: \`${{ steps.version.outputs.name }}\` (\`${{ steps.version.outputs.code }}\`)
-          - Commit: \`${{ github.sha }}\`"
+          - Commit: \`${{ github.sha }}\`
+          - Signing Cert SHA-256: \`${EXPECTED_CERT_SHA256}\`"
 
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" "${APK_PATH}" "${SHA_PATH}" --clobber
-            gh release edit "${TAG}" --title "${TITLE}" --notes "${NOTES}"
-          else
-            gh release create "${TAG}" "${APK_PATH}" "${SHA_PATH}" \
-              --title "${TITLE}" \
-              --notes "${NOTES}"
-          fi
+          gh release create "${TAG}" "${APK_PATH}" "${SHA_PATH}" \
+            --target "${GITHUB_SHA}" \
+            --title "${TITLE}" \
+            --notes "${NOTES}"

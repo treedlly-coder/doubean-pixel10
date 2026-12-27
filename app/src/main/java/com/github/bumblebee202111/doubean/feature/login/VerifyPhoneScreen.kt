@@ -1,9 +1,13 @@
 package com.github.bumblebee202111.doubean.feature.login
 
 import android.annotation.SuppressLint
+import android.net.Uri
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.net.toUri
+import java.util.concurrent.atomic.AtomicBoolean
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -192,6 +196,7 @@ private fun CaptchaWebView(
     onVerifyCaptcha: (solution: CaptchaSolution) -> Unit,
 ) {
     var isLoading by remember { mutableStateOf(true) }
+    val submitted = remember(jCaptcha) { AtomicBoolean(false) }
 
     Box(
         modifier = Modifier
@@ -205,6 +210,9 @@ private fun CaptchaWebView(
                 WebView(context).apply {
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView?, url: String?) {
                             isLoading = false
@@ -216,27 +224,40 @@ private fun CaptchaWebView(
                         ): Boolean {
                             val uri = request?.url ?: return false
                             val urlString = uri.toString()
-                            if (urlString.contains("/captcha/verify_captcha") ||
-                                uri.getQueryParameter("ticket") != null
+                            val isAllowedCallback =
+                                isAllowedCaptchaUri(uri) || uri.scheme.equals("douban", ignoreCase = true)
+                            if (isAllowedCallback && (
+                                    urlString.contains("/captcha/verify_captcha") ||
+                                        uri.getQueryParameter("ticket") != null
+                                    )
                             ) {
-                                val ticket = uri.getQueryParameter("ticket") ?: return false
-                                val randstr = uri.getQueryParameter("randstr") ?: return false
+                                val ticket = uri.getQueryParameter("ticket")?.takeIf(String::isNotBlank)
+                                    ?: return false
+                                val randstr = uri.getQueryParameter("randstr")?.takeIf(String::isNotBlank)
+                                    ?: return false
                                 val tcAppId = uri.getQueryParameter("tc_app_id")
                                     ?: uri.getQueryParameter("appid")
                                     ?: jCaptcha.tcAppId
-                                onVerifyCaptcha(
-                                    CaptchaSolution(
-                                        ticket = ticket,
-                                        randstr = randstr,
-                                        tcAppId = tcAppId,
+                                if (submitted.compareAndSet(false, true)) {
+                                    onVerifyCaptcha(
+                                        CaptchaSolution(
+                                            ticket = ticket,
+                                            randstr = randstr,
+                                            tcAppId = tcAppId,
+                                        )
                                     )
-                                )
+                                }
                                 return true
                             }
-                            return false
+                            return !isAllowedCaptchaUri(uri)
                         }
                     }
-                    loadUrl(jCaptcha.touchCapUrl)
+                    val initialUri = runCatching { jCaptcha.touchCapUrl.toUri() }.getOrNull()
+                    if (initialUri != null && isAllowedCaptchaUri(initialUri)) {
+                        loadUrl(jCaptcha.touchCapUrl)
+                    } else {
+                        isLoading = false
+                    }
                 }
             },
             onRelease = { webView ->
@@ -252,4 +273,17 @@ private fun CaptchaWebView(
             }
         }
     }
+}
+
+private fun isAllowedCaptchaUri(uri: Uri): Boolean {
+    if (!uri.scheme.equals("https", ignoreCase = true)) return false
+    val host = uri.host?.lowercase() ?: return false
+    return host == "douban.com" ||
+        host.endsWith(".douban.com") ||
+        host == "qq.com" ||
+        host.endsWith(".qq.com") ||
+        host == "gtimg.com" ||
+        host.endsWith(".gtimg.com") ||
+        host == "qcloud.com" ||
+        host.endsWith(".qcloud.com")
 }

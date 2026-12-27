@@ -3,7 +3,7 @@
 -keepattributes SourceFile,LineNumberTable
 -keepattributes *Annotation*,InnerClasses,Signature
 
-# Kotlinx Serialization polymorphic DTOs and Navigation 3 @Serializable NavKeys
+# Kotlinx Serialization polymorphic DTOs, AuthSession, and Navigation 3 @Serializable NavKeys
 -keepattributes RuntimeVisibleAnnotations,AnnotationDefault
 -keep,includedescriptorclasses class com.github.bumblebee202111.doubean.core.network.model.**$$serializer { *; }
 -keepclassmembers class com.github.bumblebee202111.doubean.core.network.model.** {
@@ -11,6 +11,10 @@
 }
 -keep,includedescriptorclasses class com.github.bumblebee202111.doubean.core.network.api.**$$serializer { *; }
 -keepclassmembers class com.github.bumblebee202111.doubean.core.network.api.** {
+    *** Companion;
+}
+-keep,includedescriptorclasses class com.github.bumblebee202111.doubean.model.**$$serializer { *; }
+-keepclassmembers class com.github.bumblebee202111.doubean.model.** {
     *** Companion;
 }
 -keep,includedescriptorclasses class com.github.bumblebee202111.doubean.navigation.**$$serializer { *; }

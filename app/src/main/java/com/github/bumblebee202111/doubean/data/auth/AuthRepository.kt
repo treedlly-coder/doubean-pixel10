@@ -1,10 +1,10 @@
 package com.github.bumblebee202111.doubean.data.auth
 
 import android.util.Log
+import com.github.bumblebee202111.doubean.BuildConfig
 import com.github.bumblebee202111.doubean.core.network.AuthTokenStore
 import com.github.bumblebee202111.doubean.core.network.ResettableCookiesStorage
 import com.github.bumblebee202111.doubean.core.network.api.AuthApiService
-import com.github.bumblebee202111.doubean.core.network.api.NetworkAuthTokenResponse
 import com.github.bumblebee202111.doubean.core.network.util.makeApiCall
 import com.github.bumblebee202111.doubean.coroutines.AppDispatchers
 import com.github.bumblebee202111.doubean.coroutines.ApplicationScope
@@ -18,6 +18,7 @@ import com.github.bumblebee202111.doubean.model.auth.CaptchaSolution
 import com.github.bumblebee202111.doubean.model.auth.JCaptcha
 import com.github.bumblebee202111.doubean.model.auth.RequestPhoneCodeResult
 import com.github.bumblebee202111.doubean.model.auth.VerifyPhoneCodeResult
+import com.github.bumblebee202111.doubean.util.AppAndDeviceInfoProvider
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +51,7 @@ class AuthRepository @Inject constructor(
     private val authApiService: AuthApiService,
     private val authTokenStore: AuthTokenStore,
     private val resettableCookiesStorage: ResettableCookiesStorage,
+    private val appAndDeviceInfoProvider: AppAndDeviceInfoProvider,
     private val json: Json,
     @ApplicationScope private val appScope: CoroutineScope,
     @Dispatcher(AppDispatchers.IO) private val ioDispatcher: CoroutineDispatcher,
@@ -65,9 +67,16 @@ class AuthRepository @Inject constructor(
     val sessionEvents: SharedFlow<AuthSessionEvent> = _sessionEvents.asSharedFlow()
 
     private val startupMutex = Mutex()
+    private val refreshMutex = Mutex()
     private var initialized = false
 
     init {
+        authTokenStore.onUnauthorized = ::refreshOnUnauthorized
+
+        appScope.launch(ioDispatcher) {
+            appAndDeviceInfoProvider.getUdid()
+        }
+
         appScope.launch {
             preferenceStorage.authSession.collect { session ->
                 val previousUserId = _authSession.value?.userId
@@ -89,6 +98,8 @@ class AuthRepository @Inject constructor(
             if (initialized) return
             initialized = true
 
+            preferenceStorage.migrateLegacyPlaintextSessionIfNeeded()
+
             val storedSession = preferenceStorage.authSession.first()
             _authSession.value = storedSession
             authTokenStore.updateToken(storedSession?.accessToken)
@@ -101,7 +112,7 @@ class AuthRepository @Inject constructor(
             val expiresAt = current.expiresAtEpochSeconds
             val nowSeconds = Instant.now().epochSecond
             if (expiresAt != null && expiresAt - nowSeconds < TOKEN_REFRESH_LEAD_SECONDS) {
-                refreshSession(current)
+                refreshSessionLocked(expectedAccessToken = current.accessToken)
             }
         }
     }
@@ -109,7 +120,7 @@ class AuthRepository @Inject constructor(
     suspend fun login(phoneNumber: String, password: String): AppResult<AuthSession> {
         val result = makeApiCall(
             apiCall = { authApiService.loginWithPassword(phoneNumber, password) },
-            mapSuccess = { it.toAuthSession() }
+            mapSuccess = { AuthSessionValidator.fromLoginResponse(it) }
         )
         if (result is AppResult.Success) {
             persistSession(result.data)
@@ -132,7 +143,9 @@ class AuthRepository @Inject constructor(
             val xmlContent = result.out.joinToString("\n")
             loginWithDoubanSessionPref(xmlContent)
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to auto-import Douban session via root", e)
+            if (BuildConfig.DEBUG) {
+                Log.w(TAG, "Failed to auto-import Douban session via root", e)
+            }
             false
         }
     }
@@ -183,24 +196,39 @@ class AuthRepository @Inject constructor(
         }
     )
 
-    private suspend fun refreshSession(current: AuthSession) {
-        when (val result = makeApiCall(
-            apiCall = { authApiService.refreshToken(current.refreshToken) },
-            mapSuccess = { it.toAuthSession(fallbackUserId = current.userId, fallbackUserName = current.userName) }
-        )) {
-            is AppResult.Success -> persistSession(result.data)
-            is AppResult.Error -> {
-                val error = result.error
-                if (error is ApiError && error.code in EXPIRED_TOKEN_CODES) {
-                    authTokenStore.updateToken(null)
-                    _authSession.value = null
-                    preferenceStorage.clearSession()
-                    resettableCookiesStorage.clear()
-                    _sessionEvents.emit(AuthSessionEvent.SessionExpired(error))
+    private suspend fun refreshOnUnauthorized(failedToken: String): String? =
+        refreshSessionLocked(expectedAccessToken = failedToken)
+
+    private suspend fun refreshSessionLocked(expectedAccessToken: String): String? =
+        refreshMutex.withLock {
+            val current = _authSession.value ?: preferenceStorage.authSession.first() ?: return null
+            if (current.accessToken != expectedAccessToken) {
+                // Another concurrent request already refreshed the token; share the new token.
+                return current.accessToken
+            }
+
+            when (val result = makeApiCall(
+                apiCall = { authApiService.refreshToken(current.refreshToken) },
+                mapSuccess = { AuthSessionValidator.fromRefreshResponse(it, current) }
+            )) {
+                is AppResult.Success -> {
+                    persistSession(result.data)
+                    result.data.accessToken
+                }
+
+                is AppResult.Error -> {
+                    val error = result.error
+                    if (error is ApiError && (error.code in EXPIRED_TOKEN_CODES || error.status in setOf(400, 401))) {
+                        authTokenStore.updateToken(null)
+                        _authSession.value = null
+                        preferenceStorage.clearSession()
+                        resettableCookiesStorage.clear()
+                        _sessionEvents.emit(AuthSessionEvent.SessionExpired(error))
+                    }
+                    null
                 }
             }
         }
-    }
 
     private suspend fun persistSession(session: AuthSession) {
         val previousUserId = _authSession.value?.userId
@@ -258,21 +286,6 @@ class AuthRepository @Inject constructor(
             if (value != null) return value
         }
         return null
-    }
-
-    private fun NetworkAuthTokenResponse.toAuthSession(
-        fallbackUserId: String? = null,
-        fallbackUserName: String? = null,
-    ): AuthSession {
-        val nowSeconds = Instant.now().epochSecond
-        return AuthSession(
-            userId = doubanUserId.ifBlank { fallbackUserId.orEmpty() },
-            accessToken = accessToken,
-            refreshToken = refreshToken,
-            userName = doubanUserName ?: fallbackUserName,
-            expiresAtEpochSeconds = if (expiresIn > 0L) nowSeconds + expiresIn else null,
-            lastRefreshTimeSeconds = nowSeconds,
-        )
     }
 
     companion object {

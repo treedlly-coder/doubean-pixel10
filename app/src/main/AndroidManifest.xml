@@ -5,13 +5,13 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
+        android:name=".MainApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:name=".MainApplication"
         android:supportsRtl="true"
         android:theme="@style/Theme.Doubean">
         <activity
@@ -29,9 +29,62 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data android:scheme="douban" />
-                <data android:host="douban.com" />
-                <data android:pathPattern="/user/.*/doulists" />
+                <data
+                    android:host="douban.com"
+                    android:pathPrefix="/movie/"
+                    android:scheme="douban" />
+                <data
+                    android:host="douban.com"
+                    android:pathPrefix="/tv/"
+                    android:scheme="douban" />
+                <data
+                    android:host="douban.com"
+                    android:pathPrefix="/book/"
+                    android:scheme="douban" />
+                <data
+                    android:host="douban.com"
+                    android:pathPrefix="/music/"
+                    android:scheme="douban" />
+                <data
+                    android:host="douban.com"
+                    android:pathPrefix="/subject/"
+                    android:scheme="douban" />
+                <data
+                    android:host="douban.com"
+                    android:pathPrefix="/review/"
+                    android:scheme="douban" />
+                <data
+                    android:host="douban.com"
+                    android:pathPrefix="/doulist/"
+                    android:scheme="douban" />
+                <data
+                    android:host="douban.com"
+                    android:pathPrefix="/subject_collection/"
+                    android:scheme="douban" />
+                <data
+                    android:host="douban.com"
+                    android:pathPrefix="/user/"
+                    android:scheme="douban" />
+                <data
+                    android:host="douban.com"
+                    android:pathPrefix="/people/"
+                    android:scheme="douban" />
+                <data
+                    android:host="douban.com"
+                    android:pathPrefix="/elessar/subject/"
+                    android:scheme="douban" />
+                <data
+                    android:host="douban.com"
+                    android:pathPrefix="/celebrity/"
+                    android:scheme="douban" />
+                <data
+                    android:host="douban.com"
+                    android:pathPrefix="/author/"
+                    android:scheme="douban" />
+                <data
+                    android:host="douban.com"
+                    android:path="/account/verify_phone"
+                    android:scheme="douban" />
             </intent-filter>
         </activity>
     </application>

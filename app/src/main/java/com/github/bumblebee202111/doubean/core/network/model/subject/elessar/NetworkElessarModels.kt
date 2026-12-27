@@ -1,6 +1,7 @@
 package com.github.bumblebee202111.doubean.core.network.model.subject.elessar
 
 import com.github.bumblebee202111.doubean.core.network.model.NetworkRating
+import com.github.bumblebee202111.doubean.core.network.model.fangorns.NetworkCoverUrl
 import com.github.bumblebee202111.doubean.core.network.model.fangorns.NetworkPhoto
 import com.github.bumblebee202111.doubean.core.network.model.fangorns.NetworkPic
 import com.github.bumblebee202111.doubean.core.network.model.fangorns.NetworkSizedImage
@@ -8,6 +9,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.json.JsonNames
 
 @Serializable
 data class NetworkRatingGroup(
@@ -16,9 +18,11 @@ data class NetworkRatingGroup(
     val nullRatingReason: String = "",
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class NetworkExtra(
-    @SerialName("header_image")
+    @SerialName("header_img")
+    @JsonNames("header_image")
     val headerImage: String? = null,
     val info: List<List<String>>? = null,
     @SerialName("rating_group")
@@ -36,18 +40,27 @@ data class NetworkElessarBaseSubject(
     @SerialName("subtype")
     val subType: String = "",
     val uri: String = "",
-    val alt: String = "",
+    @SerialName("url")
+    val urlField: String = "",
+    @SerialName("alt")
+    val altField: String = "",
     @SerialName("sharing_url")
     val sharingUrl: String = "",
     val cover: NetworkSizedImage? = null,
     @SerialName("cover_url")
     val coverUrl: String = "",
+    @SerialName("cover_img")
+    val coverImg: NetworkCoverUrl? = null,
     val pic: NetworkPic? = null,
     val extra: NetworkExtra? = null,
 ) {
+    val alt: String
+        get() = altField.ifBlank { urlField }
+
     fun resolveCoverUrl(): String =
         coverUrl.ifBlank {
             cover?.normal?.url?.ifBlank { cover.large.url }
+                ?: coverImg?.url?.ifBlank { null }
                 ?: pic?.normal?.ifBlank { pic.large }
                 ?: ""
         }
@@ -63,12 +76,17 @@ data class NetworkElessarSubject(
     @SerialName("subtype")
     val subType: String = "",
     val uri: String = "",
-    val alt: String = "",
+    @SerialName("url")
+    val urlField: String = "",
+    @SerialName("alt")
+    val altField: String = "",
     @SerialName("sharing_url")
     val sharingUrl: String = "",
     val cover: NetworkSizedImage? = null,
     @SerialName("cover_url")
     val coverUrl: String = "",
+    @SerialName("cover_img")
+    val coverImg: NetworkCoverUrl? = null,
     val pic: NetworkPic? = null,
     val extra: NetworkExtra? = null,
     @SerialName("followed_count")
@@ -78,9 +96,13 @@ data class NetworkElessarSubject(
     val desc: String = "",
     val modules: List<NetworkElessarModule> = emptyList(),
 ) {
+    val alt: String
+        get() = altField.ifBlank { urlField }
+
     fun resolveCoverUrl(): String =
         coverUrl.ifBlank {
             cover?.normal?.url?.ifBlank { cover.large.url }
+                ?: coverImg?.url?.ifBlank { null }
                 ?: pic?.normal?.ifBlank { pic.large }
                 ?: ""
         }

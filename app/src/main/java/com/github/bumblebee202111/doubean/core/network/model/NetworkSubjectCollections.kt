@@ -8,6 +8,20 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNames
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+
+private fun List<JsonElement>.extractCollectionKeys(): List<String> = mapNotNull { element ->
+    when (element) {
+        is JsonPrimitive -> element.contentOrNull?.takeIf(String::isNotBlank)
+        is JsonObject -> element["key"]?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank)
+        else -> null
+    }
+}
 
 @Serializable
 data class NetworkSubjectCollection(
@@ -28,6 +42,7 @@ data class NetworkSubjectCollection(
         get() = shortNameField.ifBlank { name.ifBlank { title } }
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class NetworkSubjectCollectionWithItems(
     val id: String = "",
@@ -36,7 +51,8 @@ data class NetworkSubjectCollectionWithItems(
     val items: List<NetworkSubjectWithRank> = emptyList(),
     @SerialName("header_bg_image")
     val headerBgImage: String? = null,
-    @SerialName("color_scheme")
+    @SerialName("background_color_scheme")
+    @JsonNames("color_scheme")
     val colorScheme: NetworkBackgroundColorScheme? = null,
 )
 
@@ -49,9 +65,12 @@ data class NetworkSubjectCollectionItemsResponse(
     val items: List<NetworkSubjectWithRankAndInterest> = emptyList(),
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class NetworkBookVersionsResponse(
     val total: Int = 0,
+    @SerialName("versions")
+    @JsonNames("books")
     val books: List<NetworkBook> = emptyList(),
 )
 
@@ -116,7 +135,7 @@ data class NetworkSubjectModules(
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
-@JsonClassDiscriminator("type")
+@JsonClassDiscriminator("key")
 sealed class NetworkSubjectModule {
     @Serializable
     @SerialName("selected_collections")
@@ -138,9 +157,13 @@ sealed class NetworkSubjectModule {
         @Serializable
         data class UnionItem(
             val title: String = "",
-            @SerialName("collection_keys")
-            val collectionKeys: List<String> = emptyList(),
-        )
+            @SerialName("collections")
+            @JsonNames("collection_keys")
+            val rawCollections: List<JsonElement> = emptyList(),
+        ) {
+            val collectionKeys: List<String>
+                get() = rawCollections.extractCollectionKeys()
+        }
     }
 
     @Serializable
@@ -151,9 +174,13 @@ sealed class NetworkSubjectModule {
         @Serializable
         data class UnionData(
             val title: String = "",
-            @SerialName("collection_keys")
-            val collectionKeys: List<String> = emptyList(),
-        )
+            @SerialName("collections")
+            @JsonNames("collection_keys")
+            val rawCollections: List<JsonElement> = emptyList(),
+        ) {
+            val collectionKeys: List<String>
+                get() = rawCollections.extractCollectionKeys()
+        }
     }
 
     @Serializable

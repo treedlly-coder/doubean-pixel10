@@ -1,0 +1,498 @@
+{
+  "name": "图书",
+  "modules": [
+    {
+      "key": "subject_entrances",
+      "data": {
+        "total": 4,
+        "subject_entrances": [
+          {
+            "title": "找图书",
+            "icon": {
+              "dark": "https://img3.doubanio.com/view/treasury_image/raw/public/feecfb5e881cd4d.jpg",
+              "light": "https://img9.doubanio.com/view/treasury_image/raw/public/08eb32fa6ac4c86.jpg"
+            },
+            "uri": "douban://douban.com/subject/find_landing/book?event_source=book_subject_entrances_category",
+            "key": "filter"
+          },
+          {
+            "title": "豆瓣榜单",
+            "uri": "douban://douban.com/book/recommend_list?index=0&tag=book&event_source=book_subject_entrances_collection&target_event=book_subject_collection_detail_clicked",
+            "icon": {
+              "dark": "https://img9.doubanio.com/view/treasury_image/raw/public/a917a2dc2d563d4.jpg",
+              "light": "https://img3.doubanio.com/view/treasury_image/raw/public/7afc01d0986b51c.jpg"
+            },
+            "key": "entrance"
+          },
+          {
+            "title": "读书活动",
+            "uri": "douban://douban.com/book/activities",
+            "icon": {
+              "dark": "https://img3.doubanio.com/view/treasury_image/raw/public/78eaede99e4c610.jpg",
+              "light": "https://img9.doubanio.com/view/treasury_image/raw/public/359a987ddafd8d4.jpg"
+            },
+            "key": "entrance"
+          },
+          {
+            "title": "豆瓣书单",
+            "uri": "douban://douban.com/book/recommend_list?index=1&event_source=book_readlist#home",
+            "icon": {
+              "dark": "https://img3.doubanio.com/view/treasury_image/raw/public/947fe9ebe1aef2d.jpg",
+              "light": "https://img3.doubanio.com/view/treasury_image/raw/public/08e9742129287ad.jpg"
+            },
+            "key": "entrance"
+          }
+        ]
+      },
+      "uri": "",
+      "url": "",
+      "module_name": "book_subject_entrances"
+    },
+    {
+      "key": "subject_union",
+      "data": {
+        "title": "新书速递",
+        "collections": [
+          {
+            "key": "new_book_all",
+            "name": "全部",
+            "is_default": true
+          },
+          {
+            "key": "new_book_prose_poetry",
+            "name": "文学",
+            "is_default": false
+          },
+          {
+            "key": "new_book_fiction",
+            "name": "小说",
+            "is_default": false
+          },
+          {
+            "key": "new_book_history",
+            "name": "历史文化",
+            "is_default": false
+          },
+          {
+            "key": "new_book_biography",
+            "name": "社会纪实",
+            "is_default": false
+          },
+          {
+            "key": "new_book_science",
+            "name": "科学新知",
+            "is_default": false
+          },
+          {
+            "key": "new_book_art",
+            "name": "艺术设计",
+            "is_default": false
+          },
+          {
+            "key": "new_book_business",
+            "name": "商业经管",
+            "is_default": false
+          },
+          {
+            "key": "new_book_comics",
+            "name": "绘本漫画",
+            "is_default": false
+          }
+        ],
+        "extra": [],
+        "type": "new_book_express"
+      },
+      "uri": "douban://douban.com/subject_collection/new_book_express?event_source=book_latest",
+      "url": "",
+      "module_name": "new_book_express_subject_union"
+    },
+    {
+      "key": "selected_collections",
+      "data": {
+        "title": "豆瓣榜单",
+        "selected_collections": [
+          {
+            "id": "book_hot_monthly",
+            "name": "每月热门图书榜",
+            "description": "",
+            "subtitle": "豆瓣榜单",
+            "uri": "douban://douban.com/subject_collection/book_hot_monthly?type=rank&category=book&rank_type=monthly",
+            "url": "",
+            "cover_url": "https://img2.doubanio.com/view/files/raw/file-1724050891.png",
+            "header_bg_image": "https://img3.doubanio.com/view/subject/l/public/s35577760.webp",
+            "type": "chart",
+            "covers": [],
+            "background_color_scheme": {
+              "primary_color_light": "6f6672",
+              "primary_color_dark": "4a444c",
+              "secondary_color": "f8f4f9",
+              "is_dark": true
+            },
+            "total": 50,
+            "updated_at": "2026-12-01 16:19:46",
+            "items": [
+              {
+                "author": [
+                  "陆庆屹"
+                ],
+                "book_subtitle": "",
+                "card_subtitle": "陆庆屹 / 2026 / 新星出版社",
+                "color_scheme": {
+                  "_base_color": [
+                    0.07142857142857134,
+                    0.18324607329842926,
+                    0.7490196078431373
+                  ],
+                  "_avg_color": [
+                    0.06666666666666694,
+                    0.04424778761061944,
+                    0.8862745098039215
+                  ],
+                  "primary_color_light": "a59487",
+                  "primary_color_dark": "7f7268",
+                  "secondary_color": "f9f7f4",
+                  "is_dark": true
+                },
+                "controversy_reason": "",
+                "cover_url": "https://img3.doubanio.com/view/subject/l/public/s35577760.webp",
+                "has_ebook": true,
+                "id": "38461487",
+                "is_released": true,
+                "is_show": false,
+                "null_rating_reason": "",
+                "pages": [
+                  "336"
+                ],
+                "pic": {
+                  "large": "https://img3.doubanio.com/view/subject/l/public/s35577760.webp",
+                  "normal": "https://img3.doubanio.com/view/subject/m/public/s35577760.webp"
+                },
+                "press": [
+                  "新星出版社"
+                ],
+                "pubdate": [
+                  "2026-8"
+                ],
+                "rating": {
+                  "count": 6365,
+                  "max": 10,
+                  "star_count": 4.5,
+                  "value": 9.1
+                },
+                "sharing_url": "https://www.douban.com/doubanapp/dispatch/book/38461487",
+                "subtype": "book",
+                "title": "落在我身上的雨",
+                "type": "book",
+                "uri": "douban://douban.com/book/38461487",
+                "url": "https://book.douban.com/subject/38461487/",
+                "rank_value_changed": 0,
+                "trend_up": false,
+                "trend_equal": true,
+                "trend_down": false
+              },
+              {
+                "author": [
+                  "李颖迪"
+                ],
+                "book_subtitle": "",
+                "card_subtitle": "李颖迪 / 2026 / 文汇出版社",
+                "color_scheme": {
+                  "_base_color": [
+                    0.5441176470588235,
+                    0.21518987341772156,
+                    0.6196078431372549
+                  ],
+                  "_avg_color": [
+                    0.5357142857142856,
+                    0.07608695652173916,
+                    0.7215686274509804
+                  ],
+                  "primary_color_light": "829ca5",
+                  "primary_color_dark": "64787f",
+                  "secondary_color": "f4f8f9",
+                  "is_dark": true
+                },
+                "controversy_reason": "",
+                "cover_url": "https://img3.doubanio.com/view/subject/l/public/s35635029.webp",
+                "has_ebook": false,
+                "id": "38613720",
+                "is_released": true,
+                "is_show": false,
+                "null_rating_reason": "",
+                "pages": [
+                  "256"
+                ],
+                "pic": {
+                  "large": "https://img3.doubanio.com/view/subject/l/public/s35635029.webp",
+                  "normal": "https://img3.doubanio.com/view/subject/m/public/s35635029.webp"
+                },
+                "press": [
+                  "文汇出版社"
+                ],
+                "pubdate": [
+                  "2026-10"
+                ],
+                "rating": {
+                  "count": 729,
+                  "max": 10,
+                  "star_count": 4.0,
+                  "value": 8.0
+                },
+                "sharing_url": "https://www.douban.com/doubanapp/dispatch/book/38613720",
+                "subtype": "book",
+                "title": "空地",
+                "type": "book",
+                "uri": "douban://douban.com/book/38613720",
+                "url": "https://book.douban.com/subject/38613720/",
+                "rank_value_changed": 9,
+                "trend_up": true,
+                "trend_equal": false,
+                "trend_down": false
+              }
+            ],
+            "medium_name": "",
+            "type_text": "",
+            "icon_fg_image": null
+          },
+          {
+            "id": "book_top250",
+            "name": "豆瓣读书 Top250",
+            "description": "豆瓣榜单 · 共250部",
+            "subtitle": "豆瓣榜单",
+            "uri": "douban://douban.com/subject_collection/book_top250?type=rank&category=book&rank_type=top250",
+            "url": "",
+            "cover_url": "https://img9.doubanio.com/img/files/file-1637044554.jpeg",
+            "header_bg_image": "https://img3.doubanio.com/view/subject/l/public/s1070959.webp",
+            "type": "chart",
+            "covers": [],
+            "background_color_scheme": {
+              "is_dark": true,
+              "primary_color_light": "544F48",
+              "secondary_color": "544F48",
+              "primary_color_dark": "544F48"
+            },
+            "total": 250,
+            "updated_at": "2026-12-21 09:10:29",
+            "items": [
+              {
+                "author": [
+                  "(清)曹雪芹",
+                  "(清)无名氏"
+                ],
+                "book_subtitle": "",
+                "card_subtitle": "(清)曹雪芹 (清)无名氏 / 1982 / 人民文学出版社",
+                "color_scheme": {
+                  "_base_color": [
+                    0.01912568306010931,
+                    0.3019801980198019,
+                    0.792156862745098
+                  ],
+                  "_avg_color": [
+                    0.0146198830409357,
+                    0.29381443298969073,
+                    0.7607843137254902
+                  ],
+                  "primary_color_light": "a57973",
+                  "primary_color_dark": "7f5d58",
+                  "secondary_color": "f9f5f4",
+                  "is_dark": true
+                },
+                "controversy_reason": "",
+                "cover_url": "https://img3.doubanio.com/view/subject/l/public/s1070959.webp",
+                "has_ebook": true,
+                "id": "1007305",
+                "is_released": true,
+                "is_show": false,
+                "null_rating_reason": "",
+                "pages": [
+                  "1606"
+                ],
+                "pic": {
+                  "large": "https://img3.doubanio.com/view/subject/l/public/s1070959.webp",
+                  "normal": "https://img3.doubanio.com/view/subject/m/public/s1070959.webp"
+                },
+                "press": [
+                  "人民文学出版社"
+                ],
+                "pubdate": [
+                  "1982-3"
+                ],
+                "rating": {
+                  "count": 473354,
+                  "max": 10,
+                  "star_count": 5.0,
+                  "value": 9.7
+                },
+                "sharing_url": "https://www.douban.com/doubanapp/dispatch/book/1007305",
+                "subtype": "book",
+                "title": "红楼梦",
+                "type": "book",
+                "uri": "douban://douban.com/book/1007305",
+                "url": "https://book.douban.com/subject/1007305/"
+              },
+              {
+                "author": [
+                  "余华"
+                ],
+                "book_subtitle": "",
+                "card_subtitle": "余华 / 2012 / 作家出版社",
+                "color_scheme": {
+                  "_base_color": [
+                    0.0,
+                    0.0,
+                    0.01568627450980392
+                  ],
+                  "_avg_color": [
+                    0.0,
+                    0.25,
+                    0.01568627450980392
+                  ],
+                  "primary_color_light": "727272",
+                  "primary_color_dark": "4c4c4c",
+                  "secondary_color": "f9f4f4",
+                  "is_dark": true
+                },
+                "controversy_reason": "",
+                "cover_url": "https://img9.doubanio.com/view/subject/l/public/s29869926.webp",
+                "has_ebook": true,
+                "id": "4913064",
+                "is_released": true,
+                "is_show": false,
+                "null_rating_reason": "",
+                "pages": [
+                  "191"
+                ],
+                "pic": {
+                  "large": "https://img9.doubanio.com/view/subject/l/public/s29869926.webp",
+                  "normal": "https://img9.doubanio.com/view/subject/m/public/s29869926.webp"
+                },
+                "press": [
+                  "作家出版社"
+                ],
+                "pubdate": [
+                  "2012-8"
+                ],
+                "rating": {
+                  "count": 933526,
+                  "max": 10,
+                  "star_count": 4.5,
+                  "value": 9.4
+                },
+                "sharing_url": "https://www.douban.com/doubanapp/dispatch/book/4913064",
+                "subtype": "book",
+                "title": "活着",
+                "type": "book",
+                "uri": "douban://douban.com/book/4913064",
+                "url": "https://book.douban.com/subject/4913064/"
+              }
+            ],
+            "medium_name": "豆瓣 Top250",
+            "type_text": "",
+            "icon_fg_image": "https://img9.doubanio.com/img/files/file-1543460335.png",
+            "header_fg_image": "https://img3.doubanio.com/img/files/file-1637045798.jpeg"
+          }
+        ],
+        "total": 3
+      },
+      "uri": "douban://douban.com/book/recommend_list?index=0&tag=book&event_source=book_selected_collections&target_event=book_subject_collection_detail_exposed",
+      "url": "",
+      "module_name": "book_selected_collections"
+    },
+    {
+      "key": "subject_ad",
+      "data": {
+        "type": "book",
+        "unit": "dale_book_operated_banner"
+      },
+      "uri": "",
+      "url": "",
+      "module_name": "book_subject_ad"
+    },
+    {
+      "key": "book_activities",
+      "data": {
+        "total": 2067,
+        "items": [
+          {
+            "id": 2134,
+            "sharing_cover": "https://img2.doubanio.com/mpic/book-activity-614769032f3f44df9cadbdc9edfce361",
+            "status": 2,
+            "cover_color_scheme": {
+              "primary_color_light": "a58544",
+              "is_dark": true,
+              "secondary_color": "f9f8f4",
+              "primary_color_dark": "7f6634"
+            },
+            "cover": "https://img3.doubanio.com/mpic/book-activity-3d95ef1d7ecf4098956aa156a045eb72",
+            "start_time": "2026-11-19 19:30:00",
+            "url": "https://www.douban.com/group/topic/505209481/?_spm_id=MjM0MDA4MTM&_dtcc=1&_i=4277391-uV5aAo",
+            "kind": 1,
+            "end_time": "2026-11-19 21:30:00",
+            "title": "福柯的另一面：福柯诞辰百年纪念对谈｜董树宝×姜宇辉×王晨晨",
+            "ordered": 49
+          },
+          {
+            "id": 2123,
+            "sharing_cover": "",
+            "status": 2,
+            "cover_color_scheme": {
+              "primary_color_light": "888da5",
+              "is_dark": true,
+              "secondary_color": "f4f5f9",
+              "primary_color_dark": "686c7f"
+            },
+            "cover": "https://img9.doubanio.com/mpic/book-activity-72794540941b421e94e85c22ba73fa76",
+            "start_time": "2026-10-30 00:00:00",
+            "url": "https://www.douban.com/doubanapp/dispatch?uri=%2Ftopic%2F504064343%3F_spm_id%3DNjY4MzI1NzE&_i=9332944085b8572&dt_dapp=1",
+            "kind": 2,
+            "end_time": "2026-11-03 23:59:59",
+            "title": "德国作家燕妮·埃彭贝克首答豆友问",
+            "ordered": 48
+          },
+          {
+            "id": 2076,
+            "sharing_cover": "https://img3.doubanio.com/mpic/book-activity-be2609fd6bf64a4184aea316ebbbc952",
+            "status": 2,
+            "cover_color_scheme": {
+              "primary_color_light": "a58159",
+              "is_dark": true,
+              "secondary_color": "f9f7f4",
+              "primary_color_dark": "7f6344"
+            },
+            "cover": "https://img2.doubanio.com/mpic/book-activity-781fdc066730496abe7df2eb1b976511",
+            "start_time": "2026-10-08 00:00:00",
+            "url": "https://m.douban.com/page2/tOL064PqkDC3hN1?fullscreen=1",
+            "kind": 0,
+            "end_time": "2026-10-12 23:59:59",
+            "title": "加拿大诗人安妮·卡森获诺贝尔文学奖",
+            "ordered": 47
+          }
+        ],
+        "title": "读书活动"
+      },
+      "uri": "douban://douban.com/book/activities",
+      "url": "",
+      "module_name": "book_activities"
+    },
+    {
+      "key": "subject_ad",
+      "data": {
+        "type": "book",
+        "unit": "dale_book_ad_first_banner"
+      },
+      "uri": "",
+      "url": "",
+      "module_name": "book_subject_ad"
+    },
+    {
+      "key": "subject_suggestion",
+      "data": {
+        "title": "找图书",
+        "type": "book"
+      },
+      "uri": "",
+      "url": "",
+      "module_name": "book_subject_suggestion"
+    }
+  ]
+}

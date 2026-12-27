@@ -58,7 +58,10 @@ class ImageSaver @Inject constructor(
                 val publishValues = ContentValues().apply {
                     put(MediaStore.MediaColumns.IS_PENDING, 0)
                 }
-                resolver.update(uri, publishValues, null, null)
+                val updatedRows = resolver.update(uri, publishValues, null, null)
+                if (updatedRows != 1) {
+                    throw IOException("Failed to publish MediaStore record (updated=$updatedRows).")
+                }
 
                 Result.success("Pictures/Douban/$filename")
             } catch (e: Exception) {

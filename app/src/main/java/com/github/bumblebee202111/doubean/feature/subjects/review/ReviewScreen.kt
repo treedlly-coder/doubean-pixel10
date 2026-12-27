@@ -87,6 +87,7 @@ fun ReviewScreen(
             is ReviewUiState.Success -> {
                 ReviewNativeContent(
                     review = uiState.review,
+                    blocks = uiState.blocks,
                     innerPadding = innerPadding,
                     displayInvalidImageUrl = displayInvalidImageUrl,
                     onImageClick = onImageClick,
