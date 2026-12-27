@@ -37,7 +37,6 @@ import com.github.bumblebee202111.doubean.model.common.FeedItem
 import com.github.bumblebee202111.doubean.model.common.FeedItemLayout
 import com.github.bumblebee202111.doubean.model.common.ReviewFeedContent
 import com.github.bumblebee202111.doubean.model.common.SubjectFeedContent
-import com.github.bumblebee202111.doubean.model.common.TopicFeedContent
 import com.github.bumblebee202111.doubean.model.common.UnknownFeedContent
 import com.github.bumblebee202111.doubean.model.subject.MarkableSubject
 import com.github.bumblebee202111.doubean.model.user.User
@@ -71,7 +70,6 @@ fun FeedItem(
             remember(feedItem.uri, canOpenInternally) { !canOpenInternally(feedItem.uri) }
 
         val hasHeaderAndFooter = layout in setOf(
-            FeedItemLayout.LAYOUT_STATUS,
             FeedItemLayout.LAYOUT_DEFAULT_CONTENT_RECTANGLE,
             FeedItemLayout.LAYOUT_ALBUM,
             FeedItemLayout.LAYOUT_FOLD_PHOTO,
@@ -91,26 +89,6 @@ fun FeedItem(
 
         Box(modifier = Modifier.fillMaxWidth()) {
             when {
-                layout == FeedItemLayout.LAYOUT_DEFAULT_CONTENT_RECTANGLE && content is TopicFeedContent -> {
-                    if (content.subtype == "group") {
-                        GroupTopicFeedContent(
-                            content = content,
-                            willOpenExternally = willOpenExternally,
-                            onImageClick = onImageClick
-                        )
-                    } else {
-                        ArticleContent(
-                            title = content.title,
-                            abstractString = content.abstractString,
-                            photos = content.photos,
-                            willOpenExternally = willOpenExternally,
-                            isGenericFallback = true,
-                            typeCn = feedItem.typeCn.ifBlank { content.type },
-                            onImageClick = onImageClick
-                        )
-                    }
-                }
-
                 layout == FeedItemLayout.LAYOUT_DEFAULT_CONTENT_RECTANGLE && content is UnknownFeedContent -> {
                     if (!content.title.isNullOrBlank() || !content.abstractString.isNullOrBlank()) {
                         ArticleContent(
@@ -261,22 +239,6 @@ fun ExternalLinkIcon(modifier: Modifier = Modifier) {
             .padding(start = 8.dp, top = 2.dp)
             .size(16.dp),
         tint = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-}
-
-@Composable
-private fun GroupTopicFeedContent(
-    content: TopicFeedContent,
-    willOpenExternally: Boolean,
-    onImageClick: (String) -> Unit,
-) {
-    ArticleContent(
-        title = content.title,
-        abstractString = content.abstractString,
-        photos = content.photos,
-        willOpenExternally = willOpenExternally,
-        isGenericFallback = false,
-        onImageClick = onImageClick
     )
 }
 

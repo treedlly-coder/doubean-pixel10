@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun MyDouListsScreen(
     onBackClick: () -> Unit,
-    onTopicClick: (String) -> Boolean,
+    onOpenDeepLinkUrl: (String) -> Boolean,
     onSubjectClick: (id: String, type: SubjectType) -> Unit,
     onUserClick: (String) -> Unit,
     onImageClick: (String) -> Unit,
@@ -88,7 +88,7 @@ fun MyDouListsScreen(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     when (page) {
                         0 -> MyCollectedItemsScreen(
-                            onTopicClick = onTopicClick,
+                            onOpenDeepLinkUrl = onOpenDeepLinkUrl,
                             onSubjectClick = onSubjectClick,
                             onUserClick = onUserClick,
                             onImageClick = onImageClick,

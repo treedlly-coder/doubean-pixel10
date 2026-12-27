@@ -1,11 +1,14 @@
 package com.github.bumblebee202111.doubean
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ObjectAnimator
 import android.content.Intent
 import android.graphics.Color
-import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewTreeObserver
+import android.view.animation.DecelerateInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -16,31 +19,20 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import androidx.navigation3.runtime.NavKey
-import androidx.work.Constraints
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.NetworkType
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
 import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import com.github.bumblebee202111.doubean.model.theme.ThemeMode
 import com.github.bumblebee202111.doubean.navigation.TopLevelDestination
 import com.github.bumblebee202111.doubean.navigation.toNavKeyOrNull
-import com.github.bumblebee202111.doubean.notifications.TopicNotificationsWorker
-import com.github.bumblebee202111.doubean.notifications.TopicNotificationsWorker.Companion.WORK_NAME
 import com.github.bumblebee202111.doubean.ui.DoubeanApp
 import com.github.bumblebee202111.doubean.ui.common.SnackbarManager
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.launch
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-
-    private lateinit var workManager: WorkManager
 
     private val viewModel: MainActivityViewModel by viewModels()
 
@@ -52,15 +44,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        configureSplashScreen()
+
         enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(
+                lightScrim = Color.TRANSPARENT,
+                darkScrim = Color.TRANSPARENT,
+            ),
             navigationBarStyle = SystemBarStyle.auto(
                 lightScrim = Color.TRANSPARENT,
-                darkScrim = Color.TRANSPARENT
+                darkScrim = Color.TRANSPARENT,
             )
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            window.isNavigationBarContrastEnforced = false
-        }
+        window.isNavigationBarContrastEnforced = false
 
         pendingDeepLinkKey = intent.data?.toString()?.toNavKeyOrNull()
 
@@ -80,15 +76,10 @@ class MainActivity : ComponentActivity() {
                     }
 
                     DisposableEffect(darkTheme) {
-                        val barStyle = if (darkTheme) {
-                            SystemBarStyle.dark(Color.TRANSPARENT)
-                        } else {
-                            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                        }
-                        enableEdgeToEdge(
-                            statusBarStyle = barStyle,
-                            navigationBarStyle = barStyle,
-                        )
+                        val insetsController =
+                            WindowCompat.getInsetsController(window, window.decorView)
+                        insetsController.isAppearanceLightStatusBars = !darkTheme
+                        insetsController.isAppearanceLightNavigationBars = !darkTheme
                         onDispose {}
                     }
 
@@ -96,12 +87,10 @@ class MainActivity : ComponentActivity() {
                         themeMode = state.themeMode,
                         dynamicColor = state.useDynamicColor,
                     ) {
-                        val topLevelDestinations =
-                            TopLevelDestination.entries.filter { it.tab in state.visibleTabs }
-
+                        val topLevelDestinations = TopLevelDestination.entries
                         val startRoute =
                             topLevelDestinations.find { it.tab == state.startupTab }?.route
-                                ?: topLevelDestinations.first().route
+                                ?: TopLevelDestination.Subjects.route
 
                         DoubeanApp(
                             snackbarManager = snackbarManager,
@@ -131,8 +120,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         )
-
-        setupWorkManager()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -144,30 +131,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun setupWorkManager() {
-        workManager = WorkManager.getInstance(this)
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .setRequiresBatteryNotLow(true)
-            .build()
-        val notifyTopicsRequest =
-            PeriodicWorkRequestBuilder<TopicNotificationsWorker>(
-                15,
-                TimeUnit.MINUTES
-            ).setConstraints(constraints).build()
-
-        lifecycleScope.launch {
-            viewModel.enableNotifications.collect { enableNotifications ->
-                if (enableNotifications) {
-                    workManager.enqueueUniquePeriodicWork(
-                        WORK_NAME,
-                        ExistingPeriodicWorkPolicy.KEEP,
-                        notifyTopicsRequest
-                    )
-                } else {
-                    workManager.cancelUniqueWork(WORK_NAME)
-                }
+    private fun configureSplashScreen() {
+        splashScreen.setOnExitAnimationListener { splashScreenView ->
+            ObjectAnimator.ofFloat(splashScreenView, View.ALPHA, 1f, 0f).apply {
+                interpolator = DecelerateInterpolator()
+                duration = SPLASH_EXIT_DURATION_MS
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        splashScreenView.remove()
+                    }
+                })
+                start()
             }
         }
+    }
+
+    companion object {
+        private const val SPLASH_EXIT_DURATION_MS = 180L
     }
 }

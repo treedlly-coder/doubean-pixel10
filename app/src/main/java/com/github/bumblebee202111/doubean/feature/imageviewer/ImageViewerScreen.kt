@@ -1,6 +1,5 @@
 package com.github.bumblebee202111.doubean.feature.imageviewer
 
-import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
@@ -14,7 +13,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,9 +34,6 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.github.bumblebee202111.doubean.R
 import com.github.bumblebee202111.doubean.ui.common.ScopedDarkSystemBars
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.isGranted
-import com.google.accompanist.permissions.rememberPermissionState
 import kotlinx.coroutines.launch
 
 private const val MIN_SCALE = 1f
@@ -58,7 +53,6 @@ fun ImageViewerScreen(
     )
 }
 
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun ImageViewerScreen(
     imageUrl: String,
@@ -69,11 +63,6 @@ fun ImageViewerScreen(
 
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-
-    val writePermissionState = rememberPermissionState(
-        android.Manifest.permission.WRITE_EXTERNAL_STORAGE
-    )
-    var requestSave by remember { mutableStateOf(false) }
 
     var scale by remember { mutableFloatStateOf(MIN_SCALE) }
     var offset by remember { mutableStateOf(Offset.Zero) }
@@ -91,13 +80,6 @@ fun ImageViewerScreen(
         }
         scale = newScale
         offset = if (scale > MIN_SCALE) newOffset else Offset.Zero
-    }
-
-    LaunchedEffect(requestSave, writePermissionState.status) {
-        if (requestSave && writePermissionState.status.isGranted) {
-            onSave()
-            requestSave = false
-        }
     }
 
     Box(
@@ -135,12 +117,7 @@ fun ImageViewerScreen(
                     },
                     onLongPress = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q || writePermissionState.status.isGranted) {
-                            onSave()
-                        } else {
-                            writePermissionState.launchPermissionRequest()
-                            requestSave = true
-                        }
+                        onSave()
                     }
                 )
             },

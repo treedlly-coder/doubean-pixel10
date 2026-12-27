@@ -16,13 +16,4 @@ interface UserDao {
 
     @Query("SELECT * FROM users WHERE id = :userId")
     fun observeUser(userId: String): Flow<UserEntity?>
-
-    @Query(
-        """
-        DELETE FROM users
-        WHERE (:keepUserId IS NULL OR id != :keepUserId)
-          AND id NOT IN (SELECT author_id FROM topics)
-        """
-    )
-    suspend fun pruneUnreferencedUsers(keepUserId: String?)
 }

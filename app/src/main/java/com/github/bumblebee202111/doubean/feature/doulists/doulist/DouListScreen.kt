@@ -53,7 +53,7 @@ import com.github.bumblebee202111.doubean.ui.component.MoreButton
 @Composable
 fun DouListScreen(
     onBackClick: () -> Unit,
-    onTopicClick: (String) -> Boolean,
+    onOpenDeepLinkUrl: (String) -> Boolean,
     onSubjectClick: (id: String, type: SubjectType) -> Unit,
     onUserClick: (String) -> Unit,
     onImageClick: (String) -> Unit,
@@ -70,7 +70,7 @@ fun DouListScreen(
         onShowEditDialog = viewModel::onShowEditDialog,
         onDismissEditDialog = viewModel::onDismissEditDialog,
         onUpdateTitle = viewModel::updateTitle,
-        onTopicClick = onTopicClick,
+        onOpenDeepLinkUrl = onOpenDeepLinkUrl,
         onSubjectClick = onSubjectClick,
         onUserClick = onUserClick,
         onImageClick = onImageClick,
@@ -89,7 +89,7 @@ fun DouListScreen(
     onShowEditDialog: () -> Unit,
     onDismissEditDialog: () -> Unit,
     onUpdateTitle: (String) -> Unit,
-    onTopicClick: (String) -> Boolean,
+    onOpenDeepLinkUrl: (String) -> Boolean,
     onSubjectClick: (id: String, type: SubjectType) -> Unit,
     onUserClick: (String) -> Unit,
     onImageClick: (String) -> Unit,
@@ -137,7 +137,7 @@ fun DouListScreen(
                     isLoadingMore = uiState.isLoading,
                     isLoggedIn = isLoggedIn,
                     scaffoldPadding = innerPadding,
-                    onTopicClick = onTopicClick,
+                    onOpenDeepLinkUrl = onOpenDeepLinkUrl,
                     onSubjectClick = onSubjectClick,
                     onUserClick = onUserClick,
                     onImageClick = onImageClick,
@@ -244,14 +244,14 @@ fun DouListContent(
     isLoadingMore: Boolean,
     scaffoldPadding: PaddingValues,
     isLoggedIn: Boolean,
-    onTopicClick: (String) -> Boolean,
+    onOpenDeepLinkUrl: (String) -> Boolean,
     onSubjectClick: (id: String, type: SubjectType) -> Unit,
     onUserClick: (String) -> Unit,
     onImageClick: (String) -> Unit,
     onMarkSubject: (MarkableSubject) -> Unit,
 ) {
     val onItemClick = rememberFeedItemClickHandler(
-        onOpenDeepLinkUrl = onTopicClick,
+        onOpenDeepLinkUrl = onOpenDeepLinkUrl,
         onSubjectClick = onSubjectClick
     )
 

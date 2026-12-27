@@ -126,17 +126,7 @@ fun SubjectScreen(
                 enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
             )
         ) {
-            SubjectInfoContentWebView(
-                subjectType = uiState.subject.type,
-                subjectId = uiState.subject.id,
-                onOpenDeepLinkUrl = { uri ->
-                    val handled = onOpenDeepLinkUrl(uri)
-                    if (handled) {
-                        showSubjectInfoSheet = false
-                    }
-                    handled
-                }
-            )
+            SubjectInfoSheetContent(subject = uiState.subject)
         }
     }
 

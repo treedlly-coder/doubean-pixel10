@@ -12,17 +12,14 @@ import com.github.bumblebee202111.doubean.model.auth.AuthSession
 import com.github.bumblebee202111.doubean.model.auth.AuthSessionEvent
 import com.github.bumblebee202111.doubean.model.theme.ThemeMode
 import com.github.bumblebee202111.doubean.ui.common.SnackbarManager
-import com.github.bumblebee202111.doubean.ui.component.RexxarWebViewPool
 import com.github.bumblebee202111.doubean.ui.stateInUi
 import com.github.bumblebee202111.doubean.ui.util.asUiMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -33,7 +30,6 @@ sealed interface MainActivityUiState {
     data object Loading : MainActivityUiState
     data class Ready(
         val startupTab: AppTab,
-        val visibleTabs: Set<AppTab>,
         val themeMode: ThemeMode,
         val useDynamicColor: Boolean,
     ) : MainActivityUiState
@@ -47,18 +43,13 @@ class MainActivityViewModel @Inject constructor(
     private val snackbarManager: SnackbarManager,
     observeCurrentUserUseCase: ObserveCurrentUserUseCase,
 ) : ViewModel() {
-    val enableNotifications: Flow<Boolean> =
-        preferenceStorage.preferToReceiveNotifications.distinctUntilChanged()
-
     val uiState: StateFlow<MainActivityUiState> = combine(
         preferenceStorage.startupTab,
-        preferenceStorage.visibleTabs,
         preferenceStorage.themeMode,
         preferenceStorage.useDynamicColor,
-    ) { startupTab, visibleTabs, themeMode, useDynamicColor ->
+    ) { startupTab, themeMode, useDynamicColor ->
         MainActivityUiState.Ready(
             startupTab = startupTab,
-            visibleTabs = visibleTabs,
             themeMode = themeMode,
             useDynamicColor = useDynamicColor,
         )
@@ -78,15 +69,12 @@ class MainActivityViewModel @Inject constructor(
             authRepository.sessionEvents.collect { event ->
                 when (event) {
                     is AuthSessionEvent.SessionExpired -> {
-                        RexxarWebViewPool.destroyAll()
                         snackbarManager.showMessage(event.error.asUiMessage())
                     }
 
                     AuthSessionEvent.SessionCleared,
                     is AuthSessionEvent.AccountChanged,
-                        -> {
-                        RexxarWebViewPool.destroyAll()
-                    }
+                        -> Unit
                 }
             }
         }

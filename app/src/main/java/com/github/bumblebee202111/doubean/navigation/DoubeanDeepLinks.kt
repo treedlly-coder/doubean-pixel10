@@ -8,9 +8,6 @@ import androidx.navigation3.runtime.deeplink.DeepLinkRequest
 import androidx.navigation3.runtime.deeplink.UriDeepLinkMatcher
 import com.github.bumblebee202111.doubean.feature.doulists.createddoulists.navigation.CreatedDouListsNavKey
 import com.github.bumblebee202111.doubean.feature.doulists.doulist.navigation.DouListNavKey
-import com.github.bumblebee202111.doubean.feature.groups.groupdetail.navigation.GroupDetailNavKey
-import com.github.bumblebee202111.doubean.feature.groups.home.navigation.GroupsHomeNavKey
-import com.github.bumblebee202111.doubean.feature.groups.topic.navigation.TopicNavKey
 import com.github.bumblebee202111.doubean.feature.login.navigation.VerifyPhoneNavKey
 import com.github.bumblebee202111.doubean.feature.subjects.detail.navigation.SubjectDetailNavKey
 import com.github.bumblebee202111.doubean.feature.subjects.elessar.navigation.ElessarSubjectNavKey
@@ -21,156 +18,106 @@ import com.github.bumblebee202111.doubean.model.subject.SubjectType
 import kotlinx.serialization.serializer
 
 private val doubeanDeepLinkMatchers: List<DeepLinkMatcher<NavKey, *>> = listOf(
-    
     UriDeepLinkMatcher(
-        "douban:
-        serializer<GroupsHomeNavKey>()
-    ),
-    UriDeepLinkMatcher("https:
-    UriDeepLinkMatcher(
-        "https:
-        serializer<GroupsHomeNavKey>()
-    ),
-
-    
-    UriDeepLinkMatcher(
-        "douban:
-        serializer<GroupDetailNavKey>()
-    ),
-    UriDeepLinkMatcher(
-        "https:
-        serializer<GroupDetailNavKey>()
-    ),
-    UriDeepLinkMatcher(
-        "https:
-        serializer<GroupDetailNavKey>()
-    ),
-
-    
-    UriDeepLinkMatcher(
-        "https:
-        serializer<TopicNavKey>()
-    ),
-    UriDeepLinkMatcher(
-        "https:
-        serializer<TopicNavKey>()
-    ),
-    UriDeepLinkMatcher(
-        "douban:
-        serializer<TopicNavKey>()
-    ),
-    UriDeepLinkMatcher(
-        "douban:
-        serializer<TopicNavKey>()
-    ),
-    UriDeepLinkMatcher(
-        "https:
-        serializer<TopicNavKey>()
-    ),
-    UriDeepLinkMatcher(
-        "https:
-        serializer<TopicNavKey>()
-    ),
-
-    
-    UriDeepLinkMatcher(
-        "douban:
+        "douban://douban.com/review/{reviewId}".toUri(),
         serializer<ReviewNavKey>()
     ),
     UriDeepLinkMatcher(
-        "https:
+        "https://www.douban.com/review/{reviewId}".toUri(),
         serializer<ReviewNavKey>()
     ),
     UriDeepLinkMatcher(
-        "https:
+        "https://movie.douban.com/review/{reviewId}".toUri(),
         serializer<ReviewNavKey>()
     ),
     UriDeepLinkMatcher(
-        "https:
+        "https://book.douban.com/review/{reviewId}".toUri(),
         serializer<ReviewNavKey>()
     ),
     UriDeepLinkMatcher(
-        "https:
+        "https://music.douban.com/review/{reviewId}".toUri(),
         serializer<ReviewNavKey>()
     ),
     UriDeepLinkMatcher(
-        "https:
+        "https://m.douban.com/movie/review/{reviewId}".toUri(),
+        serializer<ReviewNavKey>()
+    ),
+    UriDeepLinkMatcher(
+        "https://m.douban.com/book/review/{reviewId}".toUri(),
+        serializer<ReviewNavKey>()
+    ),
+    UriDeepLinkMatcher(
+        "https://m.douban.com/music/review/{reviewId}".toUri(),
         serializer<ReviewNavKey>()
     ),
 
-    
     UriDeepLinkMatcher(
-        "douban:
+        "douban://douban.com/doulist/{douListId}".toUri(),
         serializer<DouListNavKey>()
     ),
     UriDeepLinkMatcher(
-        "https:
+        "https://www.douban.com/doulist/{douListId}".toUri(),
         serializer<DouListNavKey>()
     ),
     UriDeepLinkMatcher(
-        "https:
+        "https://m.douban.com/doulist/{douListId}".toUri(),
         serializer<DouListNavKey>()
     ),
 
-    
     UriDeepLinkMatcher(
-        "douban:
+        "douban://douban.com/user/{userId}/doulists".toUri(),
         serializer<CreatedDouListsNavKey>()
     ),
     UriDeepLinkMatcher(
-        "douban:
+        "douban://douban.com/people/{userId}/doulists".toUri(),
         serializer<CreatedDouListsNavKey>()
     ),
 
-    
     UriDeepLinkMatcher(
-        "douban:
+        "douban://douban.com/subject_collection/{collectionId}".toUri(),
         serializer<RankListNavKey>()
     ),
     UriDeepLinkMatcher(
-        "https:
+        "https://m.douban.com/subject_collection/{collectionId}".toUri(),
         serializer<RankListNavKey>()
     ),
 
-    
     UriDeepLinkMatcher(
-        "douban:
+        "douban://douban.com/user/{userId}".toUri(),
         serializer<UserProfileNavKey>()
     ),
     UriDeepLinkMatcher(
-        "https:
+        "https://www.douban.com/people/{userId}".toUri(),
         serializer<UserProfileNavKey>()
     ),
     UriDeepLinkMatcher(
-        "https:
+        "https://m.douban.com/people/{userId}".toUri(),
         serializer<UserProfileNavKey>()
     ),
 
-    
     UriDeepLinkMatcher(
-        "douban:
+        "douban://douban.com/elessar/subject/{subjectId}".toUri(),
         serializer<ElessarSubjectNavKey>()
     ),
     UriDeepLinkMatcher(
-        "https:
+        "https://www.douban.com/personage/{subjectId}".toUri(),
         serializer<ElessarSubjectNavKey>()
     ),
     UriDeepLinkMatcher(
-        "https:
+        "https://m.douban.com/personage/{subjectId}".toUri(),
         serializer<ElessarSubjectNavKey>()
     ),
     UriDeepLinkMatcher(
-        "https:
+        "https://movie.douban.com/celebrity/{subjectId}".toUri(),
         serializer<ElessarSubjectNavKey>()
     ),
     UriDeepLinkMatcher(
-        "https:
+        "https://book.douban.com/author/{subjectId}".toUri(),
         serializer<ElessarSubjectNavKey>()
     ),
 
-    
     UriDeepLinkMatcher(
-        "douban:
+        "douban://douban.com/account/verify_phone?user_id={userId}".toUri(),
         serializer<VerifyPhoneNavKey>()
     )
 )
@@ -182,7 +129,6 @@ fun String.toNavKeyOrNull(): NavKey? {
         return null
     }
 
-    
     val uri = unwrapDoubanDispatchUri(rawUri) ?: rawUri
 
     matchSubjectOrElessarNavKey(uri)?.let { return it }
@@ -201,9 +147,9 @@ private fun unwrapDoubanDispatchUri(uri: Uri): Uri? {
     ) {
         val target = uri.getQueryParameter("uri")?.takeIf { it.isNotBlank() } ?: return null
         val targetUri = when {
-            target.startsWith("douban:
-            target.startsWith("/") -> "douban:
-            else -> "douban:
+            target.startsWith("douban://") -> target.toUri()
+            target.startsWith("/") -> "douban://douban.com$target".toUri()
+            else -> "douban://douban.com/$target".toUri()
         }
         if (targetUri.pathSegments.firstOrNull() == "subject" &&
             targetUri.getQueryParameter("subtype") == null

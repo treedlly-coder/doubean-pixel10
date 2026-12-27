@@ -25,7 +25,7 @@ fun EntryProviderScope<NavKey>.myDouListsEntry(
     entry<MyDouListsNavKey> {
         MyDouListsScreen(
             onBackClick = onBackClick,
-            onTopicClick = onOpenDeepLinkUrl,
+            onOpenDeepLinkUrl = onOpenDeepLinkUrl,
             onSubjectClick = onSubjectClick,
             onUserClick = onUserClick,
             onImageClick = onImageClick,

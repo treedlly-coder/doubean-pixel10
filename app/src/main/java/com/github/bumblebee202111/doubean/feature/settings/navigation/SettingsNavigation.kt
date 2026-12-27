@@ -13,13 +13,10 @@ fun Navigator.navigateToSettings() = navigate(key = SettingsNavKey)
 
 fun EntryProviderScope<NavKey>.settingsEntry(
     onBackClick: () -> Unit,
-    onGroupDefaultNotificationsPreferencesSettingsClick: () -> Unit,
     onLoginClick: () -> Unit,
 ) = entry<SettingsNavKey> {
     SettingsScreen(
         onBackClick = onBackClick,
-        onGroupDefaultNotificationsPreferencesSettingsClick =
-        onGroupDefaultNotificationsPreferencesSettingsClick,
         onLoginClick = onLoginClick
     )
 }

@@ -2,8 +2,6 @@ package com.github.bumblebee202111.doubean
 
 import android.app.Application
 import android.content.Context
-import androidx.hilt.work.HiltWorkerFactory
-import androidx.work.Configuration
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.topjohnwu.superuser.Shell
@@ -12,22 +10,12 @@ import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
 @HiltAndroidApp
-class MainApplication : Application(), SingletonImageLoader.Factory, Configuration.Provider {
+class MainApplication : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var imageLoader: Lazy<ImageLoader>
 
-    @Inject
-    lateinit var workerFactory: HiltWorkerFactory
-
-    override val workManagerConfiguration
-        get() = Configuration.Builder()
-            .setWorkerFactory(workerFactory)
-            .build()
-
-    override fun newImageLoader(context: Context): ImageLoader = imageLoader.get()
-
-    init {
-        
+    override fun onCreate() {
+        super.onCreate()
         Shell.enableVerboseLogging = BuildConfig.DEBUG
         Shell.setDefaultBuilder(
             Shell.Builder.create()
@@ -35,4 +23,6 @@ class MainApplication : Application(), SingletonImageLoader.Factory, Configurati
                 .setTimeout(10)
         )
     }
+
+    override fun newImageLoader(context: Context): ImageLoader = imageLoader.get()
 }

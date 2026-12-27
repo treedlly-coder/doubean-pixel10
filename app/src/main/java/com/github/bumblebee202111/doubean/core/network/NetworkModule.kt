@@ -14,17 +14,26 @@ import com.github.bumblebee202111.doubean.core.network.model.NetworkUnknownSubje
 import com.github.bumblebee202111.doubean.core.network.model.NetworkUnknownSubjectWithRankAndInterest
 import com.github.bumblebee202111.doubean.core.network.model.common.NetworkFeedContent
 import com.github.bumblebee202111.doubean.core.network.model.subject.elessar.NetworkElessarModule
+import com.github.bumblebee202111.doubean.BuildConfig
 import com.github.bumblebee202111.doubean.util.AppAndDeviceInfoProvider
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.cookies.CookiesStorage
+import io.ktor.client.plugins.cookies.HttpCookies
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.plus
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
+import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
 @Module
@@ -37,6 +46,7 @@ class NetworkModule {
         Json {
             ignoreUnknownKeys = true
             explicitNulls = false
+            coerceInputValues = true
             serializersModule += SerializersModule {
                 polymorphicDefaultDeserializer(
                     NetworkFeedContent::class
@@ -80,6 +90,75 @@ class NetworkModule {
     fun provideCookieStorage(
         resettableCookiesStorage: ResettableCookiesStorage,
     ): CookiesStorage = resettableCookiesStorage
+
+    @Singleton
+    @Provides
+    fun provideHttpClient(
+        json: Json,
+        cookiesStorage: CookiesStorage,
+        authTokenStore: AuthTokenStore,
+        appAndDeviceInfoProvider: AppAndDeviceInfoProvider,
+    ): HttpClient {
+        val frodoInterceptor = Interceptor { chain ->
+            val original = chain.request()
+            val udid = appAndDeviceInfoProvider.getUdidBlocking()
+            val token = authTokenStore.accessToken
+            val reqBuilder = original.newBuilder()
+                .header("User-Agent", appAndDeviceInfoProvider.getFrodoUserAgent(udid))
+
+            val isFrodoApi = original.url.host == FrodoApiConfig.FRODO_HOST &&
+                original.url.encodedPath.startsWith("/api/v2/")
+
+            if (isFrodoApi) {
+                if (!token.isNullOrBlank() && original.header("Authorization") == null) {
+                    reqBuilder.header("Authorization", "Bearer $token")
+                }
+                val ts = System.currentTimeMillis() / 1000L
+                val sig = FrodoApiConfig.signRequest(
+                    method = original.method,
+                    encodedPath = original.url.encodedPath,
+                    accessToken = token,
+                    timestampSeconds = ts,
+                )
+                val signedUrl = original.url.newBuilder()
+                    .setQueryParameter("apikey", FrodoApiConfig.API_KEY)
+                    .setQueryParameter("udid", udid)
+                    .setQueryParameter("os_rom", appAndDeviceInfoProvider.rom)
+                    .setQueryParameter("channel", FrodoApiConfig.CHANNEL)
+                    .setQueryParameter("_ts", ts.toString())
+                    .setQueryParameter("_sig", sig)
+                    .build()
+                reqBuilder.url(signedUrl)
+            }
+
+            chain.proceed(reqBuilder.build())
+        }
+
+        return HttpClient(OkHttp) {
+            expectSuccess = true
+            engine {
+                config {
+                    connectTimeout(15, TimeUnit.SECONDS)
+                    readTimeout(25, TimeUnit.SECONDS)
+                    writeTimeout(25, TimeUnit.SECONDS)
+                    addInterceptor(frodoInterceptor)
+                    if (BuildConfig.DEBUG) {
+                        addInterceptor(
+                            HttpLoggingInterceptor().apply {
+                                level = HttpLoggingInterceptor.Level.BASIC
+                            }
+                        )
+                    }
+                }
+            }
+            install(ContentNegotiation) {
+                json(json)
+            }
+            install(HttpCookies) {
+                storage = cookiesStorage
+            }
+        }
+    }
 
     @Provides
     @Singleton

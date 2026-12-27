@@ -7,31 +7,19 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.github.bumblebee202111.doubean.data.db.dao.GroupNotificationDao
-import com.github.bumblebee202111.doubean.data.db.dao.PinnedGroupTabDao
 import com.github.bumblebee202111.doubean.data.db.dao.SearchHistoryDao
-import com.github.bumblebee202111.doubean.data.db.model.GroupGroupNotificationTargetEntity
-import com.github.bumblebee202111.doubean.data.db.model.GroupTabNotificationTargetEntity
-import com.github.bumblebee202111.doubean.data.db.model.PinnedGroupTabEntity
 import com.github.bumblebee202111.doubean.data.db.model.SearchHistoryEntity
-import com.github.bumblebee202111.doubean.data.db.model.TopicNotificationEntity
 import com.github.bumblebee202111.doubean.util.DATABASE_NAME
 
 @Database(
     entities = [
-        PinnedGroupTabEntity::class,
-        GroupGroupNotificationTargetEntity::class,
-        GroupTabNotificationTargetEntity::class,
-        TopicNotificationEntity::class,
         SearchHistoryEntity::class,
     ],
-    version = 19,
+    version = 20,
     exportSchema = true,
 )
 @TypeConverters(DateTimeConverters::class)
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun pinnedGroupTabDao(): PinnedGroupTabDao
-    abstract fun groupNotificationDao(): GroupNotificationDao
     abstract fun searchHistoryDao(): SearchHistoryDao
 
     companion object {
@@ -184,11 +172,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `pinned_group_tabs`")
+                db.execSQL("DROP TABLE IF EXISTS `group_group_notification_targets`")
+                db.execSQL("DROP TABLE IF EXISTS `group_tab_notification_targets`")
+                db.execSQL("DROP TABLE IF EXISTS `topic_notifications`")
+                db.execSQL("DELETE FROM `search_history` WHERE `type` = 'groups'")
+            }
+        }
+
         private val LEGACY_DESTRUCTIVE_VERSIONS = (1..17).toList().toIntArray()
 
         fun buildDatabase(context: Context): AppDatabase {
             return databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME)
-                .addMigrations(MIGRATION_18_19)
+                .addMigrations(MIGRATION_18_19, MIGRATION_19_20)
                 .fallbackToDestructiveMigrationFrom(
                     dropAllTables = true,
                     *LEGACY_DESTRUCTIVE_VERSIONS,

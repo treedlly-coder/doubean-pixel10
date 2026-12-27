@@ -19,42 +19,21 @@ class SettingsViewModel @Inject constructor(
     private val authRepository: AuthRepository,
 ) : ViewModel() {
 
-    private data class CoreSettings(
-        val enableNotifications: Boolean,
-        val themeMode: ThemeMode,
-        val useDynamicColor: Boolean,
-        val startupTab: AppTab,
-    )
-
     val uiState: StateFlow<SettingsUiState?> = combine(
-        combine(
-            preferenceStorage.preferToReceiveNotifications,
-            preferenceStorage.themeMode,
-            preferenceStorage.useDynamicColor,
-            preferenceStorage.startupTab,
-            ::CoreSettings,
-        ),
-        preferenceStorage.visibleTabs,
+        preferenceStorage.themeMode,
+        preferenceStorage.useDynamicColor,
+        preferenceStorage.startupTab,
         preferenceStorage.preferToAutoImportSessionAtStartup,
         authRepository.isLoggedIn(),
-    ) { core, visibleTabs, autoImportSessionAtStartup, isLoggedIn ->
+    ) { themeMode, useDynamicColor, startupTab, autoImportSessionAtStartup, isLoggedIn ->
         SettingsUiState(
-            enableNotifications = core.enableNotifications,
-            themeMode = core.themeMode,
-            useDynamicColor = core.useDynamicColor,
-            startupTab = core.startupTab,
-            visibleTabs = visibleTabs,
+            themeMode = themeMode,
+            useDynamicColor = useDynamicColor,
+            startupTab = startupTab,
             autoImportSessionAtStartup = autoImportSessionAtStartup,
             isLoggedIn = isLoggedIn,
         )
     }.stateInUi()
-
-    fun toggleEnableNotifications() {
-        val current = uiState.value?.enableNotifications ?: return
-        viewModelScope.launch {
-            preferenceStorage.preferToReceiveNotifications(!current)
-        }
-    }
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { preferenceStorage.setThemeMode(mode) }
@@ -67,10 +46,6 @@ class SettingsViewModel @Inject constructor(
 
     fun setStartupTab(tab: AppTab) {
         viewModelScope.launch { preferenceStorage.setStartupTab(tab) }
-    }
-
-    fun setVisibleTabs(tabs: Set<AppTab>) {
-        viewModelScope.launch { preferenceStorage.setVisibleTabs(tabs) }
     }
 
     fun toggleAutoImportSessionAtStartup() {

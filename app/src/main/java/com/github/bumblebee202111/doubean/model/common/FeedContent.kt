@@ -1,27 +1,14 @@
 package com.github.bumblebee202111.doubean.model.common
 
 import com.github.bumblebee202111.doubean.model.Photo
-import com.github.bumblebee202111.doubean.model.SizedImage
-import com.github.bumblebee202111.doubean.model.status.SubjectStatusCard
 import com.github.bumblebee202111.doubean.model.subject.Rating
+import com.github.bumblebee202111.doubean.model.subject.Subject
 import com.github.bumblebee202111.doubean.model.subject.SubjectWithInterest
 import com.github.bumblebee202111.doubean.model.user.User
 
 sealed interface FeedContent {
     val type: String
 }
-
-data class TopicFeedContent(
-    override val type: String,
-    val subtype: String,
-    val uri: String,
-    val alt: String,
-    val title: String,
-    val abstractString: String,
-    val photos: List<Photo>,
-    val photosCount: Int,
-    val author: User,
-) : FeedContent
 
 data class SubjectFeedContent(
     override val type: String,
@@ -38,15 +25,7 @@ data class ReviewFeedContent(
     val title: String,
     val abstractString: String,
     val photos: List<Photo>,
-    val card: SubjectStatusCard<*>,
-) : FeedContent
-
-data class StatusFeedContent(
-    override val type: String,
-    val text: String?,
-    val images: List<SizedImage>?,
-    val card: SubjectStatusCard<*>?,
-    val isTombstone: Boolean = false,
+    val subject: Subject? = null,
 ) : FeedContent
 
 data class UnknownFeedContent(

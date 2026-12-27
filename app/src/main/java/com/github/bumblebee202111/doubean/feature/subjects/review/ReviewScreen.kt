@@ -32,7 +32,6 @@ import com.github.bumblebee202111.doubean.util.OpenInUtils
 @Composable
 fun ReviewScreen(
     onBackClick: () -> Unit,
-    onWebViewClick: (String) -> Unit,
     onImageClick: (String) -> Unit,
     onOpenDeepLinkUrl: (String) -> Boolean,
     viewModel: ReviewViewModel = hiltViewModel(),
@@ -43,7 +42,6 @@ fun ReviewScreen(
         uiState = uiState,
         displayInvalidImageUrl = viewModel::displayInvalidImageUrl,
         onBackClick = onBackClick,
-        onWebViewClick = onWebViewClick,
         onImageClick = onImageClick,
         onOpenDeepLinkUrl = onOpenDeepLinkUrl,
         onRetryClick = viewModel::fetchReview
@@ -55,7 +53,6 @@ fun ReviewScreen(
     uiState: ReviewUiState,
     displayInvalidImageUrl: () -> Unit,
     onBackClick: () -> Unit,
-    onWebViewClick: (String) -> Unit,
     onImageClick: (String) -> Unit,
     onOpenDeepLinkUrl: (String) -> Boolean,
     onRetryClick: () -> Unit,
@@ -68,7 +65,7 @@ fun ReviewScreen(
             ReviewTopAppBar(
                 review = review,
                 onBackClick = onBackClick,
-                onWebViewClick = onWebViewClick,
+                onOpenInBrowserClick = { OpenInUtils.openInBrowser(context, it) },
                 onOpenInDoubanClick = { OpenInUtils.openInDouban(context, it) }
             )
         },
@@ -88,13 +85,12 @@ fun ReviewScreen(
             }
 
             is ReviewUiState.Success -> {
-                ReviewContentWebView(
+                ReviewNativeContent(
                     review = uiState.review,
                     innerPadding = innerPadding,
                     displayInvalidImageUrl = displayInvalidImageUrl,
-                    onBackClick = onBackClick,
                     onImageClick = onImageClick,
-                    onOpenDeepLinkUrl = onOpenDeepLinkUrl
+                    onOpenDeepLinkUrl = onOpenDeepLinkUrl,
                 )
             }
         }
@@ -106,7 +102,7 @@ fun ReviewScreen(
 private fun ReviewTopAppBar(
     review: ReviewDetail?,
     onBackClick: () -> Unit,
-    onWebViewClick: (String) -> Unit,
+    onOpenInBrowserClick: (String) -> Unit,
     onOpenInDoubanClick: (String) -> Unit,
 ) {
     var appBarMenuExpanded by rememberSaveable { mutableStateOf(false) }
@@ -147,7 +143,7 @@ private fun ReviewTopAppBar(
                     text = { Text(stringResource(R.string.view_in_web)) },
                     onClick = {
                         viewInMenuExpanded = false
-                        review?.url?.let(onWebViewClick)
+                        review?.url?.let(onOpenInBrowserClick)
                     }
                 )
                 DropdownMenuItem(

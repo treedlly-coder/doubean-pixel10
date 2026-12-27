@@ -1,11 +1,14 @@
-@file:Suppress("DEPRECATION")
-
 package com.github.bumblebee202111.doubean.feature.login
 
+import android.annotation.SuppressLint
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,6 +35,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.bumblebee202111.doubean.R
 import com.github.bumblebee202111.doubean.model.auth.CaptchaSolution
@@ -39,8 +43,6 @@ import com.github.bumblebee202111.doubean.model.auth.JCaptcha
 import com.github.bumblebee202111.doubean.ui.component.BackButton
 import com.github.bumblebee202111.doubean.ui.component.DoubeanButton
 import com.github.bumblebee202111.doubean.ui.component.DoubeanTopAppBar
-import com.github.bumblebee202111.doubean.ui.component.RexxarWebView
-import com.google.accompanist.web.LoadingState
 
 @Composable
 fun VerifyPhoneScreen(
@@ -144,8 +146,8 @@ private fun ActiveContent(
             onClick = onRequestPhoneCode,
             modifier = Modifier.fillMaxWidth(),
             enabled = !activeUiState.isRequestingCode &&
-                    activeUiState.jCaptcha == null &&
-                    activeUiState.countdownSeconds == 0
+                activeUiState.jCaptcha == null &&
+                activeUiState.countdownSeconds == 0
         ) {
             if (activeUiState.isRequestingCode) {
                 CircularProgressIndicator(
@@ -183,6 +185,7 @@ private fun ActiveContent(
     }
 }
 
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun CaptchaWebView(
     jCaptcha: JCaptcha,
@@ -196,34 +199,51 @@ private fun CaptchaWebView(
             .height(300.dp),
         contentAlignment = Alignment.Center
     ) {
-        RexxarWebView(
-            filename = "",
-            initialParams = mapOf(
-                "" to jCaptcha.touchCapUrl,
-                "" to jCaptcha.tcAppId,
-                "" to "true"
-            ),
-            handleApiRequest = { url, method, headers, params ->
-                when {
-                    url.contains("/captcha/verify_captcha") -> {
-                        val  = params[""] ?: return@RexxarWebView null
-                        val  = params[""] ?: return@RexxarWebView null
-                        val tcAppId = params[""] ?: return@RexxarWebView null
-                        val solution = CaptchaSolution(
-                             = ,
-                             = ,
-                            tcAppId = tcAppId
-                        )
-                        onVerifyCaptcha(solution)
-                        return@RexxarWebView null
-                    }
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                WebView(context).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            isLoading = false
+                        }
 
-                    else -> return@RexxarWebView null
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                        ): Boolean {
+                            val uri = request?.url ?: return false
+                            val urlString = uri.toString()
+                            if (urlString.contains("/captcha/verify_captcha") ||
+                                uri.getQueryParameter("ticket") != null
+                            ) {
+                                val ticket = uri.getQueryParameter("ticket") ?: return false
+                                val randstr = uri.getQueryParameter("randstr") ?: return false
+                                val tcAppId = uri.getQueryParameter("tc_app_id")
+                                    ?: uri.getQueryParameter("appid")
+                                    ?: jCaptcha.tcAppId
+                                onVerifyCaptcha(
+                                    CaptchaSolution(
+                                        ticket = ticket,
+                                        randstr = randstr,
+                                        tcAppId = tcAppId,
+                                    )
+                                )
+                                return true
+                            }
+                            return false
+                        }
+                    }
+                    loadUrl(jCaptcha.touchCapUrl)
                 }
             },
-            onLoadingStateChanged = { state ->
-                isLoading = state !is LoadingState.Finished
-            })
+            onRelease = { webView ->
+                webView.stopLoading()
+                webView.destroy()
+            },
+        )
         if (isLoading) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator()

@@ -5,30 +5,22 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.PreferencesKeys.PREF_ACCESS_TOKEN
 import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.PreferencesKeys.PREF_AUTO_IMPORT_SESSION_AT_STARTUP
 import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.PreferencesKeys.PREF_DOUBAN_USER_ID
 import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.PreferencesKeys.PREF_DOUBAN_USER_NAME
 import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.PreferencesKeys.PREF_EXPIRES_AT
-import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.PreferencesKeys.PREF_GROUP_NOTIFICATIONS_DEFAULT_SORT_BY
-import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.PreferencesKeys.PREF_GROUP_NOTIFICATIONS_MAX_TOPIC_NOTIFICATIONS_PER_FETCH
-import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.PreferencesKeys.PREF_GROUP_NOTIFICATIONS_NOTIFY_ON_UPDATES
 import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.PreferencesKeys.PREF_LAST_REFRESH_TIME
-import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.PreferencesKeys.PREF_RECEIVE_NOTIFICATIONS
 import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.PreferencesKeys.PREF_REFRESH_TOKEN
+import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.PreferencesKeys.PREF_STARTUP_TAB
 import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.PreferencesKeys.PREF_THEME_MODE
-import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.PreferencesKeys.PREF_TIMELINE_LAST_VISIT_ID
 import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.PreferencesKeys.PREF_UDID
 import com.github.bumblebee202111.doubean.data.prefs.PreferenceStorage.PreferencesKeys.PREF_USE_DYNAMIC_COLOR
 import com.github.bumblebee202111.doubean.model.AppTab
 import com.github.bumblebee202111.doubean.model.auth.AuthSession
-import com.github.bumblebee202111.doubean.model.group.GroupNotificationPreferences
-import com.github.bumblebee202111.doubean.model.group.TopicSortBy
 import com.github.bumblebee202111.doubean.model.theme.ThemeMode
 import com.github.bumblebee202111.doubean.util.UdidStorage
 import kotlinx.coroutines.flow.Flow
@@ -46,25 +38,20 @@ class PreferenceStorage(
     companion object {
         private const val PREFS_NAME = "doubean"
         private const val LEGACY_DURATION_THRESHOLD_SECONDS = 1_000_000_000L
+        private val LEGACY_PREF_TIMELINE_LAST_VISIT_ID =
+            stringPreferencesKey("timeline_last_visit_id")
+
         val Context.dataStore by preferencesDataStore(
             name = PREFS_NAME
         )
     }
 
     object PreferencesKeys {
-        val PREF_RECEIVE_NOTIFICATIONS = booleanPreferencesKey("pref_receive_notifications")
         val PREF_THEME_MODE = stringPreferencesKey("pref_theme_mode")
         val PREF_USE_DYNAMIC_COLOR = booleanPreferencesKey("pref_use_dynamic_color")
         val PREF_STARTUP_TAB = stringPreferencesKey("pref_startup_tab")
-        val PREF_VISIBLE_TABS = stringSetPreferencesKey("pref_visible_tabs")
         val PREF_AUTO_IMPORT_SESSION_AT_STARTUP =
             booleanPreferencesKey("pref_auto_import_session_at_startup")
-        val PREF_GROUP_NOTIFICATIONS_NOTIFY_ON_UPDATES =
-            booleanPreferencesKey("group_notifications_default_notify_on_updates")
-        val PREF_GROUP_NOTIFICATIONS_DEFAULT_SORT_BY =
-            stringPreferencesKey("group_notifications_default_sort_by")
-        val PREF_GROUP_NOTIFICATIONS_MAX_TOPIC_NOTIFICATIONS_PER_FETCH =
-            intPreferencesKey("group_notifications_default_max_topic_notifications_per_fetch")
         val PREF_UDID = stringPreferencesKey("udid")
         val PREF_ACCESS_TOKEN = stringPreferencesKey("auth_token")
         val PREF_DOUBAN_USER_NAME = stringPreferencesKey("douban_user_name")
@@ -72,13 +59,6 @@ class PreferenceStorage(
         val PREF_REFRESH_TOKEN = stringPreferencesKey("refresh_token")
         val PREF_DOUBAN_USER_ID = stringPreferencesKey("douban_user_id")
         val PREF_LAST_REFRESH_TIME = longPreferencesKey("last_refresh_time")
-        val PREF_TIMELINE_LAST_VISIT_ID = stringPreferencesKey("timeline_last_visit_id")
-    }
-
-    suspend fun preferToReceiveNotifications(prefer: Boolean) {
-        dataStore.edit {
-            it[PREF_RECEIVE_NOTIFICATIONS] = prefer
-        }
     }
 
     val preferToAutoImportSessionAtStartup = dataStore.data.map {
@@ -89,10 +69,6 @@ class PreferenceStorage(
         dataStore.edit {
             it[PREF_AUTO_IMPORT_SESSION_AT_STARTUP] = prefer
         }
-    }
-
-    val preferToReceiveNotifications = dataStore.data.map {
-        it[PREF_RECEIVE_NOTIFICATIONS] ?: false
     }
 
     val themeMode: Flow<ThemeMode> = dataStore.data.map { preferences ->
@@ -106,7 +82,7 @@ class PreferenceStorage(
     }
 
     val useDynamicColor: Flow<Boolean> = dataStore.data.map {
-        it[PREF_USE_DYNAMIC_COLOR] ?: false
+        it[PREF_USE_DYNAMIC_COLOR] ?: true
     }
 
     suspend fun setUseDynamicColor(useDynamicColor: Boolean) {
@@ -114,60 +90,14 @@ class PreferenceStorage(
     }
 
     val startupTab: Flow<AppTab> = dataStore.data.map { preferences ->
-        preferences[PreferencesKeys.PREF_STARTUP_TAB]?.let { stored ->
+        preferences[PREF_STARTUP_TAB]?.let { stored ->
             runCatching { AppTab.valueOf(stored) }.getOrNull()
         } ?: AppTab.Subjects
     }
 
     suspend fun setStartupTab(tab: AppTab) {
-        dataStore.edit { it[PreferencesKeys.PREF_STARTUP_TAB] = tab.name }
+        dataStore.edit { it[PREF_STARTUP_TAB] = tab.name }
     }
-
-    val visibleTabs: Flow<Set<AppTab>> = dataStore.data.map { preferences ->
-        val stored = preferences[PreferencesKeys.PREF_VISIBLE_TABS]
-        if (stored == null) {
-            AppTab.entries.toSet()
-        } else {
-            stored.mapNotNull { name -> runCatching { AppTab.valueOf(name) }.getOrNull() }
-                .toSet() + AppTab.Me
-        }
-    }
-
-    suspend fun setVisibleTabs(tabs: Set<AppTab>) {
-        val normalizedTabs = tabs + AppTab.Me
-        dataStore.edit { preferences ->
-            preferences[PreferencesKeys.PREF_VISIBLE_TABS] =
-                normalizedTabs.mapTo(mutableSetOf()) { it.name }
-            val currentStartup = preferences[PreferencesKeys.PREF_STARTUP_TAB]?.let { stored ->
-                runCatching { AppTab.valueOf(stored) }.getOrNull()
-            } ?: AppTab.Subjects
-            if (currentStartup !in normalizedTabs) {
-                preferences[PreferencesKeys.PREF_STARTUP_TAB] = AppTab.Me.name
-            }
-        }
-    }
-
-    val defaultGroupNotificationPreferences = dataStore.data.map { p ->
-        GroupNotificationPreferences(
-            
-            notificationsEnabled = false,
-            sortBy = p[PREF_GROUP_NOTIFICATIONS_DEFAULT_SORT_BY]?.let { TopicSortBy.valueOf(it) }
-                ?: TopicSortBy.HOT_LAST_CREATED,
-            maxTopicNotificationsPerFetch = p[PREF_GROUP_NOTIFICATIONS_MAX_TOPIC_NOTIFICATIONS_PER_FETCH]
-                ?: 3,
-            notifyOnUpdates = p[PREF_GROUP_NOTIFICATIONS_NOTIFY_ON_UPDATES] ?: false,
-        )
-    }
-
-    suspend fun setDefaultGroupNotificationPreferences(preferences: GroupNotificationPreferences) {
-        dataStore.edit {
-            it[PREF_GROUP_NOTIFICATIONS_DEFAULT_SORT_BY] = preferences.sortBy.toString()
-            it[PREF_GROUP_NOTIFICATIONS_MAX_TOPIC_NOTIFICATIONS_PER_FETCH] =
-                preferences.maxTopicNotificationsPerFetch
-            it[PREF_GROUP_NOTIFICATIONS_NOTIFY_ON_UPDATES] = preferences.notifyOnUpdates
-        }
-    }
-
 
     suspend fun setUDID(udid: String) {
         dataStore.edit {
@@ -211,22 +141,9 @@ class PreferenceStorage(
         }
     }.distinctUntilChanged()
 
-    suspend fun setTimelineLastVisitId(id: String) {
-        dataStore.edit {
-            it[PREF_TIMELINE_LAST_VISIT_ID] = id
-        }
-    }
-
-    val timelineLastVisitId = dataStore.data.map { p ->
-        p[PREF_TIMELINE_LAST_VISIT_ID]
-    }
-
     suspend fun saveSession(session: AuthSession) {
         dataStore.edit { preferences ->
-            val previousUserId = preferences[PREF_DOUBAN_USER_ID]
-            if (previousUserId != null && previousUserId != session.userId) {
-                preferences.remove(PREF_TIMELINE_LAST_VISIT_ID)
-            }
+            preferences.remove(LEGACY_PREF_TIMELINE_LAST_VISIT_ID)
             preferences[PREF_ACCESS_TOKEN] = session.accessToken
             session.userName?.let {
                 preferences[PREF_DOUBAN_USER_NAME] = it
@@ -248,7 +165,7 @@ class PreferenceStorage(
             preferences.remove(PREF_REFRESH_TOKEN)
             preferences.remove(PREF_DOUBAN_USER_ID)
             preferences.remove(PREF_LAST_REFRESH_TIME)
-            preferences.remove(PREF_TIMELINE_LAST_VISIT_ID)
+            preferences.remove(LEGACY_PREF_TIMELINE_LAST_VISIT_ID)
         }
     }
 }

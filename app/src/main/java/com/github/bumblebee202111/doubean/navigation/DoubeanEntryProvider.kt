@@ -5,29 +5,14 @@ import com.github.bumblebee202111.doubean.feature.doulists.createddoulists.navig
 import com.github.bumblebee202111.doubean.feature.doulists.doulist.navigation.douListEntry
 import com.github.bumblebee202111.doubean.feature.doulists.doulist.navigation.navigateToDouList
 import com.github.bumblebee202111.doubean.feature.doulists.mydoulists.navigation.myDouListsEntry
-import com.github.bumblebee202111.doubean.feature.groups.groupdetail.navigation.groupDetailEntry
-import com.github.bumblebee202111.doubean.feature.groups.groupdetail.navigation.navigateToGroup
-import com.github.bumblebee202111.doubean.feature.groups.home.navigation.groupsHomeEntry
-import com.github.bumblebee202111.doubean.feature.groups.resharestatuses.navigation.navigateToReshareStatuses
-import com.github.bumblebee202111.doubean.feature.groups.resharestatuses.navigation.reshareStatusesEntry
-import com.github.bumblebee202111.doubean.feature.groups.search.navigation.groupsSearchEntry
-import com.github.bumblebee202111.doubean.feature.groups.search.navigation.navigateToSearch
-import com.github.bumblebee202111.doubean.feature.groups.topic.navigation.topicEntry
-import com.github.bumblebee202111.doubean.feature.groups.topic.web.navigation.navigateToTopicWeb
-import com.github.bumblebee202111.doubean.feature.groups.topic.web.navigation.topicWebEntry
 import com.github.bumblebee202111.doubean.feature.imageviewer.navigation.imageViewerEntry
 import com.github.bumblebee202111.doubean.feature.imageviewer.navigation.navigateToImageViewer
 import com.github.bumblebee202111.doubean.feature.login.navigation.LoginNavKey
 import com.github.bumblebee202111.doubean.feature.login.navigation.loginEntry
 import com.github.bumblebee202111.doubean.feature.login.navigation.navigateToLogin
 import com.github.bumblebee202111.doubean.feature.login.navigation.verifyPhoneEntry
-import com.github.bumblebee202111.doubean.feature.notifications.navigation.navigateToNotifications
-import com.github.bumblebee202111.doubean.feature.notifications.navigation.notificationsEntry
-import com.github.bumblebee202111.doubean.feature.settings.navigation.groupDefaultNotificationsPreferencesSettingsEntry
-import com.github.bumblebee202111.doubean.feature.settings.navigation.navigateToGroupDefaultNotificationsPreferencesSettings
 import com.github.bumblebee202111.doubean.feature.settings.navigation.navigateToSettings
 import com.github.bumblebee202111.doubean.feature.settings.navigation.settingsEntry
-import com.github.bumblebee202111.doubean.feature.statuses.navigation.statusesEntry
 import com.github.bumblebee202111.doubean.feature.subjects.detail.navigation.navigateToSubjectDetail
 import com.github.bumblebee202111.doubean.feature.subjects.detail.navigation.subjectDetailEntry
 import com.github.bumblebee202111.doubean.feature.subjects.elessar.navigation.elessarSubjectEntry
@@ -61,22 +46,10 @@ fun createDoubeanEntryProvider(
 
     val navigateToSubject = { id: String, type: SubjectType ->
         when (type) {
-            SubjectType.UNSUPPORTED -> { 
-            }
-
+            SubjectType.UNSUPPORTED -> Unit
             else -> navigator.navigateToSubjectDetail(id, type)
         }
     }
-
-    
-    statusesEntry(
-        onMenuClick = onMenuClick,
-        onLoginClick = navigator::navigateToLogin,
-        onUserClick = navigator::navigateToUserProfile,
-        onImageClick = navigator::navigateToImageViewer,
-        onOpenDeepLinkUrl = navigateToUri,
-        metadata = BottomNavSceneStrategy.topLevelDestination(TopLevelDestination.Home),
-    )
 
     subjectsEntry(
         onMenuClick = onMenuClick,
@@ -86,16 +59,6 @@ fun createDoubeanEntryProvider(
         metadata = BottomNavSceneStrategy.topLevelDestination(TopLevelDestination.Subjects),
     )
 
-    groupsHomeEntry(
-        onMenuClick = onMenuClick,
-        onSearchClick = navigator::navigateToSearch,
-        onNotificationsClick = navigator::navigateToNotifications,
-        onGroupClick = navigator::navigateToGroup,
-        onTopicClick = { navigateToUri(it) },
-        metadata = BottomNavSceneStrategy.topLevelDestination(TopLevelDestination.Groups),
-    )
-
-    
     userProfileEntry(
         onMenuClick = onMenuClick,
         onBackClick = navigator::goBack,
@@ -112,36 +75,6 @@ fun createDoubeanEntryProvider(
         },
     )
 
-    
-    groupsSearchEntry(
-        onGroupClick = navigator::navigateToGroup,
-        onBackClick = navigator::goBack
-    )
-    notificationsEntry(
-        onBackClick = navigator::goBack,
-        onTopicClick = { navigateToUri(it) },
-        onGroupClick = { groupId -> navigator.navigateToGroup(groupId) },
-        onSettingsClick = navigator::navigateToSettings
-    )
-    groupDetailEntry(
-        onBackClick = navigator::goBack,
-        onTopicClick = { navigateToUri(it) },
-        onUserClick = navigator::navigateToUserProfile
-    )
-    topicEntry(
-        onBackClick = navigator::goBack,
-        onWebViewClick = navigator::navigateToTopicWeb,
-        onGroupClick = navigator::navigateToGroup,
-        onReshareStatusesClick = navigator::navigateToReshareStatuses,
-        onUserClick = navigator::navigateToUserProfile,
-        onImageClick = navigator::navigateToImageViewer,
-        onOpenDeepLinkUrl = navigateToUri
-    )
-    reshareStatusesEntry(
-        onBackClick = navigator::goBack,
-        onUserClick = navigator::navigateToUserProfile
-    )
-    topicWebEntry(onBackClick = navigator::goBack)
     loginEntry(
         onPopBackStack = navigator::goBack,
         onOpenDeepLinkUrl = navigateToUri
@@ -152,12 +85,7 @@ fun createDoubeanEntryProvider(
     )
     settingsEntry(
         onBackClick = navigator::goBack,
-        onGroupDefaultNotificationsPreferencesSettingsClick =
-            navigator::navigateToGroupDefaultNotificationsPreferencesSettings,
         onLoginClick = navigator::navigateToLogin
-    )
-    groupDefaultNotificationsPreferencesSettingsEntry(
-        onBackClick = navigator::goBack
     )
     imageViewerEntry(
         navigateUp = navigator::goBack
@@ -187,7 +115,6 @@ fun createDoubeanEntryProvider(
     )
     reviewEntry(
         onBackClick = navigator::goBack,
-        onWebViewClick = navigator::navigateToTopicWeb,
         onImageClick = navigator::navigateToImageViewer,
         onOpenDeepLinkUrl = navigateToUri
     )

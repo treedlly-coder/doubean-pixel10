@@ -41,7 +41,6 @@ class ItemDouListRepository @Inject constructor(private val apiService: DouListA
 }
 
 private fun CollectType.toRequestPath(): String = when (this) {
-    CollectType.GROUP_TOPIC -> CollectTypeRequestPaths.GROUP_TOPIC
     CollectType.MOVIE -> CollectTypeRequestPaths.MOVIE
     CollectType.TV -> CollectTypeRequestPaths.TV
     CollectType.BOOK -> CollectTypeRequestPaths.BOOK

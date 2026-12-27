@@ -2,7 +2,7 @@ package com.github.bumblebee202111.doubean.core.common
 
 import android.content.ContentValues
 import android.content.Context
-import android.os.Build
+import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.net.toUri
@@ -12,7 +12,6 @@ import com.github.bumblebee202111.doubean.coroutines.Dispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.io.IOException
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -30,44 +29,43 @@ class ImageSaver @Inject constructor(
             val cachedFile = it.data.toFile()
             val filename =
                 imageUrl.toUri().lastPathSegment ?: "douban_image_${System.currentTimeMillis()}.jpg"
+            val resolver = context.contentResolver
+            var insertedUri: Uri? = null
 
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val contentValues = ContentValues().apply {
-                        put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
-                        put(MediaStore.MediaColumns.MIME_TYPE, "image/*")
-                        put(
-                            MediaStore.MediaColumns.RELATIVE_PATH,
-                            "${Environment.DIRECTORY_PICTURES}/Douban"
-                        )
-                    }
-
-                    val uri = context.contentResolver.insert(
-                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                        contentValues
-                    ) ?: throw IOException("Failed to create MediaStore record.")
-
-                    context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                        cachedFile.inputStream().use { inputStream ->
-                            inputStream.copyTo(outputStream)
-                        }
-                    } ?: throw IOException("Failed to open output stream.")
-
-                    Result.success("Pictures/Douban/$filename")
-                } else {
-                    val doubanDir = File(
-                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-                        "Douban"
-                    ).apply { mkdirs() }
-
-                    val destinationFile = File(doubanDir, filename)
-                    cachedFile.copyTo(destinationFile, overwrite = true)
-
-                    Result.success(destinationFile.absolutePath)
+                val contentValues = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "image/*")
+                    put(
+                        MediaStore.MediaColumns.RELATIVE_PATH,
+                        "${Environment.DIRECTORY_PICTURES}/Douban"
+                    )
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
+
+                val uri = resolver.insert(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    contentValues
+                ) ?: throw IOException("Failed to create MediaStore record.")
+                insertedUri = uri
+
+                resolver.openOutputStream(uri)?.use { outputStream ->
+                    cachedFile.inputStream().use { inputStream ->
+                        inputStream.copyTo(outputStream)
+                    }
+                } ?: throw IOException("Failed to open output stream.")
+
+                val publishValues = ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+                resolver.update(uri, publishValues, null, null)
+
+                Result.success("Pictures/Douban/$filename")
             } catch (e: Exception) {
+                insertedUri?.let { uri ->
+                    runCatching { resolver.delete(uri, null, null) }
+                }
                 if (e is CancellationException) throw e
-                e.printStackTrace()
                 Result.failure(e)
             }
         }

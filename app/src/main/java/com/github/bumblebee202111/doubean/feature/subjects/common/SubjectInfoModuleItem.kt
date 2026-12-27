@@ -753,13 +753,13 @@ private fun SubjectReviewCardPreview() {
                         ImageItem(
                             height = 1,
                             size = null,
-                            url = "https:
+                            url = "https://img1.doubanio.com/view/photo/l/public/preview.jpg",
                             width = 1
                         ),
                         ImageItem(
                             height = 1,
                             size = null,
-                            url = "https:
+                            url = "https://img1.doubanio.com/view/photo/m/public/preview.jpg",
                             width = 1
                         )
                     ), false, ""

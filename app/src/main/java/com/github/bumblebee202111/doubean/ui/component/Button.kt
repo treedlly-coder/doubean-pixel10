@@ -3,18 +3,12 @@ package com.github.bumblebee202111.doubean.ui.component
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerBasedShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonShapes
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -22,9 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.dp
 
 @Composable
 private fun doubeanButtonShapes(): ButtonShapes = ButtonDefaults.shapes(
@@ -127,25 +119,3 @@ fun SegmentedButtonDefaults.doubeanItemShape(
     count: Int,
     baseShape: CornerBasedShape = MaterialTheme.shapes.small,
 ): Shape = itemShape(index, count, baseShape)
-
-@Composable
-fun InfoButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    contentDescription: String,
-    enabled: Boolean = true,
-    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-) {
-    IconButton(
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Info,
-            contentDescription = contentDescription,
-            modifier = Modifier.size(18.dp),
-            tint = if (enabled) tint else LocalContentColor.current,
-        )
-    }
-}

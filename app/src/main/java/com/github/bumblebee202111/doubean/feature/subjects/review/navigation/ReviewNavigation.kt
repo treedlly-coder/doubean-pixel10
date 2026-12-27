@@ -18,14 +18,12 @@ fun Navigator.navigateToReview(reviewId: String) =
 
 fun EntryProviderScope<NavKey>.reviewEntry(
     onBackClick: () -> Unit,
-    onWebViewClick: (url: String) -> Unit,
     onImageClick: (url: String) -> Unit,
     onOpenDeepLinkUrl: (url: String) -> Boolean,
 ) {
     entry<ReviewNavKey> { key ->
         ReviewScreen(
             onBackClick = onBackClick,
-            onWebViewClick = onWebViewClick,
             onImageClick = onImageClick,
             onOpenDeepLinkUrl = onOpenDeepLinkUrl,
             viewModel = hiltViewModel<ReviewViewModel, ReviewViewModel.Factory>(

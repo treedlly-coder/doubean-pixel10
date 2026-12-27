@@ -1,6 +1,9 @@
 <resources>
 
-    <style name="NightAdjusted.Theme.Doubean" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="NightAdjusted.Theme.Doubean" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowSplashScreenBackground">#FFF8FBF1</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
 
     <style name="Theme.Doubean" parent="NightAdjusted.Theme.Doubean" />
 </resources>
