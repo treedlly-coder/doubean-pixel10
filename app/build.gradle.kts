@@ -18,11 +18,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.github.bumblebee202111.doubean"
+        applicationId = "com.github.bumblebee202111.doubean.pixel10"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 160100
-        versionName = "0.16.1"
+        versionCode = 160200
+        versionName = "0.16.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

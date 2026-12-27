@@ -122,6 +122,7 @@ jobs:
           fi
           echo "Verified pinned release certificate SHA-256: ${ACTUAL_SHA256}"
 
+          "${ANDROID_HOME}/build-tools/37.0.0/aapt2" dump badging "dist/${TARGET_NAME}" | head -n 5
           "${ANDROID_HOME}/build-tools/37.0.0/zipalign" -c -P 16 -v 4 "dist/${TARGET_NAME}" | tail -n 5
           sha256sum "dist/${TARGET_NAME}" | tee "dist/${TARGET_NAME}.sha256"
           echo "path=dist/${TARGET_NAME}" >> "$GITHUB_OUTPUT"
@@ -147,10 +148,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${{ steps.version.outputs.tag }}"
-          TITLE="Doubean ${{ steps.version.outputs.name }} (Pixel 10 / Android 17)"
+          TITLE="Doubean ${{ steps.version.outputs.name }} (Pixel 10)"
           APK_PATH="${{ steps.apk.outputs.path }}"
           SHA_PATH="${{ steps.apk.outputs.path }}.sha256"
-          NOTES="Pixel 10 专属版（Android 17 / API 37 · arm64-v8a · 16KB 页对齐 · 固定签名支持覆盖安装）
+          NOTES="Pixel 10 专属版（独立包名 \`com.github.bumblebee202111.doubean.pixel10\` · minSdk 36 / targetSdk 37 · arm64-v8a · 16KB 页对齐 · 固定签名支持覆盖安装）
           - Version: \`${{ steps.version.outputs.name }}\` (\`${{ steps.version.outputs.code }}\`)
           - Commit: \`${{ github.sha }}\`
           - Signing Cert SHA-256: \`${EXPECTED_CERT_SHA256}\`"

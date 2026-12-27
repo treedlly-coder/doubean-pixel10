@@ -1,8 +1,7 @@
 package com.github.bumblebee202111.doubean.util
 
-import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import com.github.bumblebee202111.doubean.R
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -25,7 +24,6 @@ enum class DateTimeStyle {
 fun LocalDateTime.toRelativeString(
     style: DateTimeStyle,
     now: LocalDateTime = LocalDateTime.now(),
-    context: Context = LocalContext.current,
 ): String {
     val daysDiff = ChronoUnit.DAYS.between(this.toLocalDate(), now.toLocalDate())
 
@@ -36,7 +34,7 @@ fun LocalDateTime.toRelativeString(
     
     if (daysDiff == 1L && style == DateTimeStyle.ABBREVIATED) {
         val time = this.format(DateTimeFormatter.ofPattern("HH:mm"))
-        return context.getString(R.string.date_time_yesterday_time, time)
+        return stringResource(R.string.date_time_yesterday_time, time)
     }
 
     val pattern = when (style) {

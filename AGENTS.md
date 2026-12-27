@@ -24,8 +24,8 @@ Source: `app/src/main/java/com/github/bumblebee202111/doubean`
 - `navigation/`, `security/`, `coroutines/`, `util/`: Top-level infrastructure.
 
 ## Workflow
-- **Env**: JDK 21, Android SDK 37 (Android 17, Pixel 10 `arm64-v8a`, 16KB page alignment)
-- **Upgrade guarantee**: Lossless Room migrations from v18+ (`AppDatabase` v18→v19→v20); legacy v1..v17 use destructive fallback.
+- **Env**: JDK 21, Android SDK 37 (`compileSdk/targetSdk = 37`, `minSdk = 36` for Pixel 10 Android 16/17, `applicationId = com.github.bumblebee202111.doubean.pixel10`, `arm64-v8a`, 16KB page alignment)
+- **Upgrade guarantee**: Fixed release signing cert + isolated Pixel 10 `applicationId` for conflict-free in-place upgrades; lossless Room migrations from v18+ (`AppDatabase` v18→v19→v20); legacy v1..v17 use destructive fallback.
 
 ## Guidelines
 

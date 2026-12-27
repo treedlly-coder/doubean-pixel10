@@ -29,62 +29,22 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data
-                    android:host="douban.com"
-                    android:pathPrefix="/movie/"
-                    android:scheme="douban" />
-                <data
-                    android:host="douban.com"
-                    android:pathPrefix="/tv/"
-                    android:scheme="douban" />
-                <data
-                    android:host="douban.com"
-                    android:pathPrefix="/book/"
-                    android:scheme="douban" />
-                <data
-                    android:host="douban.com"
-                    android:pathPrefix="/music/"
-                    android:scheme="douban" />
-                <data
-                    android:host="douban.com"
-                    android:pathPrefix="/subject/"
-                    android:scheme="douban" />
-                <data
-                    android:host="douban.com"
-                    android:pathPrefix="/review/"
-                    android:scheme="douban" />
-                <data
-                    android:host="douban.com"
-                    android:pathPrefix="/doulist/"
-                    android:scheme="douban" />
-                <data
-                    android:host="douban.com"
-                    android:pathPrefix="/subject_collection/"
-                    android:scheme="douban" />
-                <data
-                    android:host="douban.com"
-                    android:pathPrefix="/user/"
-                    android:scheme="douban" />
-                <data
-                    android:host="douban.com"
-                    android:pathPrefix="/people/"
-                    android:scheme="douban" />
-                <data
-                    android:host="douban.com"
-                    android:pathPrefix="/elessar/subject/"
-                    android:scheme="douban" />
-                <data
-                    android:host="douban.com"
-                    android:pathPrefix="/celebrity/"
-                    android:scheme="douban" />
-                <data
-                    android:host="douban.com"
-                    android:pathPrefix="/author/"
-                    android:scheme="douban" />
-                <data
-                    android:host="douban.com"
-                    android:path="/account/verify_phone"
-                    android:scheme="douban" />
+                <data android:scheme="douban" />
+                <data android:host="douban.com" />
+                <data android:pathPrefix="/movie/" />
+                <data android:pathPrefix="/tv/" />
+                <data android:pathPrefix="/book/" />
+                <data android:pathPrefix="/music/" />
+                <data android:pathPrefix="/subject/" />
+                <data android:pathPrefix="/review/" />
+                <data android:pathPrefix="/doulist/" />
+                <data android:pathPrefix="/subject_collection/" />
+                <data android:pathPrefix="/user/" />
+                <data android:pathPrefix="/people/" />
+                <data android:pathPrefix="/elessar/subject/" />
+                <data android:pathPrefix="/celebrity/" />
+                <data android:pathPrefix="/author/" />
+                <data android:path="/account/verify_phone" />
             </intent-filter>
         </activity>
     </application>
