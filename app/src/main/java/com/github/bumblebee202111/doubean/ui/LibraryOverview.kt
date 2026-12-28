@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -69,7 +70,7 @@ internal fun LibraryCards(overview: Overview, statuses: Map<Section,String>, ena
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                         .clickable(enabled) { show(type, "collect") }.heightIn(min = 48.dp).padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (book) Icons.Rounded.MenuBook else Icons.Rounded.Movie, null)
+                        Icon(if (book) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.Movie, null)
                         Text(if (book) "我的读书" else "我的影视", Modifier.weight(1f).padding(start = 10.dp),
                             style = MaterialTheme.typography.titleLarge)
                         if (state != null && state != "已读取") Text(state, style = MaterialTheme.typography.labelSmall, color = colors.error)

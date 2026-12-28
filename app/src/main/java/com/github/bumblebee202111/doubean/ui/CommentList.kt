@@ -1,6 +1,5 @@
 package com.github.bumblebee202111.doubean.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -87,8 +86,14 @@ internal fun rememberCommentList(
             val reviews = details?.reviews.orEmpty()
             if (reviews.isNotEmpty()) item { Text("长评", style = MaterialTheme.typography.titleLarge) }
             items(reviews, key = { "long-" + it.id }) { review ->
-                ListItem(headlineContent = { Text(review.heading) }, supportingContent = { Text(review.author) },
-                    modifier = Modifier.clickable { onReview(review) })
+                Surface(onClick = { onReview(review) }, color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = MaterialTheme.shapes.large) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(review.heading, style = MaterialTheme.typography.titleMedium)
+                        Text(review.author, style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
     }

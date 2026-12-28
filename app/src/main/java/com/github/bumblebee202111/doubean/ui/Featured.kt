@@ -25,7 +25,7 @@ internal fun Featured(rows: List<Title>, state: PagerState, select: (Title) -> U
     Box(Modifier.fillMaxWidth().heightIn(max = 230.dp).aspectRatio(1.94f).clip(RoundedCornerShape(24.dp))
         .background(colors.primary)) {
         HorizontalPager(state, Modifier.fillMaxSize()) { index ->
-            val item = rows[index]
+            val item = rows.getOrNull(index) ?: return@HorizontalPager
             Box(Modifier.fillMaxSize().clickable { select(item) }) {
                 Artwork(item, null, Modifier.fillMaxSize(), ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(

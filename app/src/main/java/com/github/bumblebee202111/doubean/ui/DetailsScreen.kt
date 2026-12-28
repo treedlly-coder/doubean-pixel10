@@ -7,7 +7,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.pager.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -109,7 +109,7 @@ internal fun DetailsScreen(
                 IconButton(onClick = {
                     view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                     open(Page(subject.title, subject.page))
-                }) { Icon(Icons.Rounded.OpenInNew, "豆瓣原页") }
+                }) { Icon(Icons.AutoMirrored.Rounded.OpenInNew, "豆瓣原页") }
             }
             val article = review
             if (article != null) {

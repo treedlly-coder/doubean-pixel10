@@ -36,7 +36,7 @@ internal fun PosterViewer(item: Title, close: () -> Unit) {
         val previous = window?.colorMode
         if (wide && window != null) window.colorMode = ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
         onDispose {
-            if (wide && previous != null && window != null) window.colorMode = previous
+            if (wide && previous != null) window.colorMode = previous
         }
     }
     BackHandler(onBack = close)

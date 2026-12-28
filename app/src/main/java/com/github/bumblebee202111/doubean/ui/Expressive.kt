@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -37,10 +38,7 @@ internal fun Segments(labels: List<String>, selected: Int, modifier: Modifier = 
             val right = if (i == labels.lastIndex) 24.dp else curve
             val shape = RoundedCornerShape(left, right, right, left)
             val ink = if (active) colors.onPrimary else colors.onPrimaryContainer
-            Row(Modifier.weight(weight).heightIn(min = 48.dp).then(Modifier.graphicsLayer {
-                this.shape = shape
-                clip = true
-            }).background(bg).selectable(active, role = Role.Tab, onClick = { choose(i) })
+            Row(Modifier.weight(weight).heightIn(min = 48.dp).clip(shape).background(bg).selectable(active, role = Role.Tab, onClick = { choose(i) })
                 .padding(horizontal = 4.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 if (active && androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.35f) {
@@ -85,7 +83,9 @@ internal fun Score(value: String, count: Int) {
         Rosette(if (dark) Color(0xFF69420B) else Color(0xFFFFCF82), 68.dp) {
             Text("%.1f".format(java.util.Locale.ROOT, score), fontWeight = FontWeight.Black,
                 color = if (dark) Color(0xFFFFE4B3) else Color(0xFF362308),
-                fontSize = (if (score >= 9.95) 21 else 25).dp.let { with(androidx.compose.ui.platform.LocalDensity.current) { it.toSp() } })
+                maxLines = 1, fontSize = with(androidx.compose.ui.platform.LocalDensity.current) {
+                    (if (score >= 9.95) 20.dp else 25.dp).toSp()
+                })
         }
         Column {
             Text("豆瓣评分", style = MaterialTheme.typography.titleSmall)

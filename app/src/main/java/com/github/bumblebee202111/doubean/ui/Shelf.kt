@@ -16,12 +16,14 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.pager.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -78,7 +80,12 @@ fun Shelf(dynamic: Boolean, palette: (Boolean) -> Unit) {
     }
     fun recordResult(type: Section, issue: SessionProblem?) {
         if (issue == null) updateAccount(AccountState.ACTIVE)
-        if (issue?.code == "login") updateAccount(AccountState.SIGNED_OUT)
+        if (issue?.code == "login") {
+            // One subdomain asking for login is not proof the entire session ended.
+            sessionVerified = false
+            overview.clear()
+            overview.requested = true
+        }
         recordState[type] = when (issue?.code) {
             null -> "已读取"
             "login" -> "需要登录"
@@ -93,6 +100,7 @@ fun Shelf(dynamic: Boolean, palette: (Boolean) -> Unit) {
     var checkType by remember { mutableStateOf(Section.BOOK) }
     LaunchedEffect(tab, library, selected, page, account) {
         if (tab != 2 || library != null || selected != null || page != null) {
+            if (verifyRecords) overview.requested = false
             verifyRecords = false
         } else if (account == AccountState.ACTIVE && !overview.requested) {
             overview.requested = true
@@ -255,7 +263,7 @@ fun Shelf(dynamic: Boolean, palette: (Boolean) -> Unit) {
 internal fun Poster(row: Title, modifier: Modifier) {
     Box(modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center) {
-        Icon(if (row.section == Section.BOOK) Icons.Rounded.MenuBook else Icons.Rounded.Movie, null,
+        Icon(if (row.section == Section.BOOK) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.Movie, null,
             tint = MaterialTheme.colorScheme.outline)
         Artwork(row, contentDescription = null,
             modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -319,10 +327,11 @@ private fun Browse(
                         Text(heading, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                         IconButton(enabled = !feed.loading, onClick = { refresh++ }) { Icon(Icons.Rounded.Refresh, "刷新") }
                         IconButton(onClick = { open(Page(heading, target)) }) {
-                            Icon(Icons.Rounded.ArrowForward, if (search) "完整结果" else "更多")
+                            Icon(Icons.AutoMirrored.Rounded.ArrowForward, if (search) "完整结果" else "更多")
                         }
                     }
-                    if (feed.loading && refresh == 0) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (feed.loading && refresh == 0) Box(Modifier.fillMaxWidth().padding(16.dp),
+                        contentAlignment = Alignment.Center) { LoadingIndicator() }
                     if (feed.error || (!feed.loading && feed.titles.isEmpty())) {
                         Text(when {
                             feed.error && feed.titles.isNotEmpty() -> "刷新失败，已保留上次的结果。"
@@ -385,18 +394,25 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
                 else IconButton(enabled = enabled, onClick = refresh) { Icon(Icons.Rounded.Refresh, "刷新收藏", tint = colors.primary) }
             }
         }
+        if (active && recordState.containsValue("需要登录")) {
+            FilledTonalButton(enabled = enabled, onClick = check) { Text("检查登录") }
+        }
         if (!active) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(enabled = enabled, onClick = login, modifier = Modifier.weight(1f)) { Text("去登录") }
             FilledTonalButton(enabled = enabled, onClick = check, modifier = Modifier.weight(1f)) { Text("检查登录") }
         }
         LibraryCards(overview, recordState, !clearing, show, select, cover)
         TextButton(enabled = !clearing, onClick = { open(Page("我的豆列","https://www.douban.com/mine/doulists")) }) {
-            Icon(Icons.Rounded.OpenInNew, null, Modifier.size(18.dp))
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("我的豆列")
         }
     }
     if (settings) ModalBottomSheet(onDismissRequest = { settings = false }) {
+        val scope = rememberCoroutineScope()
+        val context = androidx.compose.ui.platform.LocalContext.current
+        var clearingImages by remember { mutableStateOf(false) }
+        var cacheMessage by remember { mutableStateOf("") }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("账号与设置", style = MaterialTheme.typography.headlineSmall)
@@ -411,6 +427,23 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
                 Text("清除本机登录状态", color = colors.error)
             }
             HorizontalDivider()
+            TextButton(enabled = !clearingImages, onClick = {
+                clearingImages = true
+                cacheMessage = ""
+                scope.launch {
+                    try {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            val loader = coil3.SingletonImageLoader.get(context)
+                            loader.memoryCache?.clear()
+                            loader.diskCache?.clear()
+                        }
+                        cacheMessage = "图片缓存已清除，登录状态已保留"
+                    } catch (cancel: CancellationException) { throw cancel }
+                      catch (_: Exception) { cacheMessage = "图片缓存未能完全清除" }
+                    finally { clearingImages = false }
+                }
+            }) { Text(if (clearingImages) "正在清理…" else "清除图片缓存") }
+            if (cacheMessage.isNotBlank()) Text(cacheMessage, style = MaterialTheme.typography.bodySmall)
             DisplayInfo()
             Text("Doubean  0.21.0", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceVariant)
