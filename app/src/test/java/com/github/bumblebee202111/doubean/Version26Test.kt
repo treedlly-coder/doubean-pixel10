@@ -50,6 +50,9 @@ class Version26Test {
         assertEquals("乙",row.copy(facts=merged).fact("编剧"))
         assertEquals("2024",row.copy(facts=merged).fact("上映"))
     }
+    @Test fun runtimeOnlyOnce() {
+        assertEquals(listOf("片长  46分钟"),mergeFacts(listOf("片长  46分钟"),listOf("单集片长: 46分钟")))
+    }
     @Test fun spoilerWords() {
         listOf("泄底","剧情剧透","剧洩","劇透").forEach { assertTrue(Comments.spoiler(it)) }
         assertFalse(Comments.spoiler("推荐阅读"))

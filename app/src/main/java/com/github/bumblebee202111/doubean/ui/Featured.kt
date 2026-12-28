@@ -62,7 +62,9 @@ private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->
                 }
             } else Row(Modifier.fillMaxSize().padding(10.dp),verticalAlignment=Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                Poster(item,LocalTransition.current(item.page,Modifier.fillMaxWidth(.39f).aspectRatio(.68f)))
+                Box(Modifier.fillMaxWidth(.39f).fillMaxHeight(),contentAlignment=Alignment.Center) {
+                    Poster(item,LocalTransition.current(item.page,Modifier.widthIn(max=92.dp).aspectRatio(.68f)))
+                }
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text(item.title,LocalTransition.current(item.page+"#title",Modifier),
                         style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
@@ -90,9 +92,10 @@ internal fun BookShowcase(books:List<Title>,select:(Title)->Unit) {
 }
 
 @Composable
-internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,select:(Title)->Unit) {
+internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,ready:Boolean,select:(Title)->Unit) {
     val colors=MaterialTheme.colorScheme
-    Box(Modifier.fillMaxWidth().heightIn(max=245.dp).aspectRatio(1.74f).clip(RoundedCornerShape(28.dp))
+    val fontScale=LocalDensity.current.fontScale.coerceIn(1f,2f)
+    Box(Modifier.fillMaxWidth().height((220*fontScale).dp).clip(RoundedCornerShape(28.dp))
         .background(colors.primary)) {
         HorizontalPager(state,Modifier.fillMaxSize()) { index ->
             val item=rows.getOrNull(index) ?: return@HorizontalPager
@@ -100,14 +103,14 @@ internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,sele
             val tone by animateColorAsState(lerp(Color.Black,accent.value ?: colors.primary,.39f),label="剧照取色")
             // Only the lead tile can request a still. No carousel prefetch or polling.
             var scene by remember(item.page) { mutableStateOf(discovery.scenes[item.page]) }
-            LaunchedEffect(item.page,index) {
-                if (index!=0 || discovery.scenes.containsKey(item.page) || discovery.stopScenes) return@LaunchedEffect
+            LaunchedEffect(item.page,index,ready) {
+                if (!ready || index!=0 || discovery.scenes.containsKey(item.page) || discovery.stopScenes) return@LaunchedEffect
                 delay(750)
                 val photo=try { DetailsSource.featureStill(item) }
                     catch (cancel:CancellationException) { throw cancel }
                     catch (e:Exception) {
                         if (e is SiteCheck || e is CatalogHttp && e.status in listOf(403,429)) discovery.stopScenes=true
-                        null
+                        return@LaunchedEffect
                     }
                 if (discovery.scenes.size>=8) discovery.scenes.remove(discovery.scenes.keys.first())
                 discovery.scenes[item.page]=photo
@@ -117,19 +120,21 @@ internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,sele
                 Artwork(item,null,Modifier.fillMaxSize(),ContentScale.Crop)
                 if (scene!=null) AsyncImage(scene,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(tone,tone.copy(alpha=.76f),tone.copy(alpha=.32f)))))
-                Row(Modifier.fillMaxSize().padding(18.dp),verticalAlignment=Alignment.CenterVertically,
+                Row(Modifier.fillMaxSize().padding(start=18.dp,end=18.dp,top=14.dp,bottom=28.dp),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Text(item.section.label,style=MaterialTheme.typography.labelLarge,color=Color.White)
+                        Text(item.section.label,style=MaterialTheme.typography.labelLarge,color=Color.White,maxLines=1,overflow=TextOverflow.Ellipsis)
                         Text(item.title,LocalTransition.current(item.page+"#title",Modifier),
                             style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,
                             maxLines=2,overflow=TextOverflow.Ellipsis,color=Color.White)
                         val line=listOfNotNull(item.score.takeIf { it.isNotBlank() }?.let { "★ "+it },item.year.takeIf { it.isNotEmpty() }).joinToString("  ·  ")
-                        if (line.isNotEmpty()) Text(line,color=Color(0xFFFFDF91),style=MaterialTheme.typography.titleMedium)
+                        if (line.isNotEmpty()) Text(line,color=Color(0xFFFFDF91),style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
                     CompositionLocalProvider(LocalPosterTint provides accent) {
-                        Poster(item,LocalTransition.current(item.page,Modifier.fillMaxHeight(.88f).aspectRatio(.68f)
-                            .shadow(6.dp,RoundedCornerShape(12.dp))))
+                        Box(Modifier.fillMaxWidth(.34f).fillMaxHeight(),contentAlignment=Alignment.Center) {
+                            Poster(item,LocalTransition.current(item.page,Modifier.widthIn(max=142.dp).aspectRatio(.68f)
+                                .shadow(6.dp,RoundedCornerShape(12.dp))))
+                        }
                     }
                 }
             }

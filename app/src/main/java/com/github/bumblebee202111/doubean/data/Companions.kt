@@ -27,6 +27,7 @@ internal fun mergeFacts(primary:List<String>,secondary:List<String>):List<String
     val known=primary.mapNotNull { it.asFact()?.first }.toMutableSet()
     for (entry in secondary) {
         val (key,value)=entry.asFact() ?: continue
+        if ((key=="单集片长" && "片长" in known) || (key=="片长" && "单集片长" in known)) continue
         if (key in supportedFacts && known.add(key)) result.add(key+"  "+value)
     }
     return result
@@ -120,7 +121,7 @@ internal object Companions {
             if (titles!=null) return@withContext true to titles
         }
         if (author.isEmpty()) throw IOException("No credits")
-        val q=if (versions) item.title.substringBefore('（').substringBefore('(') else author
+        val q=if (versions) item.title.substringBefore('（').substringBefore('(').ifBlank { item.title } else author
         val batch=SubjectSearch.page(item.section==Section.BOOK,SubjectSearch.normalize(q),0)
         false to candidates(item,author,versions,batch.rows)
     }

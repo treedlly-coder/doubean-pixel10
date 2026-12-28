@@ -456,7 +456,7 @@ private fun Browse(
             if (slides != null) item(key = "精选", span = { GridItemSpan(maxLineSpan) }) {
                 when {
                     featured.isNotEmpty() && section==Section.BOOK -> BookShowcase(featured,select)
-                    featured.isNotEmpty() -> Featured(featured,slides,discovery,select)
+                    featured.isNotEmpty() -> Featured(featured,slides,discovery,!feed.loading && feed.error==null,select)
                     feed.loading -> Box(Modifier.fillMaxWidth().height(if (section==Section.BOOK) 264.dp else 206.dp)
                         .clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center) { LoadingIndicator() }

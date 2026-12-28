@@ -24,6 +24,7 @@ import kotlinx.coroutines.*
 
 internal enum class Mode { HOME, EXPLORE, YEAR }
 internal class Discovery(val kind:Section) {
+    val chips=LazyListState()
     val scenes=linkedMapOf<String,String?>()
     var stopScenes=false
     var editing by mutableStateOf(false)
@@ -72,9 +73,11 @@ internal fun DiscoveryBar(state:Discovery,channels:List<Channel>,lane:Int,choose
         }
         val high=channels.indexOfFirst { it.sort==SortOrder.HIGH }
         val order=remember(channels) {
-            listOf(0,1,high,-1)+channels.indices.filter { it !in listOf(0,1,high) }
+            (listOf(0,1,high).filter { it in channels.indices }+listOf(-1)+channels.indices).distinct()
         }
-        LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+        val chipColors=FilterChipDefaults.filterChipColors(containerColor=colors.surfaceContainerHigh,
+            selectedContainerColor=colors.primary,selectedLabelColor=colors.onPrimary)
+        LazyRow(state=chips,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
             items(order,key={ it }) { n ->
                 val rare=n<0
                 val active=if (rare) mode==Mode.EXPLORE && options.rare else home && lane==n
@@ -84,16 +87,15 @@ internal fun DiscoveryBar(state:Discovery,channels:List<Channel>,lane:Int,choose
                     if (rare) begin(Facets(rare=true,order=Order.SCORE))
                     else { mode=Mode.HOME; choose(n) }
                 },label={Text(label)},shape=RoundedCornerShape(50),border=null,
-                    colors=FilterChipDefaults.filterChipColors(containerColor=colors.surfaceContainerHigh,
-                        selectedContainerColor=colors.primary,selectedLabelColor=colors.onPrimary))
+                    colors=chipColors)
             }
             if (kind==Section.BOOK) items(listOf("历史","考古","文学")) { tag ->
                 FilterChip(mode==Mode.EXPLORE && options.topic==tag && !options.rare,
-                    { tick(); begin(Facets(topic=tag)) },label={ Text(tag) },shape=RoundedCornerShape(50))
+                    { tick(); begin(Facets(topic=tag)) },label={ Text(tag) },shape=RoundedCornerShape(50),border=null,colors=chipColors)
             }
             if (kind==Section.TV) item {
-                FilterChip(mode==Mode.EXPLORE && options.region=="英国",
-                    { tick(); begin(Facets(region="英国",order=Order.POPULAR)) },label={ Text("英剧") },shape=RoundedCornerShape(50))
+                FilterChip(mode==Mode.EXPLORE && options.region=="英国" && !options.rare,
+                    { tick(); begin(Facets(region="英国",order=Order.POPULAR)) },label={ Text("英剧") },shape=RoundedCornerShape(50),border=null,colors=chipColors)
             }
         }
     }
@@ -125,12 +127,10 @@ internal fun ExploreGrid(state:Discovery, overview:Overview,select:(Title)->Unit
         loading=false
     }
     val rows=remember(options,raw.rows) { options.applyTo(raw.rows,false) }
-    var edit by remember { mutableStateOf(false) }
-    if (edit) FilterSheet(kind,options,{edit=false}) { edit=false;begin(it) }
     LazyVerticalGrid(GridCells.Fixed(3),state=grid,contentPadding=PaddingValues(16.dp),
         horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item(span={ GridItemSpan(maxLineSpan) }) {
-            Surface(onClick={edit=true},shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.secondaryContainer) {
+            Surface(onClick={editing=true},shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.secondaryContainer) {
                 Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(options.label.ifBlank { "全部"+kind.title },style=MaterialTheme.typography.titleMedium)

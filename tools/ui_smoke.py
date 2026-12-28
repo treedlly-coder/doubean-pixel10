@@ -33,6 +33,9 @@ def find(label, tap=False):
             continue
         for node in root.iter('node'):
             if label in [(node.get(k) or '').strip() for k in ('text','content-desc')]:
+                if tap=='position':
+                    x,y,r,b=map(int,re.findall('[0-9]+',node.get('bounds')))
+                    return (y+b)//2
                 if tap:
                     x,y,r,b=map(int,re.findall('[0-9]+',node.get('bounds')))
                     mid=((x+r)//2,(y+b)//2)
@@ -148,6 +151,14 @@ find('电视剧测试1')
 screen('shows')
 find('图书',True)
 find('新书速递')
+chip_y=find('新书速递','position')
+adb('shell','input','swipe',715,chip_y,68,chip_y,160)
+find('文学',True)
+find('探索条目1')
+find('文学')
+screen('chip-position')
+adb('shell','input','keyevent','4')
+find('文学')
 find('我的',True)
 find('最近标记')
 screen('library')
@@ -163,3 +174,16 @@ adb('shell','input','keyevent','4')
 find('设置',True)
 find('跟随系统壁纸取色')
 screen('settings')
+
+# Capture a large-font pass in the isolated emulator after the normal flow.
+adb('shell','settings','put','system','font_scale','1.55')
+try:
+    adb('shell','am','force-stop','com.github.bumblebee202111.doubean.pixel10.test')
+    adb('shell','am','start','-W','-n','com.github.bumblebee202111.doubean.pixel10.test/com.github.bumblebee202111.doubean.MainActivity')
+    find('今日推荐')
+    screen('book-large')
+    find('电影',True)
+    find('电影测试1')
+    screen('cinema-large')
+finally:
+    adb('shell','settings','put','system','font_scale','1.0')

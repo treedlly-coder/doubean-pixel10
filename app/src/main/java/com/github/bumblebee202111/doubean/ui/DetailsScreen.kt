@@ -131,7 +131,7 @@ internal fun DetailsScreen(
         }
     }
     val rating = rememberRatingPanel(subject, active, visible, open, verified, saved, tint, overview)
-    var expanded by remember(subject) { mutableStateOf(false) }
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable(subject.page) { mutableStateOf(false) }
     var overflow by remember(subject) { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize().graphicsLayer { scaleX = scale.value; scaleY = scale.value }) {
         val barColor=if (!collapsed && pager.currentPage==0 && review==null) background else colors.surface

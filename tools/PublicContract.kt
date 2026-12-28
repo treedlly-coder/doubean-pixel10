@@ -24,6 +24,12 @@ class PublicContract {
             if (section==Section.BOOK) check(info.contents.isNotBlank() && info.authorIntro.isNotBlank())
             println("LIVE OK details $section facts="+info.facts.size+" backdrop="+(info.backdrop!=null))
             delay(1000)
+            if (section!=Section.BOOK) {
+                val still=DetailsSource.featureStill(title)
+                check(still==info.backdrop)
+                println("LIVE OK featureStill "+section+" available="+(still!=null))
+                delay(1100)
+            }
             val comments=Comments.load(title,0)
             val recent=Comments.filtered(comments.rows,0,true)
             check(recent.isNotEmpty() && recent.zipWithNext().all { it.first.time>=it.second.time })

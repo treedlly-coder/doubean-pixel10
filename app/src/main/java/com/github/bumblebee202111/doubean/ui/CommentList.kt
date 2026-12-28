@@ -84,8 +84,8 @@ internal fun rememberCommentList(
                         shape=MaterialTheme.shapes.large) {
                         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                             Text(review.heading,style=MaterialTheme.typography.titleMedium)
-                            Text(listOfNotNull(review.author.takeIf { it.isNotBlank() },if (review.spoiler) "可能含剧透" else null).joinToString(" · "),
-                                style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
+                            val meta=listOfNotNull(review.author.takeIf { it.isNotBlank() },if (review.spoiler) "可能含剧透" else null).joinToString(" · ")
+                            if (meta.isNotEmpty()) Text(meta,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
