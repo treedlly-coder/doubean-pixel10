@@ -18,9 +18,9 @@ patch(base/'data/Catalog.kt', 'object Catalog {', '''object Catalog {
             "2026 / 美国 / 动作 历史 奇幻 冒险 / 克里斯托弗",score = "8.6", votes = 625042)
     }
 ''')
-patch(base/'data/Catalog.kt','suspend fun fetch(section: Section, query: String) = withContext(Dispatchers.IO) {',
-      '''suspend fun fetch(section: Section, query: String) = samples(section)
-    private suspend fun original(section: Section, query: String) = withContext(Dispatchers.IO) {''')
+patch(base/'data/Catalog.kt','suspend fun landing(section: Section) = withContext(Dispatchers.IO) {',
+      '''suspend fun landing(section: Section) = samples(section)
+    private suspend fun original(section: Section) = withContext(Dispatchers.IO) {''')
 patch(base/'data/Details.kt', '        val type = item.section.name.lowercase()', '''        return Details("8.6", "海上的风浪逐渐平息，人们终于看见了家乡的灯火。".repeat(8),
             listOf("类型  冒险"), emptyList(), emptyList(), votes = 625042,
             distribution = listOf(0.014,0.026,0.113,0.365,0.482),
@@ -40,3 +40,8 @@ patch(base/'feature/login/AccountPage.kt','    val respond by rememberUpdatedSta
     return
     val respond by rememberUpdatedState(result)''')
 patch(base/'ui/Shelf.kt','prefs.getBoolean("verified", false)','true')
+
+patch(base/'data/SubjectSearch.kt','        val raw = if (query.any', '''        val section = if (books) Section.BOOK else Section.TV
+        val rows = Catalog.samples(section).map { it.copy(title = query + it.title) }
+        return@withContext if (start == 0) SearchBatch(rows.take(2),2) else SearchBatch(rows.drop(2))
+        val raw = if (query.any''')

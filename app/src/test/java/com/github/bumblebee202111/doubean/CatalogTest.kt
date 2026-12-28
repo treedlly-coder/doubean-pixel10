@@ -36,7 +36,7 @@ class CatalogTest {
         assertTrue(Catalog.suggestions(Section.BOOK, json).isEmpty())
     }
     @Test fun queryEncoding() {
-        assertTrue(Section.BOOK.searchPage("a&b").endsWith("a%26b"))
+        assertTrue(com.github.bumblebee202111.doubean.data.SubjectSearch.url(true,"a&b",0).contains("q=a%26b&"))
     }
     @Test fun parsesDetailsWithoutReviews() {
         val subject = Title("10", "示例", null, "", Section.BOOK)

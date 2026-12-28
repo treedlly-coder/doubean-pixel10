@@ -27,11 +27,11 @@ internal fun Featured(rows: List<Title>, state: PagerState, select: (Title) -> U
         HorizontalPager(state, Modifier.fillMaxSize()) { index ->
             val item = rows.getOrNull(index) ?: return@HorizontalPager
             Box(Modifier.fillMaxSize().clickable { select(item) }) {
-                Artwork(item, null, Modifier.fillMaxSize(), ContentScale.Crop)
+                Artwork(item, null, LocalTransition.current(item.page,Modifier.fillMaxSize()), ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                     listOf(Color.Transparent, Color.Black.copy(alpha = .14f), Color.Black.copy(alpha = .83f)))))
                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp)) {
-                    Text(item.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+                    Text(item.title, LocalTransition.current(item.page+"#title",Modifier), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
                         maxLines = 2, overflow = TextOverflow.Ellipsis, color = Color.White)
                     Row(Modifier.fillMaxWidth(.63f), verticalAlignment = Alignment.CenterVertically) {
                         if (item.score.isNotBlank()) Icon(Icons.Rounded.Star, null, Modifier.size(19.dp), tint = Color(0xFFFFCA58))

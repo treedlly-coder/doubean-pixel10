@@ -16,7 +16,7 @@ data class Details(
     val comments: List<String>, val reviews: List<Review>, val artwork: List<String> = emptyList(), val votes: Int = 0,
     val cast: List<Credit> = emptyList(),
     val distribution: List<Double> = emptyList(),
-    val authorIntro: String = "", val contents: String = "", val related: List<Title> = emptyList()
+    val authorIntro: String = "", val contents: String = "", val related: List<Title> = emptyList(), val retryAfter:Long = 0L
 )
 
 internal object DetailsSource {
@@ -30,7 +30,7 @@ internal object DetailsSource {
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (e: Exception) {
-            if (e is CatalogHttp && e.status == 429) throw e
+            if (e is SiteCheck || e is CatalogHttp && e.status in listOf(403,429)) throw e
             null
         }
         mobile?.let { first ->
@@ -42,7 +42,7 @@ internal object DetailsSource {
                     }
                 } catch (cancel: CancellationException) { throw cancel }
                   catch (e: Exception) {
-                      if (e is CatalogHttp && e.status in listOf(403,429)) return first
+                      if (e is SiteCheck || e is CatalogHttp && e.status in listOf(403,429)) return first.copy(retryAfter=android.os.SystemClock.elapsedRealtime()+30000)
                       emptyList()
                   }
                 if (chart.isNotEmpty()) {
@@ -61,7 +61,8 @@ internal object DetailsSource {
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (e: Exception) {
-            return current ?: throw e
+            if (current == null) throw e
+            return current.copy(retryAfter=android.os.SystemClock.elapsedRealtime()+30000)
         }
         return current?.copy(
             distribution = current.distribution.ifEmpty { web.distribution },

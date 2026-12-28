@@ -34,7 +34,7 @@ internal fun StarChart(parts: List<Double>) {
                 Box(Modifier.weight(1f).height(9.dp).clip(CircleShape).background(colors.surfaceContainerHighest)) {
                     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                         val radius = size.height / 2
-                        drawRoundRect(Color(0xFFF2B630), size = size.copy(width = size.width * fraction.toFloat() * growth.value),
+                        drawRoundRect(Color(0xFFF2B630), size = size.copy(width = size.width * fraction.toFloat() * (growth.value*1.28f-(5-star)*.07f).coerceIn(0f,1f)),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius))
                     }
                 }

@@ -4,7 +4,9 @@ import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.*
+import androidx.compose.animation.core.*
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -42,21 +44,78 @@ internal fun PosterViewer(item: Title, close: () -> Unit) {
     BackHandler(onBack = close)
     var scale by remember { mutableFloatStateOf(1f) }
     var shift by remember { mutableStateOf(Offset.Zero) }
-    Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()
+    val scope = rememberCoroutineScope()
+    var drop by remember { mutableFloatStateOf(0f) }
+    var motion by remember { mutableStateOf<Job?>(null) }
+    val entrance = remember { Animatable(.88f) }
+    LaunchedEffect(Unit) { entrance.animateTo(1f,spring(.82f,500f)) }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().graphicsLayer {
+        alpha = (1f - drop/size.height.coerceAtLeast(1f)).coerceIn(.25f,1f)
+    }.background(Color.Black).safeDrawingPadding()
         .pointerInput(item.page) {
-            detectTransformGestures { _, pan, zoom, _ ->
-                scale = (scale * zoom).coerceIn(1f, 4f)
-                val dx = (scale - 1f) * size.width / 2f
-                val dy = (scale - 1f) * size.height / 2f
-                shift = Offset((shift.x + pan.x).coerceIn(-dx, dx), (shift.y + pan.y).coerceIn(-dy, dy))
+            detectTapGestures(onDoubleTap = { pos ->
+                motion?.cancel()
+                val start = scale
+                val origin = shift
+                val target = if (start > 1f) 1f else 2.5f
+                val focus = pos - Offset(size.width*.5f,size.height*.5f)
+                val end = focus * (1f-target)
+                motion = scope.launch {
+                    animate(0f,1f,animationSpec=tween(210)) { t,_ ->
+                        scale = start + (target-start)*t
+                        shift = origin + (end-origin)*t
+                        drop = 0f
+                    }
+                }
+            })
+        }
+        .pointerInput(item.page) {
+            awaitEachGesture {
+                val first = awaitFirstDown(requireUnconsumed=false)
+                motion?.cancel()
+                val speed = VelocityTracker()
+                speed.addPosition(first.uptimeMillis,first.position)
+                var multi = false
+                var moved = false
+                do {
+                    val event = awaitPointerEvent()
+                    val touch = event.changes.first()
+                    speed.addPosition(touch.uptimeMillis,touch.position)
+                    multi = multi || event.changes.size > 1
+                    if (multi || (touch.position-first.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                    if (moved) {
+                        val pan = event.calculatePan()
+                        val old = scale
+                        scale = (old * event.calculateZoom()).coerceIn(1f,5f)
+                        if (!multi && scale == 1f) {
+                            drop = (drop+pan.y).coerceAtLeast(0f)
+                        } else {
+                            drop = 0f
+                            val center = event.calculateCentroid(useCurrent=false)
+                            if (center != Offset.Unspecified) {
+                                val focus = center - Offset(size.width*.5f,size.height*.5f)
+                                val proposed = (shift-focus)*(scale/old)+focus+pan
+                                val dx = (scale-1f)*size.width/2f
+                                val dy = (scale-1f)*size.height/2f
+                                shift = Offset(proposed.x.coerceIn(-dx,dx),proposed.y.coerceIn(-dy,dy))
+                            }
+                        }
+                        event.changes.forEach { it.consume() }
+                    }
+                } while (event.changes.any { it.pressed })
+                if (!multi && (drop > size.height*.20f || drop > 32.dp.toPx() && speed.calculateVelocity().y > 1100.dp.toPx())) {
+                    close()
+                } else if (drop>0f) motion = scope.launch {
+                    animate(drop,0f,animationSpec=spring(.84f,440f)) { v,_ -> drop=v.coerceAtLeast(0f) }
+                }
             }
         }) {
         Artwork(item, contentDescription = item.title,
             contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = scale * entrance.value
+                scaleY = scaleX
                 translationX = shift.x
-                translationY = shift.y
+                translationY = shift.y + drop
             })
         IconButton(onClick = close, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
             Icon(Icons.Rounded.Close, "关闭大图", tint = Color.White)

@@ -1,6 +1,5 @@
 package com.github.bumblebee202111.doubean.data
 
-import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -27,13 +26,8 @@ enum class Section(val title: String, val label: String, val site: String, val l
         TV -> "https://movie.douban.com/tv/"
         BOOK -> "https://book.douban.com/latest"
     }
-    fun searchPage(query: String): String {
-        val cat = if (this == BOOK) "1001" else "1002"
-        return "https://www.douban.com/search?cat=$cat&q=" + encode(query)
-    }
 }
 
-private fun encode(q: String): String = URLEncoder.encode(q, "UTF-8")
 data class Title(val id: String, val title: String, val image: String?, val note: String, val section: Section,
                  val subtitle: String = "", val alternatives: List<String> = emptyList(),
                  val score: String = "", val votes: Int = 0, val year: String = "") {
@@ -61,7 +55,7 @@ object Catalog {
     internal suspend fun get(url: String, referer: String): String =
         suspendCancellableCoroutine { result ->
             val call = client.newCall(Request.Builder().url(url).header("Referer", referer)
-                .header("User-Agent", "Doubean/0.22.0 (Android; public catalog)").build())
+                .header("User-Agent", "Doubean/0.23.0 (Android; public catalog)").build())
             result.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) { result.resumeWithException(e) }
@@ -80,37 +74,18 @@ object Catalog {
             })
         }
 
-    suspend fun fetch(section: Section, query: String) = withContext(Dispatchers.IO) {
-        val host = "https://${section.site}.douban.com"
-        when {
-            query.isNotEmpty() -> {
-                val normal = if (section == Section.BOOK && query.matches(Regex("[0-9Xx -]{10,23}")))
-                    query.replace("-", "").replace(" ", "") else query
-                val url = "https://m.douban.com/rexxar/api/v2/search?type=${section.name.lowercase()}&q=${encode(normal)}&count=24"
-                val results = try {
-                    searchResults(section, get(url, "https://m.douban.com/search/"))
-                } catch (e: Exception) {
-                    if (e is kotlinx.coroutines.CancellationException || e is SiteCheck ||
-                        (e is CatalogHttp && e.status in setOf(403,429))) throw e
-                    emptyList()
-                }
-                results.ifEmpty {
-                    suggestions(section, get("$host/j/subject_suggest?q=" + encode(normal), "$host/"))
-                }
-            }
-            else -> {
-                val path = section.name.lowercase()
-                val url = "https://m.douban.com/rexxar/api/v2/subject_collection/${section.listId}/items?start=0&count=36"
-                val titles = try {
-                    collection(section, get(url, "https://m.douban.com/$path/"))
-                } catch (e: Exception) {
-                    if (section != Section.BOOK || e is kotlinx.coroutines.CancellationException ||
-                        e is SiteCheck || (e is CatalogHttp && e.status in setOf(403, 429))) throw e
-                    emptyList()
-                }
-                if (section == Section.BOOK && titles.isEmpty()) books(get(section.browse, "$host/")) else titles
-            }
-        }.distinctBy { it.id }
+    suspend fun landing(section: Section) = withContext(Dispatchers.IO) {
+        val path = section.name.lowercase()
+        val url = "https://m.douban.com/rexxar/api/v2/subject_collection/${section.listId}/items?start=0&count=36"
+        val titles = try {
+            collection(section, get(url, "https://m.douban.com/$path/"))
+        } catch (e: Exception) {
+            if (section != Section.BOOK || e is kotlinx.coroutines.CancellationException ||
+                e is SiteCheck || (e is CatalogHttp && e.status in setOf(403,429))) throw e
+            emptyList()
+        }
+        (if (section == Section.BOOK && titles.isEmpty()) books(get(section.browse, "https://book.douban.com/"))
+            else titles).distinctBy { it.id }
     }
 
     private val idFormat = Regex("[0-9]{1,16}")
@@ -152,21 +127,8 @@ object Catalog {
         }
     }
 
-    internal fun searchResults(section: Section, raw: String): List<Title> {
-        val items = JSONObject(raw).optJSONObject("subjects")?.optJSONArray("items") ?: return emptyList()
-        val results = JSONArray()
-        for (i in 0 until minOf(items.length(),50)) {
-            val entry = items.optJSONObject(i) ?: continue
-            if (entry.field("layout") != "subject") continue
-            val row = entry.optJSONObject("target") ?: continue
-            val kind = entry.field("target_type").ifBlank { row.field("type") }
-            val uri = row.field("uri")
-            val fromUri = Regex("^douban://douban.com/(book|movie|tv)/").find(uri)?.groupValues?.get(1)
-            if ((fromUri ?: kind) != section.name.lowercase()) continue
-            results.put(row)
-        }
-        return collection(section,JSONObject().put("subject_collection_items",results).toString()).distinctBy { it.id }
-    }
+    internal fun searchResults(section: Section, raw: String): List<Title> =
+        SubjectSearch.parse(section == Section.BOOK,raw,0).rows.filter { it.section == section }
 
     internal fun suggestions(section: Section, raw: String): List<Title> = buildList {
         val array = JSONArray(raw)

@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -44,23 +45,38 @@ private fun AccountHelp(error: SessionProblem, site: String, url: String, open: 
     }
 }
 
+internal class PersonalState {
+    val grid = LazyGridState()
+    val desktop = mutableStateOf(false)
+    val start = mutableIntStateOf(0)
+    val refresh = mutableIntStateOf(0)
+    val next = mutableIntStateOf(0)
+    val records = mutableStateOf<List<Record>>(emptyList())
+    val error = mutableStateOf<SessionProblem?>(null)
+    val busy = mutableStateOf(true)
+    val owner = mutableStateOf("")
+    val compact = mutableStateOf(false)
+    val filtering = mutableStateOf(false)
+    val terms = mutableStateOf("")
+}
+
 @Composable
-internal fun PersonalShelf(
+internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier)->Unit,
     section: Section, status: String, change: (String) -> Unit, back: () -> Unit,
     open: (Page) -> Unit, select: (Title) -> Unit, visible: Boolean, checked: (RecordPage?, SessionProblem?) -> Unit
 ) {
     val book = section == Section.BOOK
-    var desktop by remember(section) { mutableStateOf(false) }
-    var start by remember(section,status) { mutableIntStateOf(0) }
-    var refresh by remember { mutableIntStateOf(0) }
-    var next by remember(section,status) { mutableIntStateOf(0) }
-    var records by remember(section,status) { mutableStateOf<List<Record>>(emptyList()) }
-    var error by remember(section,status) { mutableStateOf<SessionProblem?>(null) }
-    var busy by remember(section,status) { mutableStateOf(true) }
-    var owner by remember(section,status) { mutableStateOf("") }
-    var compact by rememberSaveable { mutableStateOf(false) }
-    var filtering by rememberSaveable(section) { mutableStateOf(false) }
-    var terms by rememberSaveable(section) { mutableStateOf("") }
+    var desktop by state.desktop
+    var start by state.start
+    var refresh by state.refresh
+    var next by state.next
+    var records by state.records
+    var error by state.error
+    var busy by state.busy
+    var owner by state.owner
+    var compact by state.compact
+    var filtering by state.filtering
+    var terms by state.terms
     val matches = remember(terms,records) {
         val query = terms.trim()
         records.filter { it.title.title.contains(query,true) || it.title.subtitle.contains(query,true) }
@@ -72,9 +88,7 @@ internal fun PersonalShelf(
         busy = true
         error = null
     }
-    LaunchedEffect(visible) {
-        if (!visible) { records = emptyList(); reload() }
-    }
+
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回我的") }
@@ -83,14 +97,14 @@ internal fun PersonalShelf(
                 Icon(if (filtering) Icons.Rounded.Close else Icons.Rounded.Search, if (filtering) "取消筛选" else "筛选记录")
             }
             IconButton(onClick = { compact = !compact }) {
-                Icon(if (compact) Icons.Rounded.ViewList else Icons.Rounded.GridView, if (compact) "列表显示" else "网格显示")
+                Icon(if (compact) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView, if (compact) "列表显示" else "网格显示")
             }
             IconButton(enabled = !busy, onClick = { reload() }) { Icon(Icons.Rounded.Refresh,"刷新记录") }
         }
         Segments(states.map { label(book,it) }, states.indexOf(status), Modifier.padding(vertical = 6.dp)) {
             change(states[it])
         }
-        if (filtering) OutlinedTextField(terms, { terms = it.take(120) }, singleLine = true,
+        if (filtering) OutlinedTextField(terms, { terms = it.take(120); state.grid.requestScrollToItem(0) }, singleLine = true,
             placeholder = { Text("在已加载的 " + records.size + " 条记录中筛选") }, modifier = Modifier.fillMaxWidth())
         if (busy && visible) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -126,7 +140,7 @@ internal fun PersonalShelf(
         if (matches.isEmpty() && records.isNotEmpty() && !busy)
             Text("已加载的记录中没有匹配项", Modifier.padding(vertical = 12.dp))
         key(section,status,terms) {
-            LazyVerticalGrid(GridCells.Fixed(if (compact) 3 else 1), Modifier.fillMaxSize(),
+            LazyVerticalGrid(GridCells.Fixed(if (compact) 3 else 1), Modifier.fillMaxSize(),state=state.grid,
                 contentPadding = PaddingValues(vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(matches,key = { it.title.page }) { record ->
@@ -134,11 +148,11 @@ internal fun PersonalShelf(
                     val tap = Modifier.fillMaxWidth().clickable { select(title) }
                     if (compact) {
                         Column(tap,verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Poster(title,Modifier.fillMaxWidth().aspectRatio(.70f))
+                            cover(title,Modifier.fillMaxWidth().aspectRatio(.70f))
                             PosterCaption(title.title,"", if (record.stars > 0) "我评 ★" + record.stars else "")
                         }
                     } else Row(tap,horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Poster(title, Modifier.width(74.dp).aspectRatio(.70f))
+                        cover(title, Modifier.width(74.dp).aspectRatio(.70f))
                         Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(title.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             if (record.stars > 0) Text("我评  " + "★".repeat(record.stars) + "☆".repeat(5-record.stars),
@@ -162,7 +176,7 @@ internal fun PersonalShelf(
 @Composable
 internal fun rememberRatingPanel(
     subject: Title, active: Boolean, visible: Boolean, open: (Page) -> Unit, verified: () -> Unit,
-    saved: (PersonalRating) -> Unit, tint: State<Color?>
+    saved: (PersonalRating) -> Unit, tint: State<Color?>, overview:Overview
 ): @Composable () -> Unit {
     val book = subject.section == Section.BOOK
     val context = LocalContext.current
@@ -190,6 +204,11 @@ internal fun rememberRatingPanel(
         try {
             val fresh = AccountData.read(context,subject)
             current = fresh
+            overview.observed(subject,fresh)
+            val interrupted = overview.pending.remove(subject.page)
+            if (interrupted != null) {
+                feedback = if (interrupted.matches(fresh)) "已核对，豆瓣已有相同记录" else "上次保存被中断，已重新读取豆瓣记录"
+            }
             verified()
             if (draft?.matches(fresh) == true) {
                 draft = null
@@ -229,6 +248,7 @@ internal fun rememberRatingPanel(
             confirmButton = {
                 if (!saving) Button(onClick = {
                     if (!saving && confirm) {
+                        overview.pending[subject.page] = pending
                         saving = true
                         confirm = false
                         error = null
@@ -236,6 +256,7 @@ internal fun rememberRatingPanel(
                         scope.launch {
                             try {
                                 current = AccountData.commit(context,subject,existing,pending)
+                                overview.pending.remove(subject.page)
                                 current?.let(saved)
                                 draft = null
                                 feedback = "已同步到豆瓣"
@@ -243,6 +264,7 @@ internal fun rememberRatingPanel(
                                 view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                             } catch (cancel: CancellationException) { throw cancel }
                               catch (e: SessionProblem) {
+                                  overview.pending.remove(subject.page)
                                   current = null
                                   error = e
                               }

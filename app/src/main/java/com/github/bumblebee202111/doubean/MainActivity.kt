@@ -14,10 +14,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false
         val prefs = getSharedPreferences("appearance", MODE_PRIVATE)
+        val model = androidx.lifecycle.ViewModelProvider(this)[com.github.bumblebee202111.doubean.ui.ShelfModel::class.java]
         setContent {
             var dynamic by remember { mutableStateOf(prefs.getBoolean("dynamic", false)) }
             DoubeanTheme(dynamicColor = dynamic) {
-                Shelf(dynamic) {
+                Shelf(model,dynamic) {
                     dynamic = it
                     prefs.edit().putBoolean("dynamic", it).apply()
                 }

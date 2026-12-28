@@ -1,6 +1,8 @@
 package com.github.bumblebee202111.doubean.ui
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.semantics.*
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -35,7 +37,7 @@ internal fun DetailsScreen(
     subject: Title, details: MutableMap<String, Details>, visible: Boolean,
     active: Boolean, verified: () -> Unit, saved: (com.github.bumblebee202111.doubean.feature.login.PersonalRating) -> Unit,
     related: (Title) -> Unit,
-    open: (Page) -> Unit, back: () -> Unit, cover: @Composable (Title, Modifier) -> Unit
+    open: (Page) -> Unit, back: () -> Unit, cover: @Composable (Title, Modifier) -> Unit, overview:Overview, seek:suspend (Float?)->Unit
 ) {
     var zoom by remember(subject) { mutableStateOf(false) }
     var review by remember(subject) { mutableStateOf<Review?>(null) }
@@ -59,17 +61,21 @@ internal fun DetailsScreen(
         }
     }
     PredictiveBackHandler(enabled = visible && !zoom) { events ->
+        val leaving = review == null && pager.currentPage == 0
         try {
-            events.collect { event -> scale.snapTo(1f - event.progress * 0.075f) }
+            events.collect { event ->
+                if (leaving) seek(event.progress) else scale.snapTo(1f - event.progress * .055f)
+            }
             exit()
         } catch (cancel: CancellationException) {
+            if (leaving) seek(null)
             throw cancel
         } finally {
             scope.launch { scale.animateTo(1f, spring()) }
         }
     }
-    LaunchedEffect(subject, retry) {
-        if (result != null) return@LaunchedEffect
+    LaunchedEffect(subject, retry, visible) {
+        if (!visible || finished) return@LaunchedEffect
         problem = null
         try {
             val detail = DetailsSource.load(subject) { result = it }
@@ -93,7 +99,7 @@ internal fun DetailsScreen(
         subject.copy(image = urls.firstOrNull(), alternatives = urls.drop(1))
     }
     val tint = remember(displayed.image) { mutableStateOf<Color?>(null) }
-    val rating = rememberRatingPanel(subject, active, visible, open, verified, saved, tint)
+    val rating = rememberRatingPanel(subject, active, visible, open, verified, saved, tint, overview)
     var expanded by remember(subject) { mutableStateOf(false) }
     var overflow by remember(subject) { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize().graphicsLayer { scaleX = scale.value; scaleY = scale.value }) {
@@ -129,11 +135,11 @@ internal fun DetailsScreen(
                                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                                     CompositionLocalProvider(LocalPosterTint provides tint) {
                                         cover(displayed, Modifier.fillMaxWidth(.39f).aspectRatio(.7f)
-                                            .clickable(enabled = displayed.image != null, onClickLabel = "查看大图") { zoom = true })
+                                            .semantics { contentDescription = "查看大图" }.clickable(enabled = displayed.image != null, onClickLabel = "查看大图") { zoom = true })
                                     }
                                     Column(Modifier.weight(1f).align(Alignment.CenterVertically),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Text(subject.title, style = MaterialTheme.typography.headlineSmall)
+                                        Text(subject.title, LocalTransition.current(subject.page+"#title",Modifier), style = MaterialTheme.typography.headlineSmall)
                                         val line = subject.subtitle.ifBlank { subject.note.takeUnless { it.startsWith("★") }.orEmpty() }
                                         if (line.isNotBlank()) Text(line, maxLines = 3, overflow = TextOverflow.Ellipsis,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
@@ -146,6 +152,16 @@ internal fun DetailsScreen(
                             if (parts.size == 5) item(key = "distribution") { StarChart(parts) }
                             item(key = "ratings") { rating() }
                             val data = result
+                            if (data != null && data.retryAfter > 0L) item(key="retryDetails") {
+                                var ready by remember(data.retryAfter) { mutableStateOf(false) }
+                                LaunchedEffect(data.retryAfter) {
+                                    kotlinx.coroutines.delay((data.retryAfter-android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0))
+                                    ready = true
+                                }
+                                TextButton(enabled=ready && (finished || problem!=null),onClick={ finished=false; retry++ }) {
+                                    Text(if (ready) "重新加载缺失资料" else "部分资料暂不可用，请稍后重试")
+                                }
+                            }
                             if (data == null) item {
                                 if (problem != null) {
                                     Text(problem.orEmpty())
@@ -158,7 +174,7 @@ internal fun DetailsScreen(
                                 if (data.description.isNotEmpty()) item {
                                     Text("简介", style = MaterialTheme.typography.titleLarge)
                                     Spacer(Modifier.height(8.dp))
-                                    Text(data.description, style = MaterialTheme.typography.bodyLarge,
+                                    Text(data.description, Modifier.animateContentSize(), style = MaterialTheme.typography.bodyLarge,
                                         maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
                                         onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow })
                                     if (expanded || overflow) TextButton(onClick = { expanded = !expanded }) {
@@ -203,7 +219,7 @@ internal fun DetailsScreen(
                                             style = MaterialTheme.typography.bodyMedium)
                                     }
                                 }
-                                if (finished) item(key = "more") {
+                                if (finished && data.retryAfter == 0L && visible) item(key = "more") {
                                     RelatedTitles(subject, data, details, related)
                                 }
                             }
@@ -239,7 +255,7 @@ private fun Article(subject: Title, review: Review) {
 @Composable
 private fun ExtraText(heading: String, body: String) {
     var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    Column {
+    Column(Modifier.animateContentSize()) {
         Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(heading, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
@@ -267,7 +283,7 @@ private fun RelatedTitles(subject: Title, data: Details, cache: MutableMap<Strin
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
             items(rows, key = { it.page }) { row ->
                 Column(Modifier.width(106.dp).clickable { select(row) }) {
-                    Poster(row,Modifier.fillMaxWidth().aspectRatio(.68f))
+                    Poster(row,LocalTransition.current(row.page,Modifier.fillMaxWidth().aspectRatio(.68f)))
                     PosterCaption(row.title,row.score,row.note)
                 }
             }

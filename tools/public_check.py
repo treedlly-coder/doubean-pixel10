@@ -25,13 +25,16 @@ def obj(body):
 
 import time
 base = "https://m.douban.com/rexxar/api/v2/"
-for kind,q,start in [('movie','绝命毒师',0),('movie','三体',0),('movie','三体',15),('book','9787536692930',0),('movie','克里斯托弗·诺兰',0),('movie','张曼玉',0),('book','惨败',0),('movie','Breaking Bad',0),('book','三体',0)]:
-    time.sleep(.8)
-    result=obj(get(kind+" "+str(start),base+'search/subjects?type='+kind+'&q='+parse.quote(q)+'&start='+str(start)+'&count=15','https://m.douban.com/search/'))
-    if blocked:break
-    rows=result.get("subjects",{})
-    items=rows.get('items',[])
-    print('ROWS',kind,start,len(items),rows.get("total"),result.get("banned"),[(x.get('target_type'),(x.get('target') or {}).get('title')) for x in items[:10]])
-    if items:
-        t=items[0]['target']
-        print('SAMPLE',[(k,str(t.get(k))[:88]) for k in ['uri','card_subtitle','abstract','rating','year']])
+seen = set()
+for kind,q,start,expect in [('book','三体',0,'book'),('book','三体',15,'book'),('movie','三体',0,'tv'),('movie','三体',15,None),('book','9787536692930',0,'book'),('movie','Breaking Bad',0,'tv')]:
+    time.sleep(1)
+    raw = get(kind+" "+str(start),base+'search/subjects?type='+kind+'&q='+parse.quote(q)+'&start='+str(start)+'&count=15','https://m.douban.com/search/')
+    assert raw and not blocked, 'Public data unavailable or restricted'
+    rows = obj(raw)['subjects']
+    assert rows.get('start',start)==start
+    items=rows['items']
+    found={(x.get('target_type'),str(x.get('target',{}).get('id'))) for x in items if x.get('layout')=='subject'}
+    assert found and (not expect or any(k==expect for k,_ in found))
+    if start: assert found - seen
+    seen.update(found)
+    print('SEARCH OK',kind,start,len(found),rows.get('total'),sorted({str(k) for k,_ in found}))

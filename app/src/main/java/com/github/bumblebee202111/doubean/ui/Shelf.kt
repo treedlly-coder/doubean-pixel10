@@ -4,6 +4,8 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.ui.res.stringResource
 import com.github.bumblebee202111.doubean.R
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.*
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.fadeIn
@@ -42,23 +44,41 @@ import com.github.bumblebee202111.doubean.feature.login.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-private data class ListKey(val section: Section, val query: String, val lane: Int = 0)
+internal data class ListKey(val section: Section, val lane: Int = 0)
 private data class Feed(val titles: List<Title> = emptyList(), val loading: Boolean = false,
-    val error: Boolean = false)
+    val error: String? = null)
+
+internal class ShelfModel : androidx.lifecycle.ViewModel() {
+    val parents = mutableStateListOf<Title>()
+    var selected by mutableStateOf<Title?>(null)
+    var session: SearchSession? = null
+    val details = linkedMapOf<String, Details>()
+    val overview = Overview()
+    val cache = mutableStateMapOf<ListKey,List<Title>>()
+    val offsets = mutableMapOf<ListKey,Int>()
+}
+
+internal val LocalTransition = staticCompositionLocalOf<@Composable (String,Modifier)->Modifier> { { _,m -> m } }
+
+@Composable
+private fun NavSymbol(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, chosen: Boolean) {
+    val size = animateFloatAsState(if (chosen) 1.12f else .95f,spring(.58f,480f),label="导航回弹")
+    Icon(icon,label,Modifier.graphicsLayer { scaleX = size.value; scaleY = size.value })
+}
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun Shelf(dynamic: Boolean, palette: (Boolean) -> Unit) {
+internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var section by rememberSaveable { mutableStateOf(Section.BOOK) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var focusOnEntry by remember { mutableStateOf(false) }
-    val parents = remember { mutableStateListOf<Title>() }
+    val parents = model.parents
     var terms by rememberSaveable { mutableStateOf("") }
-    var selected by remember { mutableStateOf<Title?>(null) }
+    var selected by model::selected
     var library by rememberSaveable { mutableStateOf<Section?>(null) }
     var status by rememberSaveable { mutableStateOf("collect") }
-    val details = remember { linkedMapOf<String, Details>() }
+    val details = model.details
     var page by remember { mutableStateOf<Page?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("account_state", 0) }
@@ -66,7 +86,7 @@ fun Shelf(dynamic: Boolean, palette: (Boolean) -> Unit) {
         mutableStateOf(if (prefs.getBoolean("verified", false)) AccountState.ACTIVE else AccountState.UNKNOWN)
     }
     val recordState = remember { mutableStateMapOf<Section, String>() }
-    val overview = remember { Overview() }
+    val overview = model.overview
     var verifyRecords by remember { mutableStateOf(false) }
     var sessionVerified by remember { mutableStateOf(false) }
     val updateAccount: (AccountState) -> Unit = { state ->
@@ -121,14 +141,19 @@ fun Shelf(dynamic: Boolean, palette: (Boolean) -> Unit) {
             page = next
         }
     }
-    val cache = remember { mutableStateMapOf<ListKey, List<Title>>() }
+    val cache = model.cache
     val history = remember { lazy { SearchHistory(context.applicationContext) } }
     val lanes = Section.entries.map { rememberSaveable { mutableIntStateOf(0) } }
     val sections = rememberPagerState(initialPage = section.ordinal) { Section.entries.size }
-    val slides = Section.entries.map { kind -> rememberPagerState { cache[ListKey(kind, "")]?.count { t -> t.image != null }?.coerceIn(0,4) ?: 0 } }
+    val slides = Section.entries.map { kind -> rememberPagerState { cache[ListKey(kind)]?.count { t -> t.image != null }?.coerceIn(0,4) ?: 0 } }
     val scope = rememberCoroutineScope()
     val grids = Section.entries.map { rememberLazyGridState() }
-    val searchGrid = rememberLazyGridState()
+    val query = remember(terms) { SubjectSearch.normalize(terms) }
+    val session = remember(query) {
+        if (query.isBlank()) null else model.session?.takeIf { it.query == query } ?: SearchSession(query)
+    }
+    SideEffect { model.session = session }
+    if (session != null) key(session) { session.Load() }
     val labels = listOf("发现", "我的")
     val icons = listOf(Icons.Rounded.Explore, Icons.Rounded.Person)
     val focus = LocalFocusManager.current
@@ -137,7 +162,7 @@ fun Shelf(dynamic: Boolean, palette: (Boolean) -> Unit) {
         searching = false
         focusOnEntry = false
         terms = ""
-        cache.keys.filter { it.query.isNotEmpty() }.forEach { cache.remove(it) }
+
     }
     BackHandler(enabled = page == null && selected == null && (searching || tab != 0)) {
         when {
@@ -149,17 +174,19 @@ fun Shelf(dynamic: Boolean, palette: (Boolean) -> Unit) {
     Surface(Modifier.fillMaxSize()) {
         SharedTransitionLayout {
             val shared = this
-            AnimatedContent(targetState = selected,
-                transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "海报与详情") { item ->
+            val seek = remember { SeekableTransitionState(selected) }
+            val transition = rememberTransition(seek,label="海报与详情")
+            LaunchedEffect(selected) {
+                if (seek.currentState != selected || seek.targetState != selected) seek.animateTo(selected)
+            }
+            transition.AnimatedContent(
+                transitionSpec = { fadeIn() togetherWith fadeOut() }) { item ->
                 val animation = this
-                val cover: @Composable (Title, Modifier) -> Unit = { row, modifier ->
-                    with(shared) {
-                        Poster(row, modifier.sharedElement(
-                            rememberSharedContentState(key = row.page),
-                            animatedVisibilityScope = animation
-                        ))
-                    }
+                val transform: @Composable (String, Modifier) -> Modifier = { id, m ->
+                    with(shared) { m.sharedElement(rememberSharedContentState(id),animation) }
                 }
+                val cover: @Composable (Title, Modifier) -> Unit = { row, m -> Poster(row,transform(row.page,m)) }
+                CompositionLocalProvider(LocalTransition provides transform) {
                 if (item != null) {
                     DetailsScreen(item, details, page == null && selected == item,
                         account == AccountState.ACTIVE, { updateAccount(AccountState.ACTIVE) },
@@ -172,7 +199,13 @@ fun Shelf(dynamic: Boolean, palette: (Boolean) -> Unit) {
                             }
                         }, open, back = {
                             selected = if (parents.isEmpty()) null else parents.removeAt(parents.lastIndex)
-                        }, cover = cover)
+                        }, cover = cover, overview = overview, seek = { progress ->
+                            if (progress == null) {
+                                scope.launch { if (selected == item) seek.animateTo(item) }
+                            } else if (selected == item && seek.currentState == item) {
+                                seek.seekTo(progress.coerceIn(0f,.999f),parents.lastOrNull())
+                            }
+                        })
                 } else {
                     Scaffold(bottomBar = {
                         if (!searching) NavigationBar(containerColor = lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primaryContainer, .33f)) {
@@ -184,7 +217,7 @@ fun Shelf(dynamic: Boolean, palette: (Boolean) -> Unit) {
                                         library = null
                                         tab = i
                                     }
-                                }, icon = { Icon(icons[i], title) },
+                                }, icon = { NavSymbol(icons[i],title,tab == i) },
                                     colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.secondaryContainer))
                             }
                         }
@@ -192,7 +225,7 @@ fun Shelf(dynamic: Boolean, palette: (Boolean) -> Unit) {
                         Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
                             val currentShelf = library
                             if (tab == 1 && currentShelf != null) {
-                                PersonalShelf(currentShelf, status, { status = it }, { library = null }, open,
+                                PersonalShelf(overview.personal.getOrPut(currentShelf to status) { PersonalState() },cover,currentShelf, status, { status = it }, { library = null }, open,
                                     { selected = it }, page == null && selected == null) { result, issue ->
                                     result?.let { overview.accept(currentShelf, it) }
                                     recordResult(currentShelf,issue)
@@ -203,22 +236,22 @@ fun Shelf(dynamic: Boolean, palette: (Boolean) -> Unit) {
                                     { selected = it }, cover, dynamic, palette,
                                     { overview.clear(); overview.requested = true; recordState.clear()
                                         checkType = Section.BOOK; verifyRecords = true }) {
+                                    history.value.replace(emptyList())
                                     updateAccount(AccountState.SIGNED_OUT)
                                 }
                             } else {
-                                FindBar(section, searching, terms, { terms = it }, focusOnEntry, { focusOnEntry = false },
+                                FindBar(searching, terms, { terms = it }, focusOnEntry, { focusOnEntry = false },
                                     { if (searching) exitSearch() else { searching = true; focusOnEntry = true } },
                                     { history.value.store(terms) })
                                 if (!searching) LaunchedEffect(sections) {
                                     sections.scrollToPage(section.ordinal)
                                     snapshotFlow { sections.currentPage }.collect { section = Section.entries[it] }
                                 }
-                                Segments(Section.entries.map { it.title }, if (searching) section.ordinal else sections.currentPage,
+                                if (!searching) Segments(Section.entries.map { it.title }, sections.currentPage,
                                     Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { i ->
                                     if (section.ordinal != i) {
                                         view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
-                                        if (searching) section = Section.entries[i]
-                                        else scope.launch { sections.animateScrollToPage(i) }
+                                        scope.launch { sections.animateScrollToPage(i) }
                                     }
                                 }
                                 val pick: (Title) -> Unit = { row ->
@@ -227,11 +260,11 @@ fun Shelf(dynamic: Boolean, palette: (Boolean) -> Unit) {
                                     selected = row
                                 }
                                 if (searching) {
-                                    if (terms.isBlank()) HistoryList(history.value) {
+                                    if (session == null) HistoryList(history.value) {
                                         terms = it
                                         focus.clearFocus()
                                         history.value.store(it)
-                                    } else Browse(ListKey(section,terms.trim()), searchGrid, cache, open, pick, cover, overview)
+                                    } else SearchResults(session,pick,overview,cover)
                                 } else HorizontalPager(sections, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { index ->
                                     val type = Section.entries[index]
                                     val channels = remember(type) { type.channels }
@@ -249,7 +282,7 @@ fun Shelf(dynamic: Boolean, palette: (Boolean) -> Unit) {
                                                 }, label = { Text(channels[n].title) })
                                             }
                                         }
-                                        Browse(ListKey(type,"",lane), grids[index], cache, open, pick, cover, overview,
+                                        Browse(ListKey(type,lane), grids[index], cache, model.offsets, open, pick, cover, overview,
                                             if (lane == 0) slides[index] else null)
                                     }
                                 }
@@ -258,6 +291,7 @@ fun Shelf(dynamic: Boolean, palette: (Boolean) -> Unit) {
                     }
                 }
             }
+        }
         }
         if (verifyRecords && page == null && selected == null && tab == 1 && library == null) {
             val checking = checkType
@@ -299,39 +333,32 @@ internal fun Poster(row: Title, modifier: Modifier) {
 
 @Composable
 private fun Browse(
-    key: ListKey, grid: LazyGridState, cache: MutableMap<ListKey, List<Title>>,
+    key: ListKey, grid: LazyGridState, cache: MutableMap<ListKey, List<Title>>, offsets:MutableMap<ListKey,Int>,
     open: (Page) -> Unit, select: (Title) -> Unit, cover: @Composable (Title, Modifier) -> Unit, overview: Overview, slides: PagerState? = null
 ) {
-    val (section, query) = key
-    val search = query.isNotEmpty()
+    val section = key.section
     var refresh by remember(key) { mutableIntStateOf(0) }
     var feed by remember(key) {
         mutableStateOf(Feed(cache[key].orEmpty(), loading = true))
     }
     val context = androidx.compose.ui.platform.LocalContext.current
     val lane = remember(key) { section.channels[key.lane] }
-    val heading = if (search) {
-        if (section == Section.BOOK) "图书匹配" else "影视匹配"
-    } else when (lane.sort) {
+    val heading = when (lane.sort) {
         SortOrder.HIGH -> if (section == Section.TV) "热门剧集 · 8 分以上" else "Top250 · 8 分以上"
         SortOrder.NEW -> "热门剧集 · 按年份"
         else -> lane.title
     }
-    val target = if (search) section.searchPage(query) else if (key.lane == 0) section.browse else lane.link
+    val target = if (key.lane == 0) section.browse else lane.link
     var paging by remember(key) { mutableStateOf(false) }
-    var end by remember(key) { mutableStateOf(false) }
+    var end by remember(key) { mutableStateOf(offsets[key] == 250) }
     var pageError by remember(key) { mutableStateOf(false) }
     LaunchedEffect(key, refresh) {
         if (refresh == 0 && feed.titles.isNotEmpty()) {
             feed = feed.copy(loading = false)
             return@LaunchedEffect
         }
-        if (search) {
-            delay(350)
-            grid.scrollToItem(0)
-        }
-        feed = feed.copy(loading = true, error = false)
-        if (!search && key.lane == 0 && refresh == 0) {
+        feed = feed.copy(loading = true, error = null)
+        if (key.lane == 0 && refresh == 0) {
             val disk = ShelfCache.read(context,section)
             if (disk.isNotEmpty()) {
                 cache[key] = disk
@@ -340,28 +367,28 @@ private fun Browse(
         }
         try {
             val rows = when {
-                search -> Catalog.fetch(section,query)
-                key.lane == 0 -> Catalog.fetch(section,"")
-                else -> Catalog.channel(section,lane,0)
+                key.lane == 0 -> Catalog.landing(section)
+                else -> Catalog.channel(section,lane,0) { offsets[key] = it }
             }
             if (rows.isNotEmpty()) {
-                if (search) cache.keys.filter { it.query.isNotEmpty() }.forEach { cache.remove(it) }
                 cache[key] = rows
-            } else if (search) cache.remove(key)
-            feed = if (!search && rows.isEmpty()) feed.copy(loading = false, error = true) else Feed(rows)
+            }
+            feed = if (rows.isEmpty()) feed.copy(loading = false, error = "当前栏目暂无内容") else Feed(rows)
             end = rows.isEmpty()
             pageError = false
-            if (!search && key.lane == 0 && rows.isNotEmpty()) ShelfCache.put(context,section,rows)
+            if (key.lane == 0 && rows.isNotEmpty()) ShelfCache.put(context,section,rows)
         } catch (cancel: CancellationException) { throw cancel }
-          catch (_: Exception) { feed = feed.copy(loading = false, error = true) }
+          catch (e: Exception) { feed = feed.copy(loading = false, error = e.readMessage()) }
     }
     LaunchedEffect(key,paging) {
         if (!paging) return@LaunchedEffect
         try {
             val before = feed.titles
-            val page = Catalog.channel(section,lane,before.size)
+            val offset = offsets[key] ?: before.size
+            val page = Catalog.channel(section,lane,offset) { offsets[key] = it }
             val combined = (before + page).distinctBy { it.id }.take(250)
-            end = combined.size == before.size || combined.size == 250
+            end = combined.size == before.size || offsets[key] == 250
+            if (end) offsets[key] = 250
             cache[key] = combined
             feed = Feed(combined)
         } catch (cancel: CancellationException) { throw cancel }
@@ -370,7 +397,7 @@ private fun Browse(
     }
     val featured = remember(feed.titles) { feed.titles.filter { it.image != null }.take(4) }
     val entries = remember(feed.titles, key) {
-        if (search || key.lane != 0 || feed.titles.size < 8) lane.arrange(feed.titles) else feed.titles.filterNot { it in featured } + featured
+        if (key.lane != 0) lane.arrange(feed.titles) else feed.titles.filterNot { it in featured }
     }
     PullToRefreshBox(isRefreshing = feed.loading && refresh > 0, onRefresh = { if (!feed.loading && !paging) refresh++ },
         modifier = Modifier.fillMaxSize()) {
@@ -394,18 +421,12 @@ private fun Browse(
                         Text(heading, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                         IconButton(enabled = !feed.loading && !paging, onClick = { refresh++ }) { Icon(Icons.Rounded.Refresh, "刷新") }
                         IconButton(onClick = { open(Page(heading, target)) }) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowForward, if (search) "完整结果" else "更多")
+                            Icon(Icons.AutoMirrored.Rounded.ArrowForward, "更多")
                         }
                     }
-                    if (search && feed.loading && refresh == 0) Box(Modifier.fillMaxWidth().padding(16.dp),
-                        contentAlignment = Alignment.Center) { LoadingIndicator() }
-                    if (feed.error || (!feed.loading && feed.titles.isEmpty())) {
-                        Text(when {
-                            feed.error && feed.titles.isNotEmpty() -> "刷新失败，已保留上次的结果。"
-                            feed.error -> "暂时无法获取内容，请重试或打开豆瓣原页。"
-                            else -> "没有匹配的建议，可以查看完整结果。"
-                        })
-                        FilledTonalButton(onClick = { open(Page(heading, target)) }) { Text("打开豆瓣原页") }
+                    feed.error?.let { message ->
+                        Text(message)
+                        TextButton(onClick = { refresh++ }) { Text("重试") }
                     }
                 }
             }
@@ -420,10 +441,10 @@ private fun Browse(
                     PosterCaption(row.title, row.score, row.note)
                 }
             }
-            if (!search && entries.isEmpty() && feed.titles.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+            if (key.lane != 0 && entries.isEmpty() && feed.titles.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                 Text("当前没有符合条件的条目")
             }
-            if (!search && lane.ranked && !end && !feed.loading && !feed.error && feed.titles.size < 250) {
+            if (lane.ranked && !end && !feed.loading && feed.error == null && feed.titles.size < 250) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     if (paging) LinearProgressIndicator(Modifier.fillMaxWidth())
                     else TextButton(onClick = { pageError = false; paging = true }, modifier = Modifier.fillMaxWidth()) {
@@ -529,7 +550,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
             }) { Text(if (clearingImages) "正在清理…" else "清除图片缓存") }
             if (cacheMessage.isNotBlank()) Text(cacheMessage, style = MaterialTheme.typography.bodySmall)
             DisplayInfo()
-            Text("$appName  0.22.0", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
+            Text("$appName  0.23.0", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceVariant)
         }
     }

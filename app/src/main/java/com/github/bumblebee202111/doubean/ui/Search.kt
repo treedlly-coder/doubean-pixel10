@@ -43,13 +43,15 @@ internal class SearchHistory(context: Context) {
 }
 
 @Composable
-internal fun FindBar(section: Section, searching: Boolean, text: String, edit: (String)->Unit,
+internal fun FindBar(searching: Boolean, text: String, edit: (String)->Unit,
                      focusOnEntry: Boolean, focused: () -> Unit, toggle: () -> Unit, submit: () -> Unit) {
-    val hint = if (section == Section.BOOK) "搜索书名、作者或 ISBN" else "搜索${section.title}"
+    val hint = "搜索书影音、作者、演员或 ISBN"
+    val inset by androidx.compose.animation.core.animateDpAsState(if (searching) 8.dp else 16.dp,label="展开搜索")
+    val radius by androidx.compose.animation.core.animateDpAsState(if (searching) 18.dp else 28.dp,label="搜索圆角")
     val colors = MaterialTheme.colorScheme
-    val bar = Modifier.fillMaxWidth().padding(horizontal = 16.dp,vertical = 8.dp)
+    val bar = Modifier.fillMaxWidth().padding(horizontal = inset,vertical = 8.dp)
     if (!searching) {
-        Surface(onClick = toggle, modifier = bar, color = colors.surfaceContainerHigh, shape = CircleShape) {
+        Surface(onClick = toggle, modifier = bar, color = colors.surfaceContainerHigh, shape = RoundedCornerShape(radius)) {
             Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Search, "搜索", tint = colors.primary)
                 Text(hint,Modifier.padding(start = 12.dp), color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -60,7 +62,7 @@ internal fun FindBar(section: Section, searching: Boolean, text: String, edit: (
         val focus = LocalFocusManager.current
         LaunchedEffect(Unit) { if (focusOnEntry) { requester.requestFocus(); focused() } }
         TextField(value = text, onValueChange = { edit(it.take(120)) },
-            modifier = bar.focusRequester(requester), singleLine = true, shape = RoundedCornerShape(28.dp),
+            modifier = bar.focusRequester(requester), singleLine = true, shape = RoundedCornerShape(radius),
             colors = TextFieldDefaults.colors(focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                 unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
             placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },

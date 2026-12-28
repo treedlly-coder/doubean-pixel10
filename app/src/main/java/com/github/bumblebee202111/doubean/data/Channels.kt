@@ -29,13 +29,16 @@ internal val Section.channels: List<Channel> get() =
             Channel("国产剧","tv_domestic"), Channel("美剧","tv_american"),Channel("日剧","tv_japanese"),Channel("韩剧","tv_korean"))
     }
 
-internal suspend fun Catalog.channel(section: Section, lane: Channel, offset: Int): List<Title> {
+internal suspend fun Catalog.channel(section: Section, lane: Channel, offset: Int, advance: (Int)->Unit = {}): List<Title> {
     require(lane in section.channels && offset in 0..249)
-    if (lane.shelf == section.listId && offset == 0) return fetch(section,"")
+    if (lane.shelf == section.listId && offset == 0) return landing(section)
     val url = "https://m.douban.com/rexxar/api/v2/subject_collection/${lane.shelf}/items?start=$offset&count=${minOf(36,250-offset)}"
-    return withContext(Dispatchers.IO) {
-        collection(section, get(url, "https://m.douban.com/${section.name.lowercase()}/")).distinctBy { it.id }
+    val (rows,n) = withContext(Dispatchers.IO) {
+        val raw = get(url,"https://m.douban.com/${section.name.lowercase()}/")
+        collection(section,raw).distinctBy { it.id } to JSONObject(raw).getJSONArray("subject_collection_items").length()
     }
+    if (rows.isNotEmpty()) advance((offset+n).coerceAtMost(250))
+    return rows
 }
 
 internal suspend fun Catalog.related(subject: Title): List<Title> = withContext(Dispatchers.IO) {
