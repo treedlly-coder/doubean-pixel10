@@ -24,6 +24,9 @@ import kotlinx.coroutines.*
 
 internal enum class Mode { HOME, EXPLORE, YEAR }
 internal class Discovery(val kind:Section) {
+    val scenes=linkedMapOf<String,String?>()
+    var stopScenes=false
+    var editing by mutableStateOf(false)
     var mode by mutableStateOf(Mode.HOME)
     var options by mutableStateOf(Facets())
     var year by mutableIntStateOf(Annual.years.first())
@@ -46,40 +49,53 @@ internal class Discovery(val kind:Section) {
 
 @Composable
 internal fun DiscoveryBar(state:Discovery,channels:List<Channel>,lane:Int,choose:(Int)->Unit) = with(state) {
-    var sheet by remember { mutableStateOf(false) }
     val view=LocalView.current
-    val scroll=rememberLazyListState()
-    val scope=rememberCoroutineScope()
     fun tick() { view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK) }
-    Row(Modifier.fillMaxWidth().padding(start=14.dp),verticalAlignment=Alignment.CenterVertically) {
-        FilledTonalIconButton(onClick={ tick();sheet=true }) { Icon(Icons.Rounded.Tune,"分类筛选") }
-        LazyRow(state=scroll,contentPadding=PaddingValues(horizontal=8.dp),
-            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            item {
-                FilterChip(mode==Mode.HOME && lane==0,{ tick();mode=Mode.HOME;choose(0) },label={ Text(channels[0].title) })
+    val colors=MaterialTheme.colorScheme
+    val home=mode==Mode.HOME
+    Column(Modifier.fillMaxWidth().padding(horizontal=if(home) 0.dp else 16.dp)) {
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            FilledTonalButton(onClick={
+                tick()
+                if (mode==Mode.YEAR) mode=Mode.HOME else mode=Mode.YEAR
+            },modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp),
+                colors=ButtonDefaults.filledTonalButtonColors(containerColor=colors.tertiaryContainer,
+                    contentColor=colors.onTertiaryContainer)) {
+                Icon(Icons.Rounded.EmojiEvents,null,Modifier.size(19.dp))
+                Text(if (mode==Mode.YEAR) "  返回发现" else "  年度榜单",maxLines=1)
             }
-            item {
-                FilterChip(mode==Mode.YEAR,{ tick(); mode=Mode.YEAR },
-                    label={ Text("年度榜单") },leadingIcon={ Icon(Icons.Rounded.EmojiEvents,null,Modifier.size(17.dp)) })
+            FilledTonalButton(onClick={ tick(); editing=true },modifier=Modifier.weight(1f),
+                contentPadding=PaddingValues(8.dp)) {
+                Icon(Icons.Rounded.GridView,null,Modifier.size(19.dp))
+                Text("  分类探索",maxLines=1)
             }
-            item {
-                FilterChip(mode==Mode.EXPLORE && options.rare,{ tick(); begin(Facets(rare=true,order=Order.SCORE)) },
-                    label={ Text("冷门佳作") })
+        }
+        val high=channels.indexOfFirst { it.sort==SortOrder.HIGH }
+        val order=remember(channels) {
+            listOf(0,1,high,-1)+channels.indices.filter { it !in listOf(0,1,high) }
+        }
+        LazyRow(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+            items(order,key={ it }) { n ->
+                val rare=n<0
+                val active=if (rare) mode==Mode.EXPLORE && options.rare else home && lane==n
+                val label=if (rare) "冷门佳作" else channels[n].title
+                FilterChip(active,{
+                    tick()
+                    if (rare) begin(Facets(rare=true,order=Order.SCORE))
+                    else { mode=Mode.HOME; choose(n) }
+                },label={Text(label)},shape=RoundedCornerShape(50),border=null,
+                    colors=FilterChipDefaults.filterChipColors(containerColor=colors.surfaceContainerHigh,
+                        selectedContainerColor=colors.primary,selectedLabelColor=colors.onPrimary))
             }
             if (kind==Section.BOOK) items(listOf("历史","考古","文学")) { tag ->
                 FilterChip(mode==Mode.EXPLORE && options.topic==tag && !options.rare,
-                    { tick(); begin(Facets(topic=tag)) },label={ Text(tag) })
+                    { tick(); begin(Facets(topic=tag)) },label={ Text(tag) },shape=RoundedCornerShape(50))
             }
-            items(channels.size-1) { n ->
-                FilterChip(mode==Mode.HOME && lane==n+1,{ tick(); mode=Mode.HOME;choose(n+1) },
-                    label={ Text(channels[n+1].title) })
+            if (kind==Section.TV) item {
+                FilterChip(mode==Mode.EXPLORE && options.region=="英国",
+                    { tick(); begin(Facets(region="英国",order=Order.POPULAR)) },label={ Text("英剧") },shape=RoundedCornerShape(50))
             }
         }
-    }
-    if (sheet) FilterSheet(kind,if (mode==Mode.EXPLORE) options else Facets(),{sheet=false}) {
-        sheet=false
-        scope.launch { scroll.scrollToItem(0) }
-        begin(it)
     }
 }
 

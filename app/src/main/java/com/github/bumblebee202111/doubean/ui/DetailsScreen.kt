@@ -61,9 +61,10 @@ internal fun DetailsScreen(
     val scale = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(pageCount = { 2 })
+    val chartGrowth=remember(subject) { Animatable(0f) }
     val filters=remember(subject) { CommentFilters() }
     var sheet by remember(subject) { mutableStateOf<Boolean?>(null) }
-    val comments = rememberCommentList(subject, visible && pager.currentPage == 1, result, filters, { review = it }) {
+    val comments = rememberCommentList(subject, visible && pager.currentPage == 1, result, filters, !finished && problem==null, { review = it }) {
         open(Page("豆瓣短评", subject.page + "comments/"))
     }
     val exit: () -> Unit = {
@@ -167,7 +168,7 @@ internal fun DetailsScreen(
                     verticalAlignment = androidx.compose.ui.Alignment.Top) { index ->
                     if (index == 1) {
                         Column(Modifier.fillMaxSize()) {
-                            Box(Modifier.padding(horizontal=16.dp,vertical=6.dp)) { DetailSwitch(1,::tab) }
+                            Box(Modifier.padding(horizontal=16.dp,vertical=6.dp)) { DetailSwitch(pager,::tab) }
                             comments()
                         }
                     } else {
@@ -178,12 +179,12 @@ internal fun DetailsScreen(
                             }
                             stickyHeader(key="switch") {
                                 Box(Modifier.fillMaxWidth().background(colors.surface)
-                                    .padding(horizontal=16.dp,vertical=5.dp)) { DetailSwitch(0,::tab) }
+                                    .padding(horizontal=16.dp,vertical=5.dp)) { DetailSwitch(pager,::tab) }
                             }
                             item(key="distribution") {
                                 Box(Modifier.padding(horizontal=16.dp)) {
                                     RatingSummary(result?.score?.takeIf { it.isNotBlank() } ?: subject.score,
-                                        result?.votes?.takeIf { it>0 } ?: subject.votes,result?.distribution.orEmpty()) { star ->
+                                        result?.votes?.takeIf { it>0 } ?: subject.votes,result?.distribution.orEmpty(),chartGrowth) { star ->
                                         filters.filter(star)
                                         tab(1)
                                     }
@@ -201,7 +202,7 @@ internal fun DetailsScreen(
                                     Text(if (ready) "重新加载缺失资料" else "部分资料暂不可用，请稍后重试")
                                 }
                             }
-                            if (data == null) panel {
+                            if (data == null) panel(key="loading") {
                                 if (problem != null) {
                                     Text(problem.orEmpty())
                                     Row {
@@ -210,7 +211,7 @@ internal fun DetailsScreen(
                                     }
                                 } else LinearProgressIndicator(Modifier.fillMaxWidth())
                             } else {
-                                if (data.description.isNotEmpty()) panel {
+                                if (data.description.isNotEmpty()) panel(key="description") {
                                     Row(verticalAlignment=Alignment.CenterVertically) {
                                         Text(if (book) "内容简介" else "剧情简介",Modifier.weight(1f),
                                             style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
@@ -242,7 +243,7 @@ internal fun DetailsScreen(
                                         ExtraText("作者介绍",data.authorIntro)
                                     }
                                 }
-                                if (data.cast.isNotEmpty()) panel {
+                                if (data.cast.isNotEmpty()) panel(key="cast") {
                                     Text("演职员", style = MaterialTheme.typography.titleLarge)
                                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         contentPadding = PaddingValues(vertical = 10.dp)) {
@@ -266,7 +267,7 @@ internal fun DetailsScreen(
                                     data.cast.isNotEmpty() && (fact.startsWith("导演  ") || fact.startsWith("主演  ")) &&
                                         fact.substringAfter("  ").split(" / ").all { name -> data.cast.any { it.name == name } }
                                 }
-                                if (facts.isNotEmpty()) panel {
+                                if (facts.isNotEmpty()) panel(key="facts") {
                                     ExtraText(if (book) "出版信息" else "详细资料",facts.joinToString("\n"))
                                 }
                                 if (finished && !data.mobileRestricted) panel(key = "more") {

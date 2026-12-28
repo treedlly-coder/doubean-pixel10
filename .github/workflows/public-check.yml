@@ -1,7 +1,7 @@
 name: Public catalog checks
 on:
   push:
-    branches: ["pixel10/0.25"]
+    branches: ["pixel10/0.26"]
     paths: ["tools/public_check.py", "tools/PublicContract.kt", ".github/workflows/public-check.yml"]
   workflow_dispatch:
 permissions:

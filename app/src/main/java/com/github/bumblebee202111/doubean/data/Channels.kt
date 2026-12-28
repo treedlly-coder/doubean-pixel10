@@ -57,3 +57,10 @@ internal fun Catalog.parseRelated(subject: Title, rows: JSONArray): List<Title> 
         collectionTitle(section,obj)?.let { add(it) }
     }
 }.distinctBy { it.page }
+
+// Only remove titles that are actually displayed above the grid.
+internal fun showcase(section:Section,rows:List<Title>):List<Title> {
+    val available=rows.filter { it.image!=null }.distinctBy { it.page }
+    return if (section==Section.BOOK) available.sortedByDescending { it.score.isNotEmpty() }.take(3)
+        else available.take(4)
+}

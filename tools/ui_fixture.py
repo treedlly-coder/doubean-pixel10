@@ -15,7 +15,7 @@ patch(base/'data/Catalog.kt', 'object Catalog {', '''object Catalog {
     fun samples(section: Section) = (1..18).map { i ->
         val art = "android.resource://com.github.bumblebee202111.doubean.pixel10.test/${com.github.bumblebee202111.doubean.R.drawable.ic_launcher_foreground}"
         Title(i.toString(), section.title + "测试" + i, art, "", section,
-            "2026 / 美国 / 动作 历史 奇幻 冒险 / 克里斯托弗",score = "8.6", votes = 625042)
+            if(section==Section.BOOK) "李明 / 2026 / 测试出版社" else "2026 / 美国 / 动作 历史 奇幻 冒险 / 克里斯托弗",score = "8.6", votes = 625042)
     }
 ''')
 patch(base/'data/Catalog.kt','suspend fun landing(section: Section) = withContext(Dispatchers.IO) {',
@@ -74,3 +74,6 @@ patch(base/'data/Hints.kt','        val host=if (book) "book" else "movie"\n    
 
 patch(base/'data/Companions.kt','        val work=details.work','''        if (item.id.isNotBlank()) return@withContext false to listOf(item.copy(id="44",title="候选测试版本"))
         val work=details.work''')
+
+patch(base/'data/Details.kt','        if (item.section==Section.BOOK || !item.id.matches', '''        if (item.id.isNotBlank()) return@withContext null
+        if (item.section==Section.BOOK || !item.id.matches''')

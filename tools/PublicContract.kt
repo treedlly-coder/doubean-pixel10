@@ -9,6 +9,12 @@ import org.junit.Test
 class PublicContract {
     @Test fun realSearchAndDistribution() = runBlocking {
         for ((section,id) in listOf(Section.BOOK to "2567698",Section.MOVIE to "1292052",Section.TV to "1393859")) {
+            val landing=Catalog.landing(section)
+            val hero=showcase(section,landing)
+            check(landing.isNotEmpty() && hero.isNotEmpty())
+            check((hero+(landing-hero.toSet())).map { it.page }.toSet().size==landing.size)
+            println("LIVE OK showcase "+section+" featured="+hero.size+" grid="+(landing.size-hero.size))
+            delay(1100)
             val type=section.name.lowercase()
             val title=Title(id,"",null,"",section)
             val info=DetailsSource.structured(Catalog.get("https://m.douban.com/rexxar/api/v2/$type/$id",

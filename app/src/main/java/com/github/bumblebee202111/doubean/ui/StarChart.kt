@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import java.util.Locale
 
 @Composable
-internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, select:(Int)->Unit) {
+internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:Animatable<Float,AnimationVector1D>, select:(Int)->Unit) {
     val colors=MaterialTheme.colorScheme
     val valid=score.toDoubleOrNull()?.takeIf { it>0 && it<=10 }
     if (valid==null || parts.size!=5) {
@@ -28,8 +28,7 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, select:(
         }
         return
     }
-    val growth=remember(parts) { Animatable(0f) }
-    LaunchedEffect(parts) { growth.animateTo(1f,tween(430)) }
+    LaunchedEffect(growth) { if (growth.value<1f) growth.animateTo(1f,tween(430)) }
     val large=LocalDensity.current.fontScale>1.28f
     val scoreText=remember(valid) { "%.1f".format(Locale.ROOT,valid) }
     val left=lerp(colors.surface,colors.tertiaryContainer,.68f)
@@ -56,7 +55,7 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, select:(
                     Row(Modifier.fillMaxWidth().clip(CircleShape)
                         .clickable(onClickLabel="筛选${star}星短评") { select(star) }
                         .semantics { contentDescription="${star}星，占比$percent" }
-                        .heightIn(min=if (stacked) 44.dp else 36.dp).padding(horizontal=4.dp),
+                        .heightIn(min=48.dp).padding(horizontal=4.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                         Text("${star}星",style=MaterialTheme.typography.labelMedium)
                         val ink=colors.primary

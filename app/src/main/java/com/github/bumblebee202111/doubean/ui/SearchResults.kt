@@ -142,12 +142,12 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
     LazyColumn(state = state, modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal=16.dp,vertical=8.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        val suggestions=if (people) hints.values.flatten().filter { it.person } else tips.take(6)
+        val suggestions=if (people) (hints[true].orEmpty()+hints[false].orEmpty()).filter { it.person } else tips.take(6)
         // Preserve the top anchor if one source or its suggestions finish before the other.
         item(key="suggestions") {
             if (suggestions.isNotEmpty()) {
                 LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    items(suggestions) { h ->
+                    items(suggestions,key={ it.book.toString()+":"+it.person+":"+it.id }) { h ->
                         val prefix=if (!h.person) "" else if (h.book) "作者 · " else "影人 · "
                         SuggestionChip(onClick={
                             focus.clearFocus()
@@ -163,8 +163,8 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
             } else if (people && hints.size==2) {
                 Text("未找到人物建议，下方保留作品结果",style=MaterialTheme.typography.labelMedium)
             } else Spacer(Modifier.height(1.dp))
+            if (limited) Text("仅获取到部分结果，试试完整名称或原名",style=MaterialTheme.typography.bodyMedium)
         }
-        if (limited) item { Text("仅获取到部分结果，试试完整名称或原名",style=MaterialTheme.typography.bodyMedium) }
         items(rows,key={ it.page },contentType={ "title" }) { row ->
             Surface(modifier=Modifier.clip(MaterialTheme.shapes.large).combinedClickable(
                 onClick={ pick(row) },onLongClickLabel="快速标记",onLongClick={

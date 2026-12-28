@@ -11,8 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.draw.*
@@ -91,13 +90,16 @@ internal fun SubjectHeader(item:Title,info:Details?,tint:MutableState<Color?>,ba
 }
 
 @Composable
-internal fun DetailSwitch(selected:Int,choose:(Int)->Unit) {
+internal fun DetailSwitch(pager:PagerState,choose:(Int)->Unit) {
     val colors=MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
         .background(colors.secondaryContainer).selectableGroup()) {
         val width=maxWidth/2
-        val x by animateDpAsState(if (selected==1) width else 0.dp,spring(.82f,650f),label="详情切换")
-        Box(Modifier.matchParentSize().offset(x=x).fillMaxWidth().wrapContentWidth(Alignment.Start)) {
+        val selected=pager.currentPage
+        Box(Modifier.matchParentSize().offset {
+            val progress=(pager.currentPage+pager.currentPageOffsetFraction).coerceIn(0f,1f)
+            IntOffset((width.toPx()*progress).toInt(),0)
+        }.fillMaxWidth().wrapContentWidth(Alignment.Start)) {
             Box(Modifier.width(width).fillMaxHeight().clip(RoundedCornerShape(28.dp)).background(colors.primary))
         }
         Row {

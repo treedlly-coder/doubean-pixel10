@@ -1,5 +1,6 @@
 package com.github.bumblebee202111.doubean.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -11,43 +12,134 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.github.bumblebee202111.doubean.data.Title
+import coil3.compose.AsyncImage
+import com.github.bumblebee202111.doubean.data.*
+import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
+import kotlinx.coroutines.*
 
 @Composable
-internal fun Featured(rows: List<Title>, state: PagerState, select: (Title) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxWidth().heightIn(max = 230.dp).aspectRatio(1.94f).clip(RoundedCornerShape(24.dp))
-        .background(colors.primary)) {
-        HorizontalPager(state, Modifier.fillMaxSize()) { index ->
-            val item = rows.getOrNull(index) ?: return@HorizontalPager
-            Box(Modifier.fillMaxSize().clickable { select(item) }) {
-                Artwork(item, null, LocalTransition.current(item.page,Modifier.fillMaxSize()), ContentScale.Crop)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                    listOf(Color.Transparent, Color.Black.copy(alpha = .14f), Color.Black.copy(alpha = .83f)))))
-                Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp)) {
-                    Text(item.title, LocalTransition.current(item.page+"#title",Modifier), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis, color = Color.White)
-                    Row(Modifier.fillMaxWidth(.63f), verticalAlignment = Alignment.CenterVertically) {
-                        if (item.score.isNotBlank()) Icon(Icons.Rounded.Star, null, Modifier.size(19.dp), tint = Color(0xFFFFCA58))
-                        Text(" " + item.score.ifBlank { item.note.ifBlank { item.section.label } },
-                            style = MaterialTheme.typography.titleMedium, color = Color.White,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->Unit) {
+    val dark=DoubeanTheme.isDark
+    val main=slot==0
+    val base=when(slot) {
+        0 -> if(dark) Color(0xFF594521) else Color(0xFFFFE6A4)
+        1 -> if(dark) Color(0xFF33462C) else Color(0xFFE4EFCB)
+        else -> if(dark) Color(0xFF48395B) else Color(0xFFEDE2FF)
+    }
+    val tint=remember(item.image) { mutableStateOf<Color?>(null) }
+    val paint by animateColorAsState(lerp(base,tint.value ?: base,.08f),label="书封取色")
+    val shape=if (main) RoundedCornerShape(28.dp,52.dp,28.dp,28.dp) else RoundedCornerShape(25.dp)
+    Surface(onClick={ select(item) },modifier=modifier,shape=shape,color=paint,
+        contentColor=if(dark) Color(0xFFFFF7F0) else Color(0xFF2D251E)) {
+        CompositionLocalProvider(LocalPosterTint provides tint) {
+            if (main) Box(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=12.dp),
+                    verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Text("今日推荐",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Black,
+                        maxLines=1,overflow=TextOverflow.Ellipsis)
+                    Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center) {
+                        Poster(item,LocalTransition.current(item.page,Modifier.fillMaxHeight(.90f).aspectRatio(.69f)
+                            .rotate(-6f).shadow(5.dp,RoundedCornerShape(10.dp))))
+                    }
+                    Text(item.title,LocalTransition.current(item.page+"#title",Modifier),style=MaterialTheme.typography.titleMedium,
+                        fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    val author=item.subtitle.substringBefore('/').substringBefore('\n').trim()
+                    if (author.isNotEmpty()) Text(author,style=MaterialTheme.typography.bodySmall,
+                        maxLines=1,overflow=TextOverflow.Ellipsis)
+                }
+                if (item.score.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).padding(top=30.dp,end=10.dp)) {
+                    Rosette(Color(0xFF643715),46.dp) {
+                        Text(item.score,color=Color.White,fontWeight=FontWeight.Bold,
+                            fontSize=with(LocalDensity.current) { 16.dp.toSp() },maxLines=1)
+                    }
+                }
+            } else Row(Modifier.fillMaxSize().padding(10.dp),verticalAlignment=Alignment.CenterVertically,
+                horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Poster(item,LocalTransition.current(item.page,Modifier.fillMaxWidth(.39f).aspectRatio(.68f)))
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Text(item.title,LocalTransition.current(item.page+"#title",Modifier),
+                        style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    if (item.score.isNotBlank()) Row(verticalAlignment=Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Star,null,Modifier.size(17.dp),tint=Color(0xFFE69900))
+                        Text(" "+item.score,style=MaterialTheme.typography.labelLarge,maxLines=1)
                     }
                 }
             }
         }
-        if (rows.size > 1) Row(Modifier.align(Alignment.BottomEnd).padding(20.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    }
+}
+
+@Composable
+internal fun BookShowcase(books:List<Title>,select:(Title)->Unit) {
+    val scale=LocalDensity.current.fontScale.coerceIn(1f,2f)
+    Row(Modifier.fillMaxWidth().height((264*scale).dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        BookChoice(books.first(),0,Modifier.weight(1.04f).fillMaxHeight(),select)
+        if (books.size>1) Column(Modifier.weight(1f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            books.drop(1).forEachIndexed { i,book ->
+                BookChoice(book,i+1,Modifier.weight(1f).fillMaxWidth(),select)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,select:(Title)->Unit) {
+    val colors=MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth().heightIn(max=245.dp).aspectRatio(1.74f).clip(RoundedCornerShape(28.dp))
+        .background(colors.primary)) {
+        HorizontalPager(state,Modifier.fillMaxSize()) { index ->
+            val item=rows.getOrNull(index) ?: return@HorizontalPager
+            val accent=remember(item.image) { mutableStateOf<Color?>(null) }
+            val tone by animateColorAsState(lerp(Color.Black,accent.value ?: colors.primary,.39f),label="剧照取色")
+            // Only the lead tile can request a still. No carousel prefetch or polling.
+            var scene by remember(item.page) { mutableStateOf(discovery.scenes[item.page]) }
+            LaunchedEffect(item.page,index) {
+                if (index!=0 || discovery.scenes.containsKey(item.page) || discovery.stopScenes) return@LaunchedEffect
+                delay(750)
+                val photo=try { DetailsSource.featureStill(item) }
+                    catch (cancel:CancellationException) { throw cancel }
+                    catch (e:Exception) {
+                        if (e is SiteCheck || e is CatalogHttp && e.status in listOf(403,429)) discovery.stopScenes=true
+                        null
+                    }
+                if (discovery.scenes.size>=8) discovery.scenes.remove(discovery.scenes.keys.first())
+                discovery.scenes[item.page]=photo
+                scene=photo
+            }
+            Box(Modifier.fillMaxSize().clickable { select(item) }) {
+                Artwork(item,null,Modifier.fillMaxSize(),ContentScale.Crop)
+                if (scene!=null) AsyncImage(scene,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(tone,tone.copy(alpha=.76f),tone.copy(alpha=.32f)))))
+                Row(Modifier.fillMaxSize().padding(18.dp),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Text(item.section.label,style=MaterialTheme.typography.labelLarge,color=Color.White)
+                        Text(item.title,LocalTransition.current(item.page+"#title",Modifier),
+                            style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,
+                            maxLines=2,overflow=TextOverflow.Ellipsis,color=Color.White)
+                        val line=listOfNotNull(item.score.takeIf { it.isNotBlank() }?.let { "★ "+it },item.year.takeIf { it.isNotEmpty() }).joinToString("  ·  ")
+                        if (line.isNotEmpty()) Text(line,color=Color(0xFFFFDF91),style=MaterialTheme.typography.titleMedium)
+                    }
+                    CompositionLocalProvider(LocalPosterTint provides accent) {
+                        Poster(item,LocalTransition.current(item.page,Modifier.fillMaxHeight(.88f).aspectRatio(.68f)
+                            .shadow(6.dp,RoundedCornerShape(12.dp))))
+                    }
+                }
+            }
+        }
+        if (rows.size>1) Row(Modifier.align(Alignment.BottomCenter).padding(10.dp),
+            horizontalArrangement=Arrangement.spacedBy(5.dp)) {
             repeat(rows.size) { i ->
-                val active = i == state.currentPage
-                val width by animateDpAsState(if (active) 19.dp else 6.dp, label = "海报位置")
-                Box(Modifier.size(width,6.dp).background(Color.White.copy(alpha = if (active) 1f else .54f), RoundedCornerShape(50)))
+                val active=i==state.currentPage
+                val width by animateDpAsState(if (active) 19.dp else 6.dp,label="海报位置")
+                Box(Modifier.size(width,6.dp).background(Color.White.copy(alpha=if(active) 1f else .54f),RoundedCornerShape(50)))
             }
         }
     }

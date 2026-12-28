@@ -26,7 +26,7 @@ internal class CommentFilters {
 
 @Composable
 internal fun rememberCommentList(
-    subject: Title, selected: Boolean, details: Details?, filters:CommentFilters,
+    subject: Title, selected: Boolean, details: Details?, filters:CommentFilters, detailsLoading:Boolean,
     onReview: (Review) -> Unit, original: () -> Unit
 ): @Composable () -> Unit {
     var rows by remember(subject) { mutableStateOf(emptyList<ShortComment>()) }
@@ -75,13 +75,16 @@ internal fun rememberCommentList(
                 }
             }
             if (order==2) {
-                if (reviews.isEmpty()) item { Text("暂未获取到长评",style=MaterialTheme.typography.bodyMedium) }
+                if (reviews.isEmpty()) item {
+                    if (detailsLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else Text("暂未获取到长评",style=MaterialTheme.typography.bodyMedium)
+                }
                 items(reviews,key={ "long-"+it.id }) { review ->
                     Surface(onClick={onReview(review)},color=MaterialTheme.colorScheme.surfaceContainerLow,
                         shape=MaterialTheme.shapes.large) {
                         Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                             Text(review.heading,style=MaterialTheme.typography.titleMedium)
-                            Text(listOfNotNull(review.author,if (review.spoiler) "可能含剧透" else null).joinToString(" · "),
+                            Text(listOfNotNull(review.author.takeIf { it.isNotBlank() },if (review.spoiler) "可能含剧透" else null).joinToString(" · "),
                                 style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.primary)
                         }
                     }
@@ -108,7 +111,7 @@ internal fun rememberCommentList(
                     }
                 }
                 val preview=if (rows.isEmpty() && (problem!=null || next==null) && stars==0 && order==0)
-                    details?.comments.orEmpty().filterNot { it.contains("剧透") } else emptyList()
+                    details?.comments.orEmpty().filterNot(Comments::spoiler) else emptyList()
                 items(preview) { Text(it,lineHeight=27.sp) }
                 item(key="tail") {
                     when {

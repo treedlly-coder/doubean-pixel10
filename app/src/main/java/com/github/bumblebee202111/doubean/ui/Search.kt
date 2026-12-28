@@ -42,17 +42,22 @@ internal class SearchHistory(context: Context) {
 
 @Composable
 internal fun FindBar(searching: Boolean, text: String, edit: (String)->Unit,
-                     focusOnEntry: Boolean, focused: () -> Unit, toggle: () -> Unit, submit: () -> Unit) {
+                     focusOnEntry: Boolean, focused: () -> Unit, toggle: () -> Unit, submit: () -> Unit, filters:()->Unit) {
     val hint = "搜书影音、作者、导演、演员或 ISBN"
     val inset by androidx.compose.animation.core.animateDpAsState(if (searching) 8.dp else 16.dp,label="展开搜索")
     val radius by androidx.compose.animation.core.animateDpAsState(if (searching) 18.dp else 28.dp,label="搜索圆角")
     val colors = MaterialTheme.colorScheme
     val bar = Modifier.fillMaxWidth().padding(horizontal = inset,vertical = 8.dp)
     if (!searching) {
-        Surface(onClick = toggle, modifier = bar, color = colors.surfaceContainerHigh, shape = RoundedCornerShape(radius)) {
-            Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Search, "搜索", tint = colors.primary)
-                Text(hint,Modifier.padding(start = 12.dp), color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Surface(modifier = bar, color = colors.surfaceContainerHigh, shape = RoundedCornerShape(radius)) {
+            Row(Modifier.heightIn(min=56.dp).padding(end=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).clickable(onClick=toggle).heightIn(min=56.dp).padding(start=18.dp),
+                    verticalAlignment=Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Search,"搜索",tint=colors.primary)
+                    Text("搜索书名、影视、人物",Modifier.padding(start=12.dp),color=colors.onSurfaceVariant,
+                        maxLines=1,overflow=TextOverflow.Ellipsis)
+                }
+                IconButton(onClick=filters) { Icon(Icons.Rounded.Tune,"分类筛选",tint=colors.primary) }
             }
         }
     } else {

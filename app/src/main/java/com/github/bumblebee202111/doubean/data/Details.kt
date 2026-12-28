@@ -21,6 +21,17 @@ data class Details(
 )
 
 internal object DetailsSource {
+    suspend fun featureStill(item:Title):String? = withContext(Dispatchers.IO) {
+        if (item.section==Section.BOOK || !item.id.matches(Regex("[0-9]{1,16}"))) return@withContext null
+        val kind=item.section.name.lowercase()
+        val raw=Catalog.get("https://m.douban.com/rexxar/api/v2/$kind/"+item.id,"https://m.douban.com/$kind/")
+        val obj=JSONObject(raw)
+        if (obj.field("banned") !in listOf("","false","0") || obj.optBoolean("banned")) throw SiteCheck()
+        if (obj.optInt("code")!=0) throw CatalogHttp(obj.optInt("code"))
+        if (obj.optString("id")!=item.id) return@withContext null
+        obj.optJSONArray("trailers")?.optJSONObject(0)?.field("cover_url")?.let(::stillUrl)
+    }
+
     suspend fun load(item: Title, partial: (Details) -> Unit): Details {
         val type = item.section.name.lowercase()
         val url = "https://m.douban.com/rexxar/api/v2/$type/${item.id}"
@@ -111,6 +122,7 @@ internal object DetailsSource {
                 line("ISBN", "isbn", "isbn13")
             } else {
                 line("导演", "directors")
+                line("编剧", "writers")
                 line("主演", "actors")
                 line("类型", "genres")
                 line("地区", "countries")
@@ -188,7 +200,7 @@ internal object DetailsSource {
         }.distinctBy { it.id }.take(10)
         return Details(score, description, facts, comments, reviews, votes = votes, cast = cast,
             distribution = Distribution.html(doc), related = related,
-            work = if (item.section==Section.BOOK) doc.select("a[href*=/works/]").firstNotNullOfOrNull {
+            work = if (item.section==Section.BOOK) doc.select("a[href*=/works/]").filter { it.text().contains("版本") || it.closest("#collect-works, #db-versions")!=null }.firstNotNullOfOrNull {
                 Regex("""https://book[.]douban[.]com/works/([0-9]{1,16})/?(?:[?#].*)?""")
                     .matchEntire(it.absUrl("href"))?.groupValues?.get(1)
             } else null,

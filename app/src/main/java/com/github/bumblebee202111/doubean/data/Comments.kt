@@ -18,6 +18,8 @@ internal object Comments {
         parse(Catalog.get(url, "https://m.douban.com/$kind/subject/${title.id}/"), start)
     }
 
+    fun spoiler(body:String)=listOf("剧透","剧洩","剧泄","泄底","劇透").any { it in body }
+
     fun filtered(rows:List<ShortComment>,stars:Int,recent:Boolean):List<ShortComment> {
         val selected=if (stars==0) rows else rows.filter { it.stars==stars }
         return if (recent) selected.sortedByDescending { it.time.ifBlank { it.date } } else selected
@@ -46,7 +48,7 @@ internal object Comments {
                 add(ShortComment(id, row.optJSONObject("user")?.field("name").orEmpty().ifBlank { "豆瓣用户" },
                     body, row.field("create_time").take(10), stars, row.optInt("vote_count",0).coerceAtLeast(0),
                     row.field("create_time").take(19),row.optBoolean("is_spoiler") || row.optBoolean("spoiler") ||
-                        body.contains("剧透") || body.contains("剧洩") || body.contains("泄底")))
+                        spoiler(body)))
             }
         }.distinctBy { it.id }
         val end = start + source.length()

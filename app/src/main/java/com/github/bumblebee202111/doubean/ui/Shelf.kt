@@ -275,8 +275,11 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                         exit=androidx.compose.animation.shrinkVertically(shrinkTowards=Alignment.Top)+fadeOut()) {
                                     FindBar(searching, terms, { terms = it }, focusOnEntry, { focusOnEntry = false },
                                         { if (searching) exitSearch() else { searching = true; focusOnEntry = true } },
-                                        { history.value.store(terms) })
+                                        { history.value.store(terms) },{ landing.editing=true })
                                     }
+                                    if (!searching && landing.editing) FilterSheet(landing.kind,
+                                        if (landing.mode==Mode.EXPLORE) landing.options else Facets(),
+                                        { landing.editing=false }) { landing.editing=false;landing.begin(it) }
                                     if (!searching) LaunchedEffect(sections) {
                                         sections.scrollToPage(section.ordinal)
                                         snapshotFlow { sections.currentPage }.collect { section = Section.entries[it] }
@@ -309,15 +312,16 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                         val lane = lanes[index].intValue
                                         Column {
                                             val discovery=model.discovery[index]
-                                            DiscoveryBar(discovery,channels,lane) { n ->
+                                            val changeLane:(Int)->Unit = { n ->
                                                 if (n != lane) {
                                                     grids[index].requestScrollToItem(0)
                                                     lanes[index].intValue=n
                                                 }
                                             }
+                                            if (discovery.mode!=Mode.HOME) DiscoveryBar(discovery,channels,lane,changeLane)
                                             when (discovery.mode) {
                                                 Mode.HOME -> Browse(ListKey(type,lane), grids[index], cache, model.offsets, open, pick, cover, overview,
-                                                    if (lane == 0) slides[index] else null)
+                                                    if (lane == 0) slides[index] else null,discovery,changeLane)
                                                 Mode.EXPLORE -> ExploreGrid(discovery,overview,pick,cover)
                                                 Mode.YEAR -> YearBoard(discovery,model.boards,pick) { title ->
                                                     searchFilter=index+1
@@ -376,7 +380,8 @@ internal fun Poster(row: Title, modifier: Modifier) {
 @Composable
 private fun Browse(
     key: ListKey, grid: LazyGridState, cache: MutableMap<ListKey, List<Title>>, offsets:MutableMap<ListKey,Int>,
-    open: (Page) -> Unit, select: (Title) -> Unit, cover: @Composable (Title, Modifier) -> Unit, overview: Overview, slides: PagerState? = null
+    open: (Page) -> Unit, select: (Title) -> Unit, cover: @Composable (Title, Modifier) -> Unit, overview: Overview, slides: PagerState?,
+    discovery:Discovery,changeLane:(Int)->Unit
 ) {
     val section = key.section
     var refresh by remember(key) { mutableIntStateOf(0) }
@@ -437,7 +442,7 @@ private fun Browse(
           catch (_: Exception) { pageError = true }
         finally { paging = false }
     }
-    val featured = remember(feed.titles) { feed.titles.filter { it.image != null }.take(4) }
+    val featured = remember(key,feed.titles) { if (key.lane==0) showcase(section,feed.titles) else emptyList() }
     val entries = remember(feed.titles, key) {
         if (key.lane != 0) lane.arrange(feed.titles) else feed.titles.filterNot { it in featured }
     }
@@ -450,8 +455,9 @@ private fun Browse(
             // a new key above the visible heading makes LazyGrid scroll past the banner.
             if (slides != null) item(key = "精选", span = { GridItemSpan(maxLineSpan) }) {
                 when {
-                    featured.isNotEmpty() -> Featured(featured, slides, select)
-                    feed.loading -> Box(Modifier.fillMaxWidth().heightIn(max = 230.dp).aspectRatio(1.94f)
+                    featured.isNotEmpty() && section==Section.BOOK -> BookShowcase(featured,select)
+                    featured.isNotEmpty() -> Featured(featured,slides,discovery,select)
+                    feed.loading -> Box(Modifier.fillMaxWidth().height(if (section==Section.BOOK) 264.dp else 206.dp)
                         .clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center) { LoadingIndicator() }
                     else -> Spacer(Modifier.height(1.dp))
@@ -459,8 +465,13 @@ private fun Browse(
             }
             item(key = "栏目", span = { GridItemSpan(maxLineSpan) }) {
                 Column {
+                    DiscoveryBar(discovery,section.channels,key.lane,changeLane)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(heading, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        Text(if (key.lane==0) when(section) {
+                            Section.BOOK -> "新书上架"
+                            Section.MOVIE -> "热映电影"
+                            Section.TV -> "热播剧集"
+                        } else heading, Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
                         IconButton(enabled = !feed.loading && !paging, onClick = { refresh++ }) { Icon(Icons.Rounded.Refresh, "刷新") }
                         IconButton(onClick = { open(Page(heading, target)) }) {
                             Icon(Icons.AutoMirrored.Rounded.OpenInNew, "栏目原页")
@@ -584,7 +595,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
             }) { Text(if (clearingImages) "正在清理…" else "清除图片缓存") }
             if (cacheMessage.isNotBlank()) Text(cacheMessage, style = MaterialTheme.typography.bodySmall)
             DisplayInfo()
-            Text("$appName  0.25.0", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
+            Text("$appName  0.26.0", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceVariant)
         }
     }
