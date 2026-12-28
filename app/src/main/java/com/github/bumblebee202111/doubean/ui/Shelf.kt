@@ -318,8 +318,16 @@ private fun Browse(
         LazyVerticalGrid(columns = GridCells.Fixed(3), state = grid,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (slides != null && featured.isNotEmpty()) item(key = "精选", span = { GridItemSpan(maxLineSpan) }) {
-                Featured(featured, slides, select)
+            // Keep the first grid key stable while the network request completes. Inserting
+            // a new key above the visible heading makes LazyGrid scroll past the banner.
+            if (slides != null) item(key = "精选", span = { GridItemSpan(maxLineSpan) }) {
+                when {
+                    featured.isNotEmpty() -> Featured(featured, slides, select)
+                    feed.loading -> Box(Modifier.fillMaxWidth().heightIn(max = 230.dp).aspectRatio(1.94f)
+                        .clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center) { LoadingIndicator() }
+                    else -> Spacer(Modifier.height(1.dp))
+                }
             }
             item(key = "栏目", span = { GridItemSpan(maxLineSpan) }) {
                 Column {
@@ -330,7 +338,7 @@ private fun Browse(
                             Icon(Icons.AutoMirrored.Rounded.ArrowForward, if (search) "完整结果" else "更多")
                         }
                     }
-                    if (feed.loading && refresh == 0) Box(Modifier.fillMaxWidth().padding(16.dp),
+                    if (search && feed.loading && refresh == 0) Box(Modifier.fillMaxWidth().padding(16.dp),
                         contentAlignment = Alignment.Center) { LoadingIndicator() }
                     if (feed.error || (!feed.loading && feed.titles.isEmpty())) {
                         Text(when {

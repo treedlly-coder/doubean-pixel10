@@ -11,10 +11,15 @@ def screen(name):
     Path('screens', name+'.png').write_bytes(adb('exec-out','screencap','-p'))
 
 def find(label, tap=False):
-    for _ in range(4):
+    for _ in range(7):
         time.sleep(.85)
         adb("shell","uiautomator","dump","/data/local/tmp/window.xml")
         root=ET.fromstring(adb('exec-out','cat','/data/local/tmp/window.xml'))
+        if any(n.get('text') == "Pixel Launcher isn't responding" for n in root.iter('node')):
+            wait = next(n for n in root.iter('node') if n.get('text') == 'Wait')
+            x,y,r,b=map(int,re.findall('[0-9]+',wait.get('bounds')))
+            adb('shell','input','tap',(x+r)//2,(y+b)//2)
+            continue
         for node in root.iter('node'):
             if label in [node.get('text'),node.get('content-desc')]:
                 if tap:
@@ -27,6 +32,7 @@ def find(label, tap=False):
     print(adb('logcat','-d','-s','AndroidRuntime:E').decode()[-3000:])
     raise AssertionError(label)
 
+find('电影测试1')
 find('正在热映')
 screen('discovery')
 find('电视剧',True)
@@ -38,7 +44,7 @@ find('我的评分')
 find('标记读过并评 4 星',True)
 find('保存评分')
 screen('detail')
-adb('shell','input','swipe','916','941','130','931','340')
+adb('shell','input','swipe','685','723','101','724','340')
 find('模拟短评')
 adb('shell','input','keyevent','4')
 find('我的评分')

@@ -13,7 +13,7 @@ patch(Path('app/build.gradle.kts'), 'listOf("arm64-v8a")', 'listOf("x86_64")')
 patch(Path('app/src/main/AndroidManifest.xml'), '<uses-permission android:name="android.permission.INTERNET" />', '')
 patch(base/'data/Catalog.kt', 'object Catalog {', '''object Catalog {
     fun samples(section: Section) = (1..18).map { i ->
-        val art = "android.resource://com.github.bumblebee202111.doubean.pixel10.test/drawable/ic_launcher_foreground"
+        val art = "android.resource://com.github.bumblebee202111.doubean.pixel10.test/${com.github.bumblebee202111.doubean.R.drawable.ic_launcher_foreground}"
         Title(i.toString(), section.title + "测试" + i, art, "", section,
             "2026 / 美国 / 动作 历史 奇幻 冒险 / 克里斯托弗",score = "8.6", votes = 625042)
     }
