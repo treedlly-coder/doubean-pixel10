@@ -1,10 +1,19 @@
-# Doubean 发布检查
+# 豆浆发布检查
 
 从 0.21.0 之后的首个版本起，每个版本（含修复版）都要提交给 Gemini 审核，使用项目所有者指定的「neon 高」配置。
 
 - 提交前准备相对上一发布版的源码差异、必要的上下文、测试结果与已知限制。排除签名材料、凭据、Cookie 和真实账号数据。
 - 记录版本号、受审提交、实际使用的模型及配置、审核结论和问题处理结果。重点核对登录验证、个人记录隔离、标记与评分、界面回归和覆盖升级。
 - 无法接入 Gemini 或无法确认指定配置时，标记为「未提交」，并准备可交给 Gemini 的审核包。已发送但未收到结论时标记为「待反馈」。自查、构建成功和自动化测试不能替代 Gemini 的审核结论。
+
+## 0.22.0 验证范围
+
+- [构建提交 3853f29](https://github.com/treedlly-coder/doubean-pixel10/commit/3853f29cfe67fb61789d0b54cb3fdf4972a88b32) 的 [单元测试、R8、签名与对齐检查](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52280222213) 通过。核对签名证书与 0.21.0 一致，包名不变，versionCode 为 220000，应用标签为豆浆，目标 API 37。APK SHA-256 为 `0cb31c6eda19412966d2f41e4100b67dee99d66d47f0605451dfc638ef3ce4e6`。
+- [公开数据](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52280222216) 验证了三种条目的星级数组和分类搜索结果，包含按 ISBN 搜书。单测覆盖星级顺序、异常值、网页回退、筛选、缓存、图书资料和标记隔离。
+- [Chromium 离线表单](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52280222255) 覆盖书和影视的只改标记、评分、记录冲突、拒绝和回读。成品内标记提交脚本与 0.21.0 逐字节一致，读取脚本新增记录状态字段。
+- [Android 16 模拟账号场景](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52280222337) 和 [Compose 界面](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52280222263) 均通过。核对图书优先、搜索入口、星级分布、选星、侧滑查看短评、个人网格与设置。界面截图使用合成图书及海报。
+- 未在 Pixel 10 真机上验证升级、登录、写入个人评分、帧率或实际启动耗时。
+- Gemini「neon 高」未提交。没有接入指定配置，已准备独立审核材料，实际模型和结论均为空。
 
 ## 0.21.0 验证范围
 
