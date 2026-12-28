@@ -4,7 +4,7 @@ from urllib import request, error, parse
 import re
 
 def get(label, url, referer):
-    req = request.Request(url, headers={"Referer": referer, "User-Agent": "Doubean/0.20.1 (Android; public catalog)"})
+    req = request.Request(url, headers={"Referer": referer, "User-Agent": "Doubean/0.20.2 (Android; public catalog)"})
     try:
         with request.urlopen(req, timeout=10) as res:
             body = res.read(1800000)
@@ -20,13 +20,17 @@ def obj(body):
     try: return json.loads(body)
     except Exception: return {}
 
+def rating(label, row):
+    fields = {k: sorted(v) if isinstance(v,dict) else type(v).__name__ for k,v in row.items() if k in ["rating","rate_info","rating_data","null_rating_reason"]}
+    print("SMOKE",label,"score",fields, "value", (row.get("rating") or {}).get("value"), "votes",(row.get("rating") or {}).get("count"))
+
 base = "https://m.douban.com/rexxar/api/v2/"
 ref = "https://m.douban.com/movie/"
 feed = obj(get("feed", base + "subject_collection/movie_showing/items?start=0&count=3", ref))
 rows = feed.get("subject_collection_items") or []
 if rows:
     row = rows[0]
-    print("SMOKE feed fields", sorted(row.keys()))
+    rating("movie feed", row)
     for field in ["pic", "cover", "cover_url"]:
         value = row.get(field)
         print("SMOKE", field, sorted(value.keys()) if isinstance(value,dict) else type(value).__name__)
@@ -36,7 +40,7 @@ if rows:
     sid = str(row["id"])
     if re.fullmatch(r'[0-9]+',sid):
         data = obj(get("detail", base+"movie/"+sid, ref))
-        print("SMOKE detail fields",sorted(data.keys())[:85], "intro",bool(data.get("intro")))
+        rating("movie detail", data)
         html = get("desktop", "https://movie.douban.com/subject/"+sid+"/", "https://movie.douban.com/")
         print("SMOKE desktop info", b'id="info"' in html)
 
@@ -49,6 +53,8 @@ for category, shelf in (("tv", "tv_hot"), ("book", "book_latest")):
     if entries and re.fullmatch(r'[0-9]+', str(entries[0].get("id"))):
         subject_id = str(entries[0]["id"])
         info = obj(get(category+" subject", base + category + "/" + subject_id, referer))
+        rating(category+" feed",entries[0])
+        rating(category+" detail",info)
         print("SMOKE", category, "id matches", str(info.get("id")) == subject_id, "intro", bool(info.get("intro")))
 books = get("book latest", "https://book.douban.com/latest", "https://book.douban.com/")
 print("SMOKE books with subject links", b'/subject/' in books)
