@@ -72,7 +72,7 @@ internal object SubjectSearch {
             val kind = uri?.groupValues?.get(1) ?: entry.field("target_type").ifBlank { row.field("type") }
             val type = Section.entries.firstOrNull { it.name.equals(kind,true) } ?: continue
             if (books != (type == Section.BOOK)) continue
-            if (entry.field("layout") !in setOf("", "subject") && uri == null) continue
+            if (entry.field("layout") !in setOf("", "subject")) continue
             val id = row.optString("id","").ifBlank { uri?.groupValues?.get(2) ?: entry.optString("target_id","") }
             if (uri != null && uri.groupValues[2] != id) continue
             if (row.field("title").isBlank()) continue

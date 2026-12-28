@@ -57,3 +57,14 @@ patch(base/'data/SubjectSearch.kt','        val raw = if (query.any', '''       
         val parsed = parse(books,JSONObject().put("subjects",subjects).toString(),start)
         if (query.isNotEmpty()) return@withContext parsed.copy(rows=parsed.rows.map { it.copy(image=rows.first().image) })
         val raw = if (query.any''')
+
+patch(base/'data/Explore.kt','        val raw=Catalog.get(url(section,filters,start)', '''        if (start>=0) return@withContext SearchBatch(Catalog.samples(section).map {
+            it.copy(title="探索条目"+it.id,votes=888,year="2023")
+        })
+        val raw=Catalog.get(url(section,filters,start)''')
+patch(base/'data/Annual.kt','        read(Catalog.get("https://blog.', '''        if (year>=2022) return@withContext listOf(AnnualList(Section.BOOK,"年度图书",
+            listOf(Prize(1,"年度测试图书","测试作者","8.8",null))))
+        read(Catalog.get("https://blog.''')
+patch(base/'data/Hints.kt','        val host=if (book) "book" else "movie"\n        val base=', '''        if (term=="Demo") return@withContext listOf(Hint("模拟导演","",true,false,"33"))
+        val host=if (book) "book" else "movie"
+        val base=''')

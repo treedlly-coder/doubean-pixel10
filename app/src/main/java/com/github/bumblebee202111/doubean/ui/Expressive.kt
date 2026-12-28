@@ -106,10 +106,11 @@ internal fun RatingStar(star: Int, stars: Int, description: String, onClick: () 
         }
         scale.animateTo(1f, spring(.5f, 530f))
     }
+    val color by animateColorAsState(if (filled) Color(0xFFFFAE16) else MaterialTheme.colorScheme.outline,label="点星")
     IconButton(onClick = onClick) {
         Icon(if (filled) Icons.Rounded.Star else Icons.Rounded.StarBorder, description,
-            Modifier.size(34.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value },
-            tint = if (filled) Color(0xFFFFAE16) else MaterialTheme.colorScheme.outline)
+            Modifier.size(34.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value; rotationZ = (scale.value-1f)*24f },
+            tint = color)
     }
 }
 

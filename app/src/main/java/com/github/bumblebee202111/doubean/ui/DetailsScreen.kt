@@ -219,7 +219,7 @@ internal fun DetailsScreen(
                                             style = MaterialTheme.typography.bodyMedium)
                                     }
                                 }
-                                if (finished && data.retryAfter == 0L) item(key = "more") {
+                                if (finished && !data.mobileRestricted) item(key = "more") {
                                     RelatedTitles(subject, data, details, visible, related)
                                 }
                             }

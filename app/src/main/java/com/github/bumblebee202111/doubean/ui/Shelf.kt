@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -49,6 +48,8 @@ private data class Feed(val titles: List<Title> = emptyList(), val loading: Bool
     val error: String? = null)
 
 internal class ShelfModel : androidx.lifecycle.ViewModel() {
+    val discovery = Section.entries.map { Discovery(it) }
+    val boards = mutableStateMapOf<Int,List<AnnualList>>()
     val parents = mutableStateListOf<Title>()
     var selected by mutableStateOf<Title?>(null)
     var session: SearchSession? = null
@@ -149,6 +150,19 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
     val slides = Section.entries.map { kind -> rememberPagerState { cache[ListKey(kind)]?.count { t -> t.image != null }?.coerceIn(0,4) ?: 0 } }
     val scope = rememberCoroutineScope()
     val grids = Section.entries.map { rememberLazyGridState() }
+    val landing = model.discovery[sections.currentPage]
+    val homeGrid = grids[sections.currentPage]
+    val hideBar by remember(landing,homeGrid) {
+        derivedStateOf {
+            when (landing.mode) {
+                Mode.YEAR -> landing.list.firstVisibleItemIndex>0 && landing.list.lastScrolledForward
+                else -> {
+                    val layout=if (landing.mode==Mode.HOME) homeGrid else landing.grid
+                    layout.firstVisibleItemIndex>0 && layout.lastScrolledForward
+                }
+            }
+        }
+    }
     val query = remember(terms) { SubjectSearch.normalize(terms) }
     val session = remember(query) {
         if (query.isBlank()) null else model.session?.takeIf { it.query == query } ?: SearchSession(query,searchFilter)
@@ -166,10 +180,11 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
         terms = ""
 
     }
-    BackHandler(enabled = page == null && selected == null && (searching || tab != 0)) {
+    BackHandler(enabled = page == null && selected == null && (searching || tab != 0 || landing.mode!=Mode.HOME)) {
         when {
             searching -> exitSearch()
             library != null -> library = null
+            tab==0 -> landing.mode=Mode.HOME
             else -> tab = 0
         }
     }
@@ -255,9 +270,13 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                         updateAccount(AccountState.SIGNED_OUT)
                                     }
                                 } else {
+                                    androidx.compose.animation.AnimatedVisibility(visible=searching || !hideBar,
+                                        enter=androidx.compose.animation.expandVertically(expandFrom=Alignment.Top)+fadeIn(),
+                                        exit=androidx.compose.animation.shrinkVertically(shrinkTowards=Alignment.Top)+fadeOut()) {
                                     FindBar(searching, terms, { terms = it }, focusOnEntry, { focusOnEntry = false },
                                         { if (searching) exitSearch() else { searching = true; focusOnEntry = true } },
                                         { history.value.store(terms) })
+                                    }
                                     if (!searching) LaunchedEffect(sections) {
                                         sections.scrollToPage(section.ordinal)
                                         snapshotFlow { sections.currentPage }.collect { section = Section.entries[it] }
@@ -279,26 +298,34 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                             terms = it
                                             focus.clearFocus()
                                             history.value.store(it)
-                                        } else SearchResults(session,pick,overview,cover) { searchFilter = it }
+                                        } else SearchResults(session,pick,overview,cover,
+                                            account==AccountState.ACTIVE,open,{updateAccount(AccountState.ACTIVE)},
+                                            { item,mark -> overview.saved(item,mark);recordState.clear() },
+                                            { label,target -> searchFilter=target;terms=label;history.value.store(label) }
+                                        ) { searchFilter = it }
                                     } else HorizontalPager(sections, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { index ->
                                         val type = Section.entries[index]
                                         val channels = remember(type) { type.channels }
                                         val lane = lanes[index].intValue
                                         Column {
-                                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                items(channels.size) { n ->
-                                                    FilterChip(selected = n == lane, onClick = {
-                                                        if (n != lane) {
-                                                            grids[index].requestScrollToItem(0)
-                                                            lanes[index].intValue = n
-                                                            view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
-                                                        }
-                                                    }, label = { Text(channels[n].title) })
+                                            val discovery=model.discovery[index]
+                                            DiscoveryBar(discovery,channels,lane) { n ->
+                                                if (n != lane) {
+                                                    grids[index].requestScrollToItem(0)
+                                                    lanes[index].intValue=n
                                                 }
                                             }
-                                            Browse(ListKey(type,lane), grids[index], cache, model.offsets, open, pick, cover, overview,
-                                                if (lane == 0) slides[index] else null)
+                                            when (discovery.mode) {
+                                                Mode.HOME -> Browse(ListKey(type,lane), grids[index], cache, model.offsets, open, pick, cover, overview,
+                                                    if (lane == 0) slides[index] else null)
+                                                Mode.EXPLORE -> ExploreGrid(discovery,overview,pick,cover)
+                                                Mode.YEAR -> YearBoard(discovery,model.boards,pick) { title ->
+                                                    searchFilter=index+1
+                                                    searching=true
+                                                    focusOnEntry=false
+                                                    terms=title
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -436,7 +463,7 @@ private fun Browse(
                         Text(heading, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                         IconButton(enabled = !feed.loading && !paging, onClick = { refresh++ }) { Icon(Icons.Rounded.Refresh, "刷新") }
                         IconButton(onClick = { open(Page(heading, target)) }) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowForward, "更多")
+                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, "栏目原页")
                         }
                     }
                     feed.error?.let { message ->
@@ -446,15 +473,7 @@ private fun Browse(
                 }
             }
             items(entries, key = { it.id }) { row ->
-                Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable { select(row) }) {
-                    Box {
-                        cover(row, Modifier.fillMaxWidth().aspectRatio(.68f))
-                        overview.marks[row.page]?.let { mark ->
-                            MarkBadge(row,mark,Modifier.align(Alignment.TopEnd).padding(5.dp))
-                        }
-                    }
-                    PosterCaption(row.title, row.score, row.note)
-                }
+                PosterTile(row,overview,select,cover)
             }
             if (key.lane != 0 && entries.isEmpty() && feed.titles.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                 Text("当前没有符合条件的条目")
@@ -565,7 +584,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
             }) { Text(if (clearingImages) "正在清理…" else "清除图片缓存") }
             if (cacheMessage.isNotBlank()) Text(cacheMessage, style = MaterialTheme.typography.bodySmall)
             DisplayInfo()
-            Text("$appName  0.23.0", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
+            Text("$appName  0.24.0", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceVariant)
         }
     }

@@ -43,7 +43,7 @@ internal class SearchHistory(context: Context) {
 @Composable
 internal fun FindBar(searching: Boolean, text: String, edit: (String)->Unit,
                      focusOnEntry: Boolean, focused: () -> Unit, toggle: () -> Unit, submit: () -> Unit) {
-    val hint = "搜索书影音、作者、演员或 ISBN"
+    val hint = "搜书影音、作者、导演、演员或 ISBN"
     val inset by androidx.compose.animation.core.animateDpAsState(if (searching) 8.dp else 16.dp,label="展开搜索")
     val radius by androidx.compose.animation.core.animateDpAsState(if (searching) 18.dp else 28.dp,label="搜索圆角")
     val colors = MaterialTheme.colorScheme

@@ -1,6 +1,11 @@
 package com.github.bumblebee202111.doubean.ui
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import com.github.bumblebee202111.doubean.feature.login.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -16,6 +21,10 @@ import com.github.bumblebee202111.doubean.data.*
 import kotlinx.coroutines.*
 
 internal class SearchSession(val query:String, filter:Int) {
+    val hints=mutableStateMapOf<Boolean,List<Hint>>()
+    val filters=List(4) { mutableStateOf(Facets()) }
+    var people by mutableStateOf(false)
+    var quick by mutableStateOf<Title?>(null)
     val feeds = mutableStateMapOf<Boolean,SearchFeed>()
     val tasks = mutableStateMapOf<Boolean,Int>()
     val positions = List(4) { LazyListState() }
@@ -36,6 +45,15 @@ internal class SearchSession(val query:String, filter:Int) {
             sources.forEach { if (it !in feeds.keys) tasks[it] = 0 }
         }
         for (books in listOf(true,false)) key(books) {
+            val wantHints = !SubjectSearch.isIsbn(query) && query.length>=2 &&
+                (if (people) true else books == (category==1 || category==0 && query.first().code in 0x3400..0x9fff))
+            LaunchedEffect(wantHints) {
+                if (!wantHints || hints.containsKey(books)) return@LaunchedEffect
+                delay(if (people && !books) 440L else 285L)
+                try { hints[books]=Hints.load(books,query) }
+                catch (e:CancellationException) { throw e }
+                catch (_:Exception) { hints[books]=emptyList() }
+            }
             val offset = tasks[books]
             LaunchedEffect(offset) {
                 if (offset == null) return@LaunchedEffect
@@ -56,7 +74,8 @@ internal class SearchSession(val query:String, filter:Int) {
 
 @Composable
 internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:Overview,
-    cover:@Composable (Title,Modifier)->Unit, selected:(Int)->Unit) = with(session) {
+    cover:@Composable (Title,Modifier)->Unit, active:Boolean,open:(Page)->Unit,verified:()->Unit,
+    saved:(Title,PersonalRating)->Unit, refine:(String,Int)->Unit, selected:(Int)->Unit) = with(session) {
     val labels = listOf("全部","图书","电影","电视剧")
     val view = LocalView.current
     val focus = LocalFocusManager.current
@@ -71,12 +90,18 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
     }
     val books = feeds[true]?.rows.orEmpty()
     val films = feeds[false]?.rows.orEmpty()
-    val rows = remember(tab,books,films,query) {
+    val options=filters[tab].value
+    var sheet by remember(session) { mutableStateOf(false) }
+    val tips = sources.flatMap { hints[it].orEmpty() }
+    val effective=feeds[true]?.term ?: feeds[false]?.term ?: query
+    val rows = remember(tab,books,films,effective,tips,options) {
+        val visible =
         when (tab) {
-            0 -> SubjectSearch.ranked(feeds[true]?.term ?: feeds[false]?.term ?: query,books,films)
+            0 -> SubjectSearch.ranked(effective,books,films)
             1 -> books
             else -> films.filter { it.section == Section.entries[tab-1] }
         }
+        options.applyTo(Hints.prioritize(visible,effective,tips),true)
     }
     val groups = sources
     val fetching = groups.any { it in tasks.keys || it !in feeds.keys }
@@ -87,13 +112,49 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
     LaunchedEffect(state) {
         snapshotFlow { state.isScrollInProgress }.collect { if (it) focus.clearFocus() }
     }
+    if (sheet) FilterSheet(null,options,{sheet=false}) {
+        filters[tab].value=it
+        state.requestScrollToItem(0)
+        sheet=false
+    }
+    quick?.let { item ->
+        QuickMark(item,active,overview,{quick=null},open,verified,{ saved(item,it) })
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
+        if (!SubjectSearch.isIsbn(query)) FilterChip(people,{ focus.clearFocus();people=!people;state.requestScrollToItem(0) },
+            label={Text("人物")},leadingIcon={Icon(Icons.Rounded.Person,null,Modifier.size(16.dp))})
+        Text(options.label.ifBlank { "长按条目快速标记" },Modifier.weight(1f).padding(horizontal=9.dp),
+            style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
+        TextButton(onClick={focus.clearFocus();sheet=true}) {
+            Icon(Icons.Rounded.Tune,null,Modifier.size(18.dp));Text(" 筛选")
+        }
+    }
     if (fetching && rows.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
     LazyColumn(state = state, modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal=16.dp,vertical=8.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        val suggestions=if (people) hints.values.flatten().filter { it.person } else tips.take(6)
+        if (suggestions.isNotEmpty()) item(key="suggestions") {
+            LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                items(suggestions) { h ->
+                    val prefix=if (!h.person) "" else if (h.book) "作者 · " else "影人 · "
+                    SuggestionChip(onClick={
+                        focus.clearFocus()
+                        people=false
+                        val target=if (h.book) 1 else if (tab==1) 0 else tab
+                        category=target
+                        refine(h.label,target)
+                    },label={ Text(prefix+h.label+if (h.alias.isBlank()) "" else " · "+h.alias,maxLines=1,overflow=TextOverflow.Ellipsis) })
+                }
+            }
+        } else if (people && hints.size==2) item { Text("未找到人物建议，下方保留作品结果",style=MaterialTheme.typography.labelMedium) }
         if (limited) item { Text("仅获取到部分结果，试试完整名称或原名",style=MaterialTheme.typography.bodyMedium) }
         items(rows,key={ it.page },contentType={ "title" }) { row ->
-            Surface(onClick={ pick(row) },shape=MaterialTheme.shapes.large,
+            Surface(modifier=Modifier.clip(MaterialTheme.shapes.large).combinedClickable(
+                onClick={ pick(row) },onLongClickLabel="快速标记",onLongClick={
+                    focus.clearFocus()
+                    quick=row
+                }),shape=MaterialTheme.shapes.large,
                 color=MaterialTheme.colorScheme.surfaceContainerLow) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement=Arrangement.spacedBy(14.dp),
                     verticalAlignment=Alignment.CenterVertically) {
@@ -133,7 +194,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
                     more.isNotEmpty() -> {
                         // Only auto-advance on a user scroll. Sparse TV pages stay reachable manually.
                         val scrolling = state.isScrollInProgress
-                        if (scrolling && rows.size >= 6) LaunchedEffect(rows.size) { more.forEach { request(it) } }
+                        if (scrolling && rows.size >= 6 && options==Facets()) LaunchedEffect(rows.size) { more.forEach { request(it) } }
                         FilledTonalButton(onClick={ more.forEach { request(it) } }) {
                             Text(if (rows.isEmpty()) "本页无匹配，继续查找" else "加载更多")
                         }
@@ -144,6 +205,30 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
                         Text("共 ${rows.size} 条", style=MaterialTheme.typography.labelMedium)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun QuickMark(item:Title,active:Boolean,overview:Overview,close:()->Unit,open:(Page)->Unit,
+    verified:()->Unit,saved:(PersonalRating)->Unit) {
+    var writing by remember { mutableStateOf(false) }
+    val sheet=rememberModalBottomSheetState(skipPartiallyExpanded=true,
+        confirmValueChange={ !writing || it!=SheetValue.Hidden })
+    val tint=remember { mutableStateOf<Color?>(null) }
+    val panel=rememberRatingPanel(item,active,true,{ close();open(it) },verified,saved,tint,overview) { writing=it }
+    ModalBottomSheet(sheetState=sheet,onDismissRequest={ if (!writing) close() }) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=14.dp),
+            verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("快速标记",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
+                    Text(item.title,style=MaterialTheme.typography.titleLarge,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    Text(item.subtitle,style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+                }
+                IconButton(enabled=!writing,onClick=close) { Icon(Icons.Rounded.Close,"关闭快速标记") }
+            }
+            panel()
         }
     }
 }

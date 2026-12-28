@@ -1,0 +1,78 @@
+package com.github.bumblebee202111.doubean.ui
+
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import com.github.bumblebee202111.doubean.data.*
+
+private val subjects=listOf("历史","考古","中国史","世界史","中世纪","文学","小说","科幻","奇幻","哲学","心理学","社会学","人类学","政治","经济","传记","科普","艺术","推理","漫画")
+private val genres=listOf("剧情","科幻","悬疑","历史","战争","动作","喜剧","动画","冒险","纪录片","犯罪","爱情","恐怖","奇幻","传记","家庭","古装")
+private val areas=listOf("中国大陆","中国香港","中国台湾","美国","英国","法国","德国","日本","韩国","意大利","西班牙","印度","俄罗斯")
+private val periods=listOf("2026","2025","2024","2023","2022","2021","2020","2020年代","2010年代","2000年代","1990年代","1980年代","1970年代","1960年代","1950年代","1940年代","1930年代")
+
+@Composable
+private fun Choices(name:String, all:List<String>, value:String, change:(String)->Unit) {
+    Text(name,style=MaterialTheme.typography.titleSmall)
+    val choices=listOf("")+all
+    val scroll=androidx.compose.foundation.lazy.rememberLazyListState(choices.indexOf(value).coerceAtLeast(0))
+    LazyRow(state=scroll,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+        items(choices) { tag ->
+            FilterChip(tag==value,{ change(tag) },label={ Text(tag.ifEmpty { "不限" }) })
+        }
+    }
+}
+
+@Composable
+internal fun FilterSheet(section:Section?,before:Facets,close:()->Unit,apply:(Facets)->Unit) {
+    val local=section==null
+    val view=LocalView.current
+    var options by remember { mutableStateOf(before) }
+    ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+        Column(Modifier.fillMaxWidth().heightIn(max=700.dp).padding(horizontal=20.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text(if (local) "筛选搜索结果" else "探索"+section!!.title,Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall)
+                TextButton(onClick={ options=Facets() }) { Text("重置") }
+            }
+            Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()),
+                verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                if (local) Text("范围为已加载的结果，热度按评价人数排序。", style=MaterialTheme.typography.bodySmall)
+                Text("排序",style=MaterialTheme.typography.titleSmall)
+                Segments(Order.entries.map { it.label },options.order.ordinal) { options=options.copy(order=Order.entries[it]) }
+                if (!local) {
+                    Choices(if (section==Section.BOOK) "主题" else "类型",
+                        if (section==Section.BOOK) subjects else genres, options.topic) { options=options.copy(topic=it) }
+                    Choices(if (section==Section.BOOK) "地区标签" else "地区",areas,options.region) { options=options.copy(region=it) }
+                }
+                Choices("年份与年代",periods,options.period) { options=options.copy(period=it) }
+                Text("豆瓣评分    ${options.floor} – ${options.max}",style=MaterialTheme.typography.titleSmall)
+                RangeSlider(value=options.floor..options.max, onValueChange={
+                    val low=if (options.rare) maxOf(8f,it.start) else it.start
+                    options=options.copy(min=low,max=maxOf(low,it.endInclusive))
+                },valueRange=0f..10f,steps=19)
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("冷门佳作",style=MaterialTheme.typography.titleMedium)
+                        Text("至少 8 分，50 至 9999 人评价",style=MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(options.rare,{ options=options.copy(rare=it,max=if (it) maxOf(8f,options.max) else options.max) })
+                }
+            }
+            Button(onClick={ view.performHapticFeedback(HapticFeedbackConstants.CONFIRM);apply(options) },
+                modifier=Modifier.fillMaxWidth().padding(vertical=12.dp).heightIn(min=50.dp)) {
+                Icon(Icons.Rounded.Tune,null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (local) "应用筛选" else "查看作品")
+            }
+        }
+    }
+}

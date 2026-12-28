@@ -1,0 +1,44 @@
+package com.github.bumblebee202111.doubean.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.net.URLEncoder
+
+internal data class Hint(val label:String,val alias:String,val person:Boolean,val book:Boolean,val id:String)
+
+internal object Hints {
+    private fun normalized(s:String)=SubjectSearch.normalize(s).lowercase().replace(Regex("[\\s·•:：.\\-—_]+"),"")
+    fun parse(book:Boolean,body:String):List<Hint> {
+        val raw=JSONArray(body)
+        val host=if (book) "book" else "movie"
+        return buildList {
+            for (i in 0 until minOf(10,raw.length())) {
+                val entry=raw.optJSONObject(i) ?: continue
+                val kind=entry.field("type")
+                val person=kind==if (book) "a" else "celebrity"
+                if (!person && kind !in (if (book) setOf("b","book") else setOf("movie","tv"))) continue
+                val path=if (!person) "subject" else if (book) "author" else "celebrity"
+                val id=entry.optString("id")
+                val title=entry.field("title")
+                if (!id.matches(Regex("[0-9]{1,16}")) || title.isBlank()) continue
+                if (entry.field("url").substringBefore('?').trimEnd('/')!="https://$host.douban.com/$path/$id") continue
+                add(Hint(title.take(110),entry.field("sub_title").take(90),person,book,id))
+            }
+        }.distinctBy { it.person to it.id }
+    }
+    suspend fun load(book:Boolean,term:String):List<Hint> = withContext(Dispatchers.IO) {
+        val host=if (book) "book" else "movie"
+        val base="https://$host.douban.com/"
+        parse(book,Catalog.get(base+"j/subject_suggest?q="+URLEncoder.encode(term,"UTF-8"),base))
+    }
+    fun prioritize(raw:List<Title>,query:String,tips:List<Hint>):List<Title> {
+        val needle=normalized(query)
+        if (needle.isBlank()) return raw
+        val aliases=tips.filter { !it.person && normalized(it.alias)==needle }.map { it.book to it.id }.toSet()
+        // Only change the first two batches. Appending another page should not move a reader's current row.
+        return raw.take(30).sortedByDescending {
+            normalized(it.title)==needle || ((it.section==Section.BOOK) to it.id) in aliases
+        } + raw.drop(30)
+    }
+}

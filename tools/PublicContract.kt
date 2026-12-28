@@ -8,6 +8,34 @@ import org.junit.Test
 /** Opt-in public read test. Does not install the app or access any login state. */
 class PublicContract {
     @Test fun realSearchAndDistribution() = runBlocking {
+        for (year in Annual.years) {
+            val tables=Annual.fetch(year)
+            check(tables.size==5 && tables.all { it.prizes.size>=5 })
+            println("LIVE OK annual $year "+tables.map { it.prizes.size })
+            delay(900)
+        }
+        for ((type,f) in listOf(Section.BOOK to Facets(topic="历史",order=Order.SCORE),
+            Section.BOOK to Facets(topic="考古",min=8.5f,order=Order.POPULAR),
+            Section.MOVIE to Facets("剧情","美国","1990年代",8.5f,order=Order.POPULAR),
+            Section.TV to Facets("剧情","英国",order=Order.SCORE))) {
+            val page=Explore.page(type,f,0)
+            val rows=f.applyTo(page.rows,false)
+            check(rows.isNotEmpty() && rows.any { it.image!=null } && rows.all { it.section==type })
+            println("LIVE OK discovery $type ${f.label} ${rows.size} cursor=${page.next}")
+            delay(900)
+            if (f.topic=="历史") {
+                val second=Explore.page(type,f,checkNotNull(page.next))
+                check(second.rows.any { t -> page.rows.none { it.id==t.id } })
+                println("LIVE OK next book ${second.rows.size}")
+                delay(900)
+            }
+        }
+        for ((book,term) in listOf(true to "鲁迅",false to "诺兰",false to "张曼玉")) {
+            val tips=Hints.load(book,term)
+            check(tips.any { it.person })
+            println("LIVE OK person "+tips.count { it.person })
+            delay(1000)
+        }
         suspend fun checkSearch(q:String, books:Boolean, expected:Section, paginate:Boolean=false) {
             val term = SubjectSearch.normalize(q)
             val data = SubjectSearch.page(books,term,0)

@@ -1,0 +1,83 @@
+package com.github.bumblebee202111.doubean.data
+
+import kotlinx.coroutines.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.net.URLEncoder
+
+internal enum class Order(val label:String,val wire:String) {
+    DEFAULT("综合","T"), SCORE("评分","S"), POPULAR("热度","U"), NEWEST("最新","R")
+}
+
+private val yearToken = Regex("""(?<![0-9])(?:18|19|20)[0-9]{2}(?![0-9])""")
+internal val Title.releaseYear:Int? get() = year.toIntOrNull() ?: if (section == Section.BOOK)
+    subtitle.split('/').drop(1).mapNotNull { yearToken.find(it)?.value?.toInt() }.firstOrNull()
+    else yearToken.find(subtitle.substringBefore('/'))?.value?.toInt()
+
+internal data class Facets(val topic:String="", val region:String="", val period:String="",
+    val min:Float=0f,val max:Float=10f,val order:Order=Order.DEFAULT,val rare:Boolean=false) {
+    val floor get() = if (rare) maxOf(8f,min) else min
+    val label get() = listOfNotNull(topic,region,period,
+        if (floor>0 || max<10) "$floor–$max 分" else null,if (rare) "冷门佳作" else null,
+        if (order!=Order.DEFAULT) order.label else null).filter(String::isNotEmpty).joinToString(" · ")
+    fun accepts(t:Title):Boolean {
+        if (floor>0 || max<10) {
+            val rating=t.score.toFloatOrNull() ?: return false
+            if (rating !in floor..max) return false
+        }
+        if (rare && t.votes !in 50..9999) return false
+        if (period.isNotBlank()) {
+            val start=period.take(4).toIntOrNull() ?: return false
+            val end=if (period.endsWith("年代")) start+9 else start
+            if ((t.releaseYear ?: return false) !in start..end) return false
+        }
+        return true
+    }
+    fun applyTo(rows:List<Title>,local:Boolean):List<Title> {
+        val matches=rows.filter(::accepts)
+        return when (order) {
+            Order.DEFAULT -> matches
+            Order.SCORE -> matches.sortedByDescending { it.score.toFloatOrNull() ?: -1f }
+            Order.POPULAR -> if (local) matches.sortedByDescending { it.votes } else matches
+            Order.NEWEST -> if (local) matches.sortedByDescending { it.releaseYear ?: 0 } else matches
+        }
+    }
+}
+
+internal object Explore {
+    private const val count=24
+    fun url(section:Section,filters:Facets,start:Int):String {
+        val tags=listOf(filters.topic,filters.region,filters.period).filter { it.isNotEmpty() }.joinToString(",")
+        // The film service expects integers. Request the enclosing interval,
+        // then apply exact half-point limits on the client.
+        val range = "${filters.floor.toInt()},${kotlin.math.ceil(filters.max).toInt()}"
+        val path = section.name.lowercase()
+        return "https://m.douban.com/rexxar/api/v2/$path/recommend?refresh=0&start=$start&count=$count"+
+            "&tags="+URLEncoder.encode(tags,"UTF-8")+"&sort="+filters.order.wire+"&score_range="+URLEncoder.encode(range,"UTF-8")
+    }
+
+    fun parse(section:Section,raw:String,start:Int):SearchBatch {
+        val root=JSONObject(raw)
+        if (root.optInt("start",start)!=start) throw IOException("Unexpected page")
+        val items=root.getJSONArray("items")
+        val entries=JSONArray()
+        for (i in 0 until items.length()) {
+            val row=items.optJSONObject(i) ?: continue
+            if (!row.field("type").equals(section.name,true)) continue
+            entries.put(row)
+        }
+        val titles=Catalog.collection(section,JSONObject().put("subject_collection_items",entries).toString())
+        // Book pages include extra promotional charts, excluded from the server cursor.
+        val stride=root.optInt("count",count).coerceIn(1,count)
+        val total=root.optInt("total",-1)
+        val next=start+stride
+        val more=items.length()>0 && (if (total>=0) next<total else entries.length()>=stride)
+        return SearchBatch(titles.distinctBy { it.page },next.takeIf { more })
+    }
+
+    suspend fun page(section:Section, filters:Facets, start:Int):SearchBatch = withContext(Dispatchers.IO) {
+        val raw=Catalog.get(url(section,filters,start),"https://m.douban.com/${section.name.lowercase()}/")
+        parse(section,raw,start)
+    }
+}

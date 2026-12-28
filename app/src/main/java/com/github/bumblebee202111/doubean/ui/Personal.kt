@@ -123,8 +123,17 @@ internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier
                     next = 0
                     identityCheck()
                 }) { page,issue ->
-                    val changed = page != null && start != 0 && !AccountData.canAppend(owner,page.owner)
-                    val fresh = page?.takeUnless { changed }?.let { result ->
+                    // The verification page can change the account while an offset is in flight.
+                    // Let it finish first, discard that offset and request the new owner's first page.
+                    if (page != null && start > 0 && !AccountData.canAppend(owner,page.owner)) {
+                        records = emptyList()
+                        owner = ""
+                        identityCheck()
+                        state.grid.requestScrollToItem(0)
+                        reload()
+                        return@ShelfReader
+                    }
+                    val fresh = page?.let { result ->
                         result.copy(rows = result.rows.map { it.copy(status = status) })
                     }
                     if (fresh != null) {
@@ -132,12 +141,12 @@ internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier
                         val old = if (start == 0) emptyList() else records
                         records = (old + fresh.rows).distinctBy { it.title.page }
                         next = if (owner.isNotBlank() && records.size > old.size && fresh.next > start) fresh.next else 0
-                    } else if (changed || issue?.code == "login") {
+                    } else if (issue?.code == "login") {
                         records = emptyList()
                         owner = ""
                         next = 0
                     }
-                    error = if (changed) SessionProblem("login") else issue
+                    error = issue
                     busy = false
                     checked(fresh,error)
                 }
@@ -193,7 +202,7 @@ internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier
 @Composable
 internal fun rememberRatingPanel(
     subject: Title, active: Boolean, visible: Boolean, open: (Page) -> Unit, verified: () -> Unit,
-    saved: (PersonalRating) -> Unit, tint: State<Color?>, overview:Overview
+    saved: (PersonalRating) -> Unit, tint: State<Color?>, overview:Overview, writing:(Boolean)->Unit = {}
 ): @Composable () -> Unit {
     val book = subject.section == Section.BOOK
     val context = LocalContext.current
@@ -241,7 +250,7 @@ internal fun rememberRatingPanel(
     val stars = if (pending == null) existing?.stars ?: 0 else pending.stars.takeIf { it > 0 }
         ?: existing?.stars?.takeIf { chosen == existing.status } ?: 0
     fun select(next: MarkDraft?) {
-        view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+        view.performHapticFeedback(if ((next?.stars ?: 0)>0) HapticFeedbackConstants.SEGMENT_FREQUENT_TICK else HapticFeedbackConstants.SEGMENT_TICK)
         draft = next
         if (next != null && current == null && !loading && error == null) attempt++
         feedback = null
@@ -267,6 +276,7 @@ internal fun rememberRatingPanel(
                     if (!saving && confirm) {
                         overview.pending[subject.page] = pending
                         saving = true
+                        writing(true)
                         confirm = false
                         error = null
                         feedback = null
@@ -285,7 +295,7 @@ internal fun rememberRatingPanel(
                                   current = null
                                   error = e
                               }
-                            finally { saving = false }
+                            finally { saving = false; writing(false) }
                         }
                     }
                 }) { Text("确认保存") }

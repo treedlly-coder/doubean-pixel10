@@ -1,0 +1,194 @@
+package com.github.bumblebee202111.doubean.ui
+
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.github.bumblebee202111.doubean.data.*
+import kotlinx.coroutines.*
+
+internal enum class Mode { HOME, EXPLORE, YEAR }
+internal class Discovery(val kind:Section) {
+    var mode by mutableStateOf(Mode.HOME)
+    var options by mutableStateOf(Facets())
+    var year by mutableIntStateOf(Annual.years.first())
+    val grid=LazyGridState()
+    val list=LazyListState()
+    var raw by mutableStateOf(SearchFeed())
+    var loading by mutableStateOf(false)
+    fun begin(input:Facets) {
+        grid.requestScrollToItem(0)
+        options=input
+        raw=SearchFeed()
+        mode=Mode.EXPLORE
+        loading=true
+    }
+}
+
+@Composable
+internal fun DiscoveryBar(state:Discovery,channels:List<Channel>,lane:Int,choose:(Int)->Unit) = with(state) {
+    var sheet by remember { mutableStateOf(false) }
+    val view=LocalView.current
+    val scroll=rememberLazyListState()
+    val scope=rememberCoroutineScope()
+    fun tick() { view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK) }
+    Row(Modifier.fillMaxWidth().padding(start=14.dp),verticalAlignment=Alignment.CenterVertically) {
+        FilledTonalIconButton(onClick={ tick();sheet=true }) { Icon(Icons.Rounded.Tune,"分类筛选") }
+        LazyRow(state=scroll,contentPadding=PaddingValues(horizontal=8.dp),
+            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            item {
+                FilterChip(mode==Mode.HOME && lane==0,{ tick();mode=Mode.HOME;choose(0) },label={ Text(channels[0].title) })
+            }
+            item {
+                FilterChip(mode==Mode.YEAR,{ tick(); mode=Mode.YEAR },
+                    label={ Text("年度榜单") },leadingIcon={ Icon(Icons.Rounded.EmojiEvents,null,Modifier.size(17.dp)) })
+            }
+            item {
+                FilterChip(mode==Mode.EXPLORE && options.rare,{ tick(); begin(Facets(rare=true,order=Order.SCORE)) },
+                    label={ Text("冷门佳作") })
+            }
+            if (kind==Section.BOOK) items(listOf("历史","考古","文学")) { tag ->
+                FilterChip(mode==Mode.EXPLORE && options.topic==tag && !options.rare,
+                    { tick(); begin(Facets(topic=tag)) },label={ Text(tag) })
+            }
+            items(channels.size-1) { n ->
+                FilterChip(mode==Mode.HOME && lane==n+1,{ tick(); mode=Mode.HOME;choose(n+1) },
+                    label={ Text(channels[n+1].title) })
+            }
+        }
+    }
+    if (sheet) FilterSheet(kind,if (mode==Mode.EXPLORE) options else Facets(),{sheet=false}) {
+        sheet=false
+        scope.launch { scroll.scrollToItem(0) }
+        begin(it)
+    }
+}
+
+@Composable
+internal fun PosterTile(row:Title,overview:Overview,select:(Title)->Unit,cover:@Composable (Title,Modifier)->Unit) {
+    val source=remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale=animateFloatAsState(if (pressed) .95f else 1f,spring(.65f,620f),label="封面按压")
+    Column(Modifier.graphicsLayer { scaleX=scale.value;scaleY=scale.value }.clip(RoundedCornerShape(12.dp))
+        .clickable(interactionSource=source,indication=LocalIndication.current) { select(row) }) {
+        Box {
+            cover(row,Modifier.fillMaxWidth().aspectRatio(.68f))
+            overview.marks[row.page]?.let { MarkBadge(row,it,Modifier.align(Alignment.TopEnd).padding(5.dp)) }
+        }
+        PosterCaption(row.title,row.score,row.note)
+    }
+}
+
+@Composable
+internal fun ExploreGrid(state:Discovery, overview:Overview,select:(Title)->Unit,cover:@Composable (Title,Modifier)->Unit) = with(state) {
+    LaunchedEffect(options,loading) {
+        if (!loading) return@LaunchedEffect
+        val current=raw
+        val start=current.next ?: run { loading=false;return@LaunchedEffect }
+        try {
+            val batch=Explore.page(kind,options,start)
+            ensureActive()
+            raw=current.append(batch)
+        } catch (cancel:CancellationException) { throw cancel }
+          catch (e:Exception) { ensureActive();raw=current.copy(failure=e.readMessage()) }
+        loading=false
+    }
+    val rows=remember(options,raw.rows) { options.applyTo(raw.rows,false) }
+    var edit by remember { mutableStateOf(false) }
+    if (edit) FilterSheet(kind,options,{edit=false}) { edit=false;begin(it) }
+    LazyVerticalGrid(GridCells.Fixed(3),state=grid,contentPadding=PaddingValues(16.dp),
+        horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        item(span={ GridItemSpan(maxLineSpan) }) {
+            Surface(onClick={edit=true},shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.secondaryContainer) {
+                Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(options.label.ifBlank { "全部"+kind.title },style=MaterialTheme.typography.titleMedium)
+                        Text("已匹配 ${rows.size} 部作品 · 点击调整",style=MaterialTheme.typography.labelMedium)
+                    }
+                    Icon(Icons.Rounded.Tune,"调整筛选")
+                }
+            }
+        }
+        items(rows,key={it.page}) { row -> PosterTile(row,overview,select,cover) }
+        item(span={GridItemSpan(maxLineSpan)}) {
+            Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally) {
+                when {
+                    loading -> LoadingIndicator()
+                    raw.failure != null -> {
+                        Text(raw.failure.orEmpty(),color=MaterialTheme.colorScheme.error)
+                        TextButton(onClick={ loading=true }) { Text("重试") }
+                    }
+                    raw.next != null -> FilledTonalButton(onClick={loading=true}) {
+                        Text(if (rows.isEmpty()) "本页无匹配，继续筛选" else "加载更多")
+                    }
+                    raw.limited -> Text("后续内容重复，已停在本页")
+                    rows.isEmpty() -> Text("没有匹配项，试试放宽条件")
+                    else -> Text("已显示全部匹配项",style=MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun YearBoard(state:Discovery,cache:MutableMap<Int,List<AnnualList>>,pick:(Title)->Unit,search:(String)->Unit) = with(state) {
+    var retry by remember { mutableIntStateOf(0) }
+    var error by remember(year) { mutableStateOf<String?>(null) }
+    val selectedYear=year
+    LaunchedEffect(selectedYear,retry) {
+        if (cache[selectedYear]!=null) return@LaunchedEffect
+        error=null
+        try { cache[selectedYear]=Annual.fetch(selectedYear) }
+        catch (cancel:CancellationException) { throw cancel }
+        catch (e:Exception) { error=e.readMessage() }
+    }
+    LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        items(Annual.years) { value ->
+            FilterChip(selectedYear==value,{ year=value;list.requestScrollToItem(0) },label={ Text(value.toString()) })
+        }
+    }
+    val loaded=cache[selectedYear]
+    if (loaded==null) {
+        Box(Modifier.fillMaxWidth().padding(24.dp),contentAlignment=Alignment.Center) {
+            if (error==null) LoadingIndicator() else TextButton(onClick={ retry++ }) { Text(error.orEmpty()+" · 重试") }
+        }
+    } else LazyColumn(state=list,contentPadding=PaddingValues(horizontal=16.dp,vertical=10.dp),
+        verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        item { Text("豆瓣年度榜单 · 榜单发布时评分",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary) }
+        for (group in loaded.filter { it.section==kind }) {
+            item { Text(group.name,Modifier.padding(vertical=6.dp),style=MaterialTheme.typography.titleLarge) }
+            items(group.prizes) { prize ->
+                Surface(onClick={ if (prize.item!=null) pick(prize.item) else search(prize.title) },
+                    shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Row(Modifier.padding(horizontal=12.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                        Text(prize.rank.toString().padStart(2,'0'),color=MaterialTheme.colorScheme.primary,
+                            style=MaterialTheme.typography.titleLarge)
+                        Column(Modifier.weight(1f)) {
+                            Text(prize.title,style=MaterialTheme.typography.titleMedium)
+                            Text(prize.credit,style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
+                        }
+                        if (prize.score.isNotBlank()) Text("★ "+prize.score,color=MaterialTheme.colorScheme.primary)
+                        if (prize.item==null) Icon(Icons.Rounded.Search,"在应用内搜索",Modifier.size(18.dp))
+                        else Icon(Icons.Rounded.ChevronRight,"查看详情",Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
+}
