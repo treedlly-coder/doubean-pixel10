@@ -119,6 +119,53 @@ async function main(){
   await page.setContent('<div class="article"><div class="comment"><a href="/people/unrelated/">another user</a></div></div>')
   assert.equal((await execute({...req,stage:'home'})).error,'profile')
   assert.equal(saved,2)
+  let mobileStatus=200, wrongOwner=false, empty=false
+  const mobile='https://m.douban.com'
+  await page.route(mobile+'/**',async route=>{
+    const request=route.request()
+    const url=new URL(request.url())
+    assert.equal(request.method(),'GET')
+    if (url.pathname==='/people/reader/') return route.fulfill({contentType:'text/html; charset=utf-8',body:'<div id="db-global-nav"><a href="/accounts/logout">退出</a></div>'})
+    if (url.pathname==='/rexxar/api/v2/user/reader') return route.fulfill({json:{uid:'reader',id:'456'}})
+    if (url.pathname==='/rexxar/api/v2/user/456/interests') {
+      assert.equal(url.searchParams.get('type'),site)
+      assert.equal(url.searchParams.get('count'),'30')
+      const state=url.searchParams.get('status')
+      const pos=Number(url.searchParams.get('start'))
+      const record={user:{id:wrongOwner?'999':'456'},rating:{value:4},status:state,
+        subject:{id:'123',title:'模拟条目',type:site==='movie'?'tv':'book',rating:{value:9.4},pic:{normal:'https://img1.doubanio.com/cover.jpg'}}}
+      return route.fulfill({status:mobileStatus,json:{start:pos,total:empty?0:2,interests:empty?[]:[record]}})
+    }
+    return route.abort()
+  })
+  await page.goto(mobile+'/people/reader/')
+  const mobileReq={stage:'mobile',status:'collect',start:0,op:'list'}
+  for (const status of ['wish','do','collect']) {
+    const result=await execute({...mobileReq,status})
+    assert.equal(result.next,1)
+    assert.equal(result.rows[0].title,'模拟条目')
+    assert.equal(result.rows[0].tv,site==='movie')
+    assert.equal(result.rows[0].stars,4)
+    assert.equal((await execute({...mobileReq,status,start:1})).next,0)
+  }
+  wrongOwner=true
+  assert.equal((await execute(mobileReq)).error,'destination')
+  wrongOwner=false
+  empty=true
+  assert.deepEqual((await execute(mobileReq)).rows,[])
+  for(const [code,expected] of [[401,'login'],[403,'denied'],[429,'limited'],[500,'mobile']]){
+    mobileStatus=code
+    assert.equal((await execute(mobileReq)).error,expected)
+  }
+  mobileStatus=200
+  await page.setContent('<form id="captcha-form"></form>')
+  assert.equal((await execute(mobileReq)).error,'site')
+  await page.setContent('<form action="/passport/login"></form>')
+  assert.equal((await execute(mobileReq)).error,'login')
+  await page.setContent('<div id="db-global-nav">已登录</div>')
+  empty=false
+  assert.equal((await execute(mobileReq)).rows.length,1)
+  console.log(site,'mobile records, resumption and HTTP cases passed')
   await page.close()
   console.log(site,'Chromium offline integration passed')
  }

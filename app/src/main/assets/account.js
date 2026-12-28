@@ -1,3 +1,66 @@
+// Read only the signed-in mobile profile reached by the app's own /mine/ navigation.
+// No account identifiers, page contents, credentials or request headers are logged.
+async function mobileShelf(q) {
+    if (location.origin !== 'https://m.douban.com' || q.op !== 'list' ||
+        !['movie','book'].includes(q.site) || !Number.isSafeInteger(q.start) || q.start < 0)
+        return {error:'destination'}
+    const state = {collect:'done',do:'doing',wish:'mark'}[q.status]
+    if (!state) return {error:'request'}
+    const match = location.pathname.match(/^[/]people[/]([a-zA-Z0-9_.-]{1,127})[/]?$/)
+    if (document.querySelector('form[action*="/passport/login"],.nav-login')) return {error:'login'}
+    if (document.querySelector('#captcha_image,form[action*="/captcha"],#captcha-form')) return {error:'site'}
+    let name = match?.[1]
+    if (!name && /^[/]mine[/]?$/.test(location.pathname)) {
+        const links = document.querySelectorAll('.user-info a[href*="/people/"],.user-profile a[href*="/people/"],.profile-header a[href*="/people/"]')
+        const found = new Set()
+        for (const link of links) {
+            const u = new URL(link.getAttribute('href'),location.href)
+            const user = u.pathname.match(/^[/]people[/]([a-zA-Z0-9_.-]{1,127})[/]?$/)?.[1]
+            if (user && u.origin===location.origin) found.add(user)
+        }
+        if (found.size===1) name = [...found][0]
+    }
+    if (!name || name==='.' || name==='..') return {error:'mobile'}
+    if (q.route && q.route !== '/people/' + name + '/' + q.status) return {error:'destination'}
+    const root = '/rexxar/api/v2/user/'
+    const read = async path => {
+        const res = await fetch(path, {mode:'same-origin', credentials:'same-origin', cache:'no-store', redirect:'error'})
+        if (!res.ok) return {error:({401:'login',403:'denied',429:'limited'})[res.status] || 'mobile'}
+        const data = await res.json()
+        return data && !data.code ? data : {error:'mobile'}
+    }
+    try {
+        let id=name
+        if (!/^[0-9]{1,20}$/.test(id)) {
+            const user = await read(root + encodeURIComponent(name))
+            if (user.error) return {error:user.error}
+            if (user.uid && String(user.uid)!==name) return {error:'destination'}
+            id=String(user.id)
+            if (!/^[0-9]{1,20}$/.test(id)) return {error:'mobile'}
+        }
+        const data = await read(root+id+'/interests?type='+q.site+'&status='+state+'&start='+q.start+'&count=30')
+        if (data.error) return {error:data.error}
+        if (!Array.isArray(data.interests)) return {error:'mobile'}
+        if (data.start!=null && Number(data.start)!==q.start) return {error:'paging'}
+        const rows = []
+        for (const mark of data.interests) {
+            const item = mark?.subject
+            if (!item || !/^[0-9]{1,16}$/.test(String(item.id)) || !item.title) continue
+            if (mark.user?.id && String(mark.user.id)!==id) return {error:'destination'}
+            if (mark.status && mark.status!==state) return {error:'destination'}
+            if (item.type && !(q.site==='book' ? item.type==='book' : ['tv','movie'].includes(item.type))) continue
+            const rating = Number(mark.rating?.value)
+            const image = item.pic?.normal || item.cover?.url || item.cover_url || item.pic?.large || ''
+            rows.push({id:String(item.id),title:String(item.title).slice(0,150),meta:String(item.card_subtitle||'').slice(0,130),
+                stars:Number.isInteger(rating) && rating>=1 && rating<=5 ? rating : 0,image:String(image).slice(0,500),
+                tv:item.type==='tv'||item.subtype==='tv'})
+        }
+        if (!rows.length && (data.interests.length || Number(data.total)!==0)) return {error:'mobile'}
+        const end=q.start+data.interests.length
+        return {rows,next:rows.length && (end<Number(data.total) || (data.total==null && data.interests.length===30)) ? end : 0}
+    } catch { return {error:'mobile'} }
+}
+
 // Resolve only account-owned links on the page reached from /mine/. Never use an arbitrary profile in a feed.
 function shelfPage(q, origin) {
     const here = new URL(location.href)
@@ -94,6 +157,7 @@ function shelfPage(q, origin) {
 async function accountRequest(q) {
     const origin = 'https://' + q.site + '.douban.com'
     if (!['movie','book'].includes(q.site)) return {error:'site'}
+    if (q.op === 'list' && q.stage === 'mobile') return mobileShelf(q)
     if (q.op === 'list' && (location.origin === origin || (q.stage === 'home' && location.origin === 'https://www.douban.com'))) {
         return shelfPage(q, origin)
     }

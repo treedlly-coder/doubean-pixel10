@@ -1,6 +1,8 @@
 package com.github.bumblebee202111.doubean;
 
 import com.github.bumblebee202111.doubean.feature.login.AccountState;
+import com.github.bumblebee202111.doubean.feature.login.ShelfFlow;
+import com.github.bumblebee202111.doubean.feature.login.ShelfFlow.Step;
 import com.github.bumblebee202111.doubean.feature.login.WebPolicy;
 
 public class PolicyChecks {
@@ -43,6 +45,22 @@ public class PolicyChecks {
         check(WebPolicy.shelfUrl("book","/people/1/collect?key=x","collect",0) == null);
         check(WebPolicy.shelfUrl("www","/people/1/collect","collect",0) == null);
         check(WebPolicy.shelfUrl("book","/people/1/do","do",-1) == null);
+        String route = "/people/alice/collect";
+        String mine = "https://movie.douban.com/mine/";
+        String target = "https://movie.douban.com" + route;
+        check(ShelfFlow.classify(mine,200,"movie",route)==Step.HOME);
+        check(ShelfFlow.classify(target+"?start=15",200,"movie",route)==Step.LIST);
+        check(ShelfFlow.classify("https://movie.douban.com/people/bob/collect",200,"movie",route)==Step.REDIRECT);
+        check(ShelfFlow.classify(target,200,"book",route)==Step.REDIRECT);
+        check(ShelfFlow.classify(target,401,"movie",route)==Step.LOGIN);
+        check(ShelfFlow.classify(target,403,"movie",route)==Step.DENIED);
+        check(ShelfFlow.classify(target,429,"movie",route)==Step.LIMITED);
+        check(ShelfFlow.classify(target,502,"movie",route)==Step.HTTP);
+        check(ShelfFlow.classify("https://sec.douban.com/a",200,"movie",route)==Step.VERIFY);
+        check(ShelfFlow.classify("https://m.douban.com/people/alice/",200,"movie",route)==Step.MOBILE);
+        check(ShelfFlow.classify("https://accounts.douban.com/passport/login",200,"movie",route)==Step.LOGIN);
+        check(ShelfFlow.classify("https://movie.douban.com.invalid/verify",200,"movie",route)==Step.BLOCKED);
+        check(ShelfFlow.classify("https://book.douban.com/people/alice/collect/",200,"book",route)==Step.LIST);
         System.out.println(count + " checks passed");
     }
 }

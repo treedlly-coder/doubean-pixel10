@@ -14,7 +14,14 @@ internal class SessionProblem(val code: String) : IOException(code) {
     val hint get() = when (code) {
         "login" -> "豆瓣要求登录，请在应用内登录后重试。"
         "changed" -> "豆瓣记录已变化，请刷新后再评分。"
-        "site" -> "豆瓣要求进一步核验，请先打开验证页面。"
+        "site" -> "请在下方完成豆瓣安全验证，完成后会继续读取记录。"
+        "resume" -> "已返回豆瓣，请点「继续读取」回到刚才的列表。"
+        "denied" -> "豆瓣拒绝了此次访问（HTTP 403）。请稍后再试，无需反复登录。"
+        "limited" -> "豆瓣要求降低访问频率（HTTP 429），请稍后再试。"
+        "timeout" -> "豆瓣页面加载超时（N1），请检查网络后重试。"
+        "mobile" -> "移动页没有返回有效记录（M1）。可在原页查看。"
+        "redirect" -> "豆瓣跳转到了其他页面（N2），未确认记录。"
+        "blocked" -> "已阻止跳转到非豆瓣站点（N3）。"
         "unconfirmed" -> "未能确认提交结果。请先刷新查看，避免重复提交。"
         "profile" -> "未能从豆瓣个人页定位自己的列表（P1）。"
         "destination" -> "豆瓣跳转到了其他页面，没有读取列表（P2）。"
@@ -24,7 +31,8 @@ internal class SessionProblem(val code: String) : IOException(code) {
         "titles" -> "已找到条目链接，但缺少标题（L3）。"
         "parse" -> "豆瓣页面解析失败（L4）。"
         "layout" -> "豆瓣未返回可识别的记录，可重试或查看原页。"
-        else -> "暂时连不上豆瓣，请稍后重试。"
+        else -> if (code.matches(Regex("http-[0-9]{3}"))) "豆瓣暂时未能打开记录（HTTP ${code.takeLast(3)}）。"
+            else "暂时连不上豆瓣，请稍后重试。"
     }
 }
 internal object AccountData {
@@ -44,12 +52,6 @@ internal object AccountData {
         return response
     }
 
-    suspend fun records(context: Context, section: Section, status: String, start: Int): RecordPage {
-        require(status in setOf("wish","do","collect") && start >= 0)
-        val json = call(context, section, JSONObject().put("op","list").put("status",status).put("start",start))
-        return rows(json, section, start)
-    }
-
     internal fun rows(json: JSONObject, section: Section, start: Int): RecordPage {
         val array = json.optJSONArray("rows") ?: throw SessionProblem("parse")
         val items = buildList {
@@ -63,7 +65,7 @@ internal object AccountData {
                     val host = it.toHttpUrlOrNull()?.host.orEmpty()
                     host.endsWith(".doubanio.com") || host.endsWith(".douban.com")
                 }
-                val type = if (section != Section.BOOK && Regex("电视剧|剧集|第.{1,5}季|共[0-9]+集").containsMatchIn(name+meta)) Section.TV else section
+                val type = if (section != Section.BOOK && (box.optBoolean("tv",false) || Regex("电视剧|剧集|第.{1,5}季|共[0-9]+集").containsMatchIn(name+meta))) Section.TV else section
                 add(Record(Title(id, name, image, "", type, meta), box.optInt("stars",0).takeIf { it in 1..5 } ?: 0))
             }
         }.distinctBy { it.title.id }

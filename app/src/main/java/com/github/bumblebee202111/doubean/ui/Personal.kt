@@ -48,35 +48,22 @@ internal fun PersonalShelf(
     open: (Page) -> Unit, select: (Title) -> Unit, visible: Boolean, checked: (SessionProblem?) -> Unit
 ) {
     val book = section == Section.BOOK
-    val context = LocalContext.current
+    var desktop by remember(section) { mutableStateOf(false) }
     var start by remember(section,status) { mutableIntStateOf(0) }
     var refresh by remember { mutableIntStateOf(0) }
     var next by remember(section,status) { mutableIntStateOf(0) }
     var records by remember(section,status) { mutableStateOf<List<Record>>(emptyList()) }
     var error by remember(section,status) { mutableStateOf<SessionProblem?>(null) }
     var busy by remember(section,status) { mutableStateOf(true) }
-    fun reload() { start = 0; refresh++ }
-    LaunchedEffect(section,status,start,refresh,visible) {
-        if (!visible) {
-            records = emptyList()
-            next = 0
-            start = 0
-            return@LaunchedEffect
-        }
+    fun reload() {
+        start = 0
+        next = 0
+        refresh++
         busy = true
         error = null
-        try {
-            val result = AccountData.records(context, section, status, start)
-            records = (if (start == 0) result.rows else records + result.rows).distinctBy { it.title.id }
-            next = result.next
-            checked(null)
-        } catch (cancel: CancellationException) { throw cancel }
-          catch (e: SessionProblem) {
-            if (e.code == "login") records = emptyList()
-            error = e
-            checked(e)
-        }
-        finally { busy = false }
+    }
+    LaunchedEffect(visible) {
+        if (!visible) { records = emptyList(); reload() }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -89,12 +76,30 @@ internal fun PersonalShelf(
                 FilterChip(selected = status == code, onClick = { change(code) }, label = { Text(label(book,code)) })
             }
         }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (busy && visible) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            key(section,status,start,refresh) {
+                ShelfReader(section,status,start,true,desktop) { page,issue ->
+                    if (page != null) {
+                        records = (if (start == 0) page.rows else records + page.rows).distinctBy { it.title.id }
+                        next = page.next
+                    } else if (issue?.code == "login") records = emptyList()
+                    error = issue
+                    busy = false
+                    checked(issue)
+                }
+            }
+        }
         if (!busy && error == null && records.isEmpty()) {
             Text("暂无「${label(book,status)}」记录", Modifier.padding(vertical = 32.dp))
         }
         error?.let { problem ->
             AccountHelp(problem,section.site,"https://${section.site}.douban.com/mine/",open) { reload() }
+            if (problem.code in setOf("mobile","profile","redirect","destination","titles","shelf","links","paging","parse")) {
+                FilledTonalButton(onClick = { desktop = !desktop; reload() }) {
+                    Text(if (desktop) "通过移动站读取" else if (book) "通过读书站读取" else "通过电影站读取")
+                }
+            }
         }
         key(section,status) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 10.dp),
@@ -113,7 +118,7 @@ internal fun PersonalShelf(
                     }
                 }
                 if (next > 0 && !busy && error == null) item {
-                    TextButton(onClick = { start = next }, modifier = Modifier.fillMaxWidth()) { Text("加载更多") }
+                    TextButton(onClick = { start = next; busy = true }, modifier = Modifier.fillMaxWidth()) { Text("加载更多") }
                 }
             }
         }

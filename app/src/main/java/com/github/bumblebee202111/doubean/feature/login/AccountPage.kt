@@ -2,6 +2,10 @@ package com.github.bumblebee202111.doubean.feature.login
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import com.github.bumblebee202111.doubean.data.Section
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 import android.view.HapticFeedbackConstants
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -226,13 +230,12 @@ internal suspend fun accountRequest(
 ): org.json.JSONObject = withContext(Dispatchers.Main.immediate) {
     require(site == "movie" || site == "book")
     val host = "$site.douban.com"
-    val listing = args.optString("op") == "list"
-    val home = "www.douban.com"
+    require(args.optString("op") in setOf("read","save"))
     var ready = kotlinx.coroutines.CompletableDeferred<String>()
     val browser = WebView(context)
     val path = "/j/subject/" + args.optString("id","") + "/interest"
     val saving = args.optString("op") == "save"
-    fun accepted(h: String?) = h == host || (listing && h == home)
+    fun accepted(h: String?) = h == host
     try {
         browser.settings.apply {
             javaScriptEnabled = true
@@ -246,7 +249,7 @@ internal suspend fun accountRequest(
         CookieManager.getInstance().setAcceptThirdPartyCookies(browser, false)
         browser.webViewClient = object : WebViewClient() {
             private fun reject(url: String?) {
-                val reason = if (WebPolicy.parse(url)?.host == "accounts.douban.com") "login" else "site"
+                val reason = ShelfFlow.issue(ShelfFlow.classify(url,200,site,null),200)
                 ready.completeExceptionally(SessionProblem(reason))
             }
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
@@ -258,7 +261,7 @@ internal suspend fun accountRequest(
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
                 val uri = WebPolicy.parse(req.url.toString())
                 if (req.isForMainFrame && req.method == "GET" && accepted(uri?.host)) return null
-                if (!listing && uri?.host == host && uri.path == path &&
+                if (uri?.host == host && uri.path == path &&
                     (req.method == "GET" || (saving && req.method == "POST"))) return null
                 return WebResourceResponse("text/plain", "UTF-8", java.io.ByteArrayInputStream(byteArrayOf()))
             }
@@ -266,7 +269,7 @@ internal suspend fun accountRequest(
                 if (req.isForMainFrame) ready.completeExceptionally(SessionProblem("network"))
             }
             override fun onReceivedHttpError(v: WebView, req: WebResourceRequest, res: WebResourceResponse) {
-                if (req.isForMainFrame) ready.completeExceptionally(SessionProblem(if (res.statusCode == 401) "login" else "site"))
+                if (req.isForMainFrame) ready.completeExceptionally(SessionProblem(ShelfFlow.issue(ShelfFlow.classify(req.url.toString(),res.statusCode,site,null),res.statusCode)))
             }
             override fun onPageFinished(v: WebView, url: String) {
                 if (v.url != url) return
@@ -279,46 +282,244 @@ internal suspend fun accountRequest(
             browser.loadUrl(target)
             return ready.await()
         }
-        var page = navigate("https://$host/mine/")
-        suspend fun evaluate(code: String): String = suspendCancellableCoroutine { c ->
-            if (browser.url != page) c.resume("""{"error":"site"}""")
-            else browser.evaluateJavascript(code) { if (c.isActive) c.resume(it ?: "null") }
-        }
-        suspend fun extract(): org.json.JSONObject {
-            evaluate("""
-              (function(){
-                $script
-                window.__doubeanReply = null;
-                accountRequest($args).then(r => { window.__doubeanReply = r })
-                  .catch(() => { window.__doubeanReply = {error:'parse'} });
-              })()
-            """.trimIndent())
-            var result: String
-            do {
-                delay(120)
-                result = evaluate("window.__doubeanReply")
-            } while (result == "null" || result == "undefined")
-            return org.json.JSONObject(result)
-        }
-        if (!listing) return@withContext extract()
-        // Load the actual collection as a first-party document. Redirects, verification pages
-        // and HTML are handled as navigations rather than as opaque failures of fetch().
-        args.put("stage", "home")
-        var resolved = extract()
-        if (resolved.optString("error") == "profile" && WebPolicy.parse(page)?.host != home) {
-            page = navigate("https://$home/mine/")
-            resolved = extract()
-        }
-        if (resolved.has("error")) return@withContext resolved
-        val route = resolved.optString("route")
-        val target = WebPolicy.shelfUrl(site, route, args.optString("status"), args.optInt("start",-1))
-            ?: throw SessionProblem("profile")
-        args.put("stage","records").put("route",route)
-        page = navigate(target)
-        extract()
+        val page = navigate("https://$host/mine/")
+        runAccountScript(browser,page,script,args)
     } finally {
         browser.stopLoading()
         browser.webViewClient = WebViewClient()
         browser.destroy()
+    }
+}
+
+
+private suspend fun runAccountScript(
+    browser: WebView, page: String, script: String, args: org.json.JSONObject
+): org.json.JSONObject {
+    suspend fun evaluate(code: String): String = suspendCancellableCoroutine { c ->
+        if (browser.url != page) c.resume("""{"error":"redirect"}""")
+        else browser.evaluateJavascript(code) { if (c.isActive) c.resume(it ?: "null") }
+    }
+    suspend fun extract(): org.json.JSONObject {
+        evaluate("""
+          (function(){
+            $script
+            window.__doubeanReply = null;
+            accountRequest($args).then(r => { window.__doubeanReply = r })
+              .catch(() => { window.__doubeanReply = {error:'parse'} });
+          })()
+        """.trimIndent())
+        var result: String
+        do {
+            delay(120)
+            result = evaluate("window.__doubeanReply")
+        } while (result == "null" || result == "undefined")
+        return org.json.JSONObject(result)
+    }
+    return extract()
+}
+
+// Both automatic checks and user-opened shelves use the same WebView configuration.
+// A challenge stays in this view while the user completes it. Never submit a rating here.
+private data class Loaded(val url: String, val status: Int = 200, val generation: Int = 0)
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+internal fun ShelfReader(
+    section: Section, status: String, start: Int, interactive: Boolean, desktopFirst: Boolean = false,
+    result: (RecordPage?, SessionProblem?) -> Unit
+) {
+    val context = LocalContext.current
+    val respond by rememberUpdatedState(result)
+    val events = remember { Channel<Loaded>(Channel.CONFLATED) }
+    var prompt by remember { mutableStateOf<SessionProblem?>(null) }
+    var domain by remember { mutableStateOf("") }
+    var pending by remember { mutableStateOf(false) }
+    var target by remember { mutableStateOf(if (desktopFirst) "https://${section.site}.douban.com/mine/" else "https://m.douban.com/mine/") }
+    val browser = remember {
+        WebView(context).apply {
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                allowFileAccess = false
+                allowContentAccess = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                javaScriptCanOpenWindowsAutomatically = false
+                cacheMode = WebSettings.LOAD_NO_CACHE
+                safeBrowsingEnabled = true
+                useWideViewPort = true
+                loadWithOverviewMode = true
+                builtInZoomControls = true
+                displayZoomControls = false
+            }
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+            webChromeClient = WebChromeClient()
+        }
+    }
+    // The view stays attached while switching between the native progress state and the verification page.
+    Column(if (prompt != null) Modifier.fillMaxSize().imePadding() else Modifier.fillMaxWidth().height(1.dp)) {
+        prompt?.let { issue ->
+            Text(issue.hint, style = MaterialTheme.typography.bodyMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(domain, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+                if (issue.code == "login" && !desktopFirst && target == "https://m.douban.com/mine/") {
+                    TextButton(enabled = !pending, onClick = {
+                        pending = true
+                        target = "https://${section.site}.douban.com/mine/"
+                        browser.loadUrl(target)
+                    }) { Text(if (section.site == "movie") "电影站" else "读书站") }
+                }
+                TextButton(enabled = !pending, onClick = {
+                    pending = true
+                    browser.loadUrl(target)
+                }) { Text("继续读取") }
+            }
+        }
+        AndroidView(factory = { browser },modifier = Modifier.fillMaxWidth().weight(1f)
+            .graphicsLayer { alpha = if (prompt == null) 0f else 1f },
+            onRelease = {
+                it.webViewClient = WebViewClient()
+                it.webChromeClient = null
+                it.stopLoading()
+                it.destroy()
+            })
+    }
+    LaunchedEffect(browser) {
+        var generation = 0
+        var response = 200
+        var route: String? = null
+        var desktopTried = desktopFirst
+        var mainTried = false
+        var redirects = 0
+        val site = section.site
+        val desktop = "https://$site.douban.com/mine/"
+        val args = org.json.JSONObject().put("op","list").put("site",site).put("status",status).put("start",start)
+        val js = withContext(Dispatchers.IO) {
+            context.assets.open("account.js").bufferedReader().use { it.readText() }
+        }
+        browser.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView, req: WebResourceRequest): Boolean {
+                if (!req.isForMainFrame) return req.url.scheme !in setOf("https","about")
+                if (WebPolicy.parse(req.url.toString()) != null) return false
+                // Ignore optional app-launch links without treating them as an account challenge.
+                if (req.url.scheme == "https") events.trySend(Loaded("",0,generation))
+                return true
+            }
+            override fun onPageStarted(v: WebView,url: String,icon: Bitmap?) {
+                generation++
+                response = 200
+                val uri = WebPolicy.parse(url)
+                if (uri == null) {
+                    v.stopLoading()
+                    events.trySend(Loaded("",0,generation))
+                    return
+                }
+                pending = true
+                domain = uri.host
+            }
+            override fun onReceivedHttpError(v: WebView,req: WebResourceRequest,res: WebResourceResponse) {
+                if (req.isForMainFrame) response = res.statusCode
+            }
+            override fun onReceivedError(v: WebView,req: WebResourceRequest,err: WebResourceError) {
+                if (req.isForMainFrame) {
+                    response = -1
+                    events.trySend(Loaded(req.url.toString(),-1,generation))
+                }
+            }
+            override fun onPageFinished(v: WebView,url: String) {
+                if (v.url == url) events.trySend(Loaded(url,response,generation))
+            }
+        }
+        fun navigate(url: String) {
+            if (++redirects > 6) throw SessionProblem("redirect")
+            target = url
+            pending = true
+            browser.loadUrl(url)
+        }
+        fun show(reason: String) {
+            val problem = SessionProblem(reason)
+            if (!interactive) throw problem
+            prompt = problem
+            pending = false
+        }
+        try {
+            navigate(target)
+            var processed = -1
+            while (true) {
+                val page = if (prompt != null && !pending) events.receive()
+                    else withTimeoutOrNull(22000L) { events.receive() } ?: throw SessionProblem("timeout")
+                if (page.generation != generation || page.generation == processed) continue
+                processed = page.generation
+                pending = false
+                if (page.status < 0) throw SessionProblem("network")
+                val step = ShelfFlow.classify(page.url,page.status,site,route)
+                when (step) {
+                    ShelfFlow.Step.LOGIN, ShelfFlow.Step.VERIFY -> {
+                        show(ShelfFlow.issue(step,page.status))
+                        continue
+                    }
+                    ShelfFlow.Step.DENIED, ShelfFlow.Step.LIMITED, ShelfFlow.Step.BLOCKED ->
+                        throw SessionProblem(ShelfFlow.issue(step,page.status))
+                    ShelfFlow.Step.HTTP -> {
+                        if (page.status == 404 && !desktopTried && domain == "m.douban.com") {
+                            desktopTried = true
+                            navigate(desktop)
+                            continue
+                        }
+                        throw SessionProblem("http-${page.status}")
+                    }
+                    ShelfFlow.Step.REDIRECT -> {
+                        if (prompt != null) { show("resume"); continue }
+                        throw SessionProblem("redirect")
+                    }
+                    else -> Unit
+                }
+                if (page.url != browser.url) continue
+                if (route != null && step == ShelfFlow.Step.HOME) {
+                    if (prompt == null) throw SessionProblem("destination")
+                    prompt = null
+                    navigate(target)
+                    continue
+                }
+                val stage = when (step) {
+                    ShelfFlow.Step.MOBILE -> "mobile"
+                    ShelfFlow.Step.LIST -> "records"
+                    else -> "home"
+                }
+                args.put("stage",stage)
+                val data = withTimeoutOrNull(14000L) {
+                    runAccountScript(browser, page.url, js, args)
+                } ?: throw SessionProblem("timeout")
+                if (generation != page.generation || page.url != browser.url) continue
+                val error = data.optString("error","")
+                if (error == "site" || error == "login") { show(error); continue }
+                if (stage == "mobile" && error == "mobile" && !desktopTried && route == null) {
+                    desktopTried = true
+                    prompt = null
+                    navigate(desktop)
+                    continue
+                }
+                if (stage == "home" && error == "profile" && !mainTried && domain != "www.douban.com") {
+                    mainTried = true
+                    navigate("https://www.douban.com/mine/")
+                    continue
+                }
+                if (error.isNotEmpty()) throw SessionProblem(error)
+                if (stage == "home") {
+                    val path = data.optString("route")
+                    val url = WebPolicy.shelfUrl(site,path,status,start) ?: throw SessionProblem("profile")
+                    route = path
+                    args.put("route",path)
+                    desktopTried = true
+                    prompt = null
+                    navigate(url)
+                    continue
+                }
+                val records = AccountData.rows(data,section,start)
+                respond(records,null)
+                break
+            }
+        } catch (cancel: CancellationException) { throw cancel }
+          catch (e: SessionProblem) { respond(null,e) }
+          catch (_: Exception) { respond(null,SessionProblem("parse")) }
     }
 }
