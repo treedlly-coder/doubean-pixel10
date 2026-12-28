@@ -1,0 +1,17 @@
+name: Public catalog checks
+on:
+  push:
+    branches: ["pixel10/0.20"]
+    paths: ["tools/public_check.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/public_check.py

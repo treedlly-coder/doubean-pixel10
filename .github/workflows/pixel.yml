@@ -2,6 +2,7 @@ name: Doubean Pixel 10
 on:
   push:
     branches: ["pixel10/0.20"]
+    paths: ["app/**", "gradle/**", "build.gradle.kts", "settings.gradle.kts", "tools/offline_checks.py", "tools/markers.cjs"]
   workflow_dispatch:
 permissions:
   contents: read
