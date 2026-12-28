@@ -13,7 +13,7 @@ class CommentsTest {
             {"id":5,"comment":"没有评分","rating":null}]}""",0)
         assertEquals(4,p.next)
         assertEquals(2,p.rows.size)
-        assertEquals(ShortComment("123","甲","短评","2026-01-02",4,15),p.rows.first())
+        assertEquals(ShortComment("123","甲","短评","2026-01-02",4,15,time="2026-01-02 01:02:03"),p.rows.first())
         assertEquals(0,p.rows.last().stars)
     }
 

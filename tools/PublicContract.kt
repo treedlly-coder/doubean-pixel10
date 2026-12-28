@@ -76,6 +76,11 @@ class PublicContract {
             if (term == "三体") {
                 check(data.rows.any { it.title == term && it.score.isNotEmpty() && it.votes>0 })
                 if (!books) check(data.rows.any { it.section==Section.MOVIE })
+                else {
+                    val first=data.rows.first { it.title==term }
+                    val others=Companions.candidates(first,"刘慈欣",true,data.rows)
+                    println("LIVE OK edition candidates="+others.size)
+                }
             }
             if (SubjectSearch.isIsbn(term)) check(data.rows.any { it.title == "三体" })
             println("LIVE OK $expected first ${data.rows.size} next ${data.next}")
@@ -95,6 +100,15 @@ class PublicContract {
         checkSearch("Breaking Bad",false,Section.TV)
         checkSearch("鲁迅",true,Section.BOOK)
         checkSearch("张曼玉",false,Section.MOVIE)
+        for ((isBook,name) in listOf(true to "鲁迅",false to "克里斯托弗·诺兰")) {
+            val set=SubjectSearch.page(isBook,name,0)
+            val source=Title("1","",null,"",if (isBook) Section.BOOK else Section.MOVIE)
+            val picks=Companions.candidates(source,name,false,set.rows)
+            println("LIVE OK sample credits "+source.section+" matches="+picks.size+" rows="+set.rows.size+" sample="+set.rows.firstOrNull()?.subtitle?.take(66))
+            check(picks.isNotEmpty())
+            println("LIVE OK creator "+source.section+" count="+picks.size)
+            delay(1100)
+        }
         val backup = Catalog.get("https://m.douban.com/rexxar/api/v2/search?q=%E4%B8%89%E4%BD%93&count=15",
             "https://m.douban.com/search/")
         check(SubjectSearch.parse(true,backup,0).rows.isNotEmpty())
