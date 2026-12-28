@@ -79,7 +79,7 @@ async function main(){
   await page.goto(origin+'/people/reader/')
   assert.equal((await execute({op:'read'})).error,'rating-route')
   assert.deepEqual(await execute({op:'read',viaMine:true}),{status:'wish',stars:0})
-  assert.equal((await execute({op:'save',viaMine:true,stars:4,previous:0,status:'wish',id:'../123'})).error,'site')
+  assert.equal((await execute({op:'read',viaMine:true,id:'../123'})).error,'site')
   assert.equal(saved,0)
   if (site==='book') await page.goto(origin+'/mine/')
   assert.equal((await execute({op:'save',viaMine:true,stars:4,previous:0,status:'wish'})).error,'request')
@@ -113,6 +113,12 @@ async function main(){
       }
     },form)
   }
+  await mount()
+  assert.equal(await prepare('do',0),'opening')
+  assert.equal(await prepare('do',0),'ready')
+  await page.goto(origin+'/subject/321/')
+  assert.deepEqual(await execute({op:'read'}),{status:'wish',stars:0})
+  assert.equal(saved,0)
   for (const [choice,score] of [['wish',0],['do',0],['collect',0],['collect',4]]) {
     const before=saved
     await mount()
