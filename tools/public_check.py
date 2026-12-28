@@ -29,20 +29,12 @@ def read(name,path,ref='https://movie.douban.com/explore'):
     time.sleep(1)
     return get(name,path if path.startswith('https') else 'https://m.douban.com/rexxar/api/v2/'+path,ref)
 
-for t,tags in [('book','历史'),('movie','2024,美国,剧情'),('tv','2023,剧情')]:
-    for offset in [0,12]:
-        j=obj(read(t,t+'/recommend?'+parse.urlencode(dict(start=offset,count=12,tags=tags,sort='S',score_range='8,10',refresh=0)),'https://m.douban.com/'+t+'/'))
-        rows=j.get('items',[])
-        print('DATA',t,offset,j.get('total'),j.get('count'),j.get('start'),len(rows),[(i.get('title'),i.get('type'),i.get('year'),(i.get('rating') or {}).get('value'),(i.get('rating') or {}).get('count')) for i in rows[:4]])
-        if not offset:
-            print('PROBE',t,str(j.get('sorts'))[:280],str(j.get('filters'))[:430],str(j.get('recommend_categories'))[:180])
-for t,q in [('movie','诺兰'),('book','鲁迅')]:
-    j=obj(read(t+' search','search?q='+parse.quote(q)+'&count=8','https://m.douban.com/search/'))
-    print('DATA',t,list(j))
-    for k,v in j.items():
-        if isinstance(v,dict) and v.get('items'):
-            x=v['items'][0]
-            print('DETAIL',k,x.get('target_type'),list(x.get('target') or {})[:20])
-    j=obj(read(t+' suggestions','https://'+t+'.douban.com/j/subject_suggest?q='+parse.quote(q),'https://'+t+'.douban.com/'))
-    if isinstance(j,list):print('PROBE',t,[(i.get('type'),i.get('title'),i.get('sub_title'),i.get('url','')[:50]) for i in j[:3]])
+for path in ['2026/01/15/4382','2025/01/07/4363','2024/01/10/4324','2023/02/07/4297']:
+    html=read('annual','https://blog.douban.com/douban/'+path+'/','https://blog.douban.com/').decode(errors='ignore')
+    tables=re.split('<table',html)
+    for i,part in enumerate(tables[1:6]):
+        title=re.sub('<[^>]+>','',tables[i][-300:]).strip().splitlines()[-1:]
+        rows=re.findall('<tr.*?</tr>',part,flags=re.S)
+        print('ANNUAL',path,i,title,len(rows),part.count('/subject/'),[re.sub('<[^>]+>','',r).strip().replace('\\n',' ')[:62] for r in rows[:2]])
+    print('TAG',len(tables),str(re.findall('20[0-9]{2}(?:年度|评分)[^<>]{2,14}',html))[:230])
 
