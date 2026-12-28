@@ -29,12 +29,12 @@ def read(name,path,ref='https://movie.douban.com/explore'):
     time.sleep(1)
     return get(name,path if path.startswith('https') else 'https://m.douban.com/rexxar/api/v2/'+path,ref)
 
-for path in ['2026/01/15/4382','2025/01/07/4363','2024/01/10/4324','2023/02/07/4297']:
-    html=read('annual','https://blog.douban.com/douban/'+path+'/','https://blog.douban.com/').decode(errors='ignore')
-    tables=re.split('<table',html)
-    for i,part in enumerate(tables[1:6]):
-        title=re.sub('<[^>]+>','',tables[i][-300:]).strip().splitlines()[-1:]
-        rows=re.findall('<tr.*?</tr>',part,flags=re.S)
-        print('ANNUAL',path,i,title,len(rows),part.count('/subject/'),[re.sub('<[^>]+>','',r).strip().replace('\\n',' ')[:62] for r in rows[:2]])
-    print('TAG',len(tables),str(re.findall('20[0-9]{2}(?:年度|评分)[^<>]{2,14}',html))[:230])
+for t,tags in [('book','历史,日本'),('book','考古'),('book','历史,2020年代'),('movie','剧情,1990年代'),('tv','电视剧,剧情,中国大陆')]:
+ j=obj(read(t,t+'/recommend?'+parse.urlencode(dict(start=0,count=24,tags=tags,sort='U',score_range='8.5,10',refresh=0)),'https://m.douban.com/'+t+'/'))
+ rows=j.get('items',[])
+ print('DATA',t,tags,j.get('total'),len(rows),[(i.get('title'),i.get('card_subtitle','')[:36],(i.get('rating') or {}).get('value')) for i in rows[:3]],set([str((i.get('type'),i.get('item_type'))) for i in rows]))
+ print('KEYS',[(x.get('type'),[i.get('text') for i in x.get('data',[])[:12]]) for x in j.get('recommend_categories',[])][:5])
+for t,q in [('movie','绝命毒师'),('book','三体')]:
+ j=obj(read(t+' suggestions','https://'+t+'.douban.com/j/subject_suggest?q='+parse.quote(q),'https://'+t+'.douban.com/'))
+ if isinstance(j,list) and j:print('PROBE',t,list(j[0]),[(i.get('type'),i.get('title'),i.get('sub_title'),i.get('episode')) for i in j[:4]])
 
