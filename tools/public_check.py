@@ -31,7 +31,8 @@ base = "https://m.douban.com/rexxar/api/v2/"
 ref = "https://m.douban.com/movie/"
 # Bounded anonymous catalogue contract tests. Stop each host on a rate limit or denial.
 import time
-for category, sid in (("book","1007305"), ("movie","1292052"), ("tv","1393859")):
+def verify_ratings():
+ for category, sid in (("book","1007305"), ("movie","1292052"), ("tv","1393859")):
     site = "book" if category=="book" else "movie"
     home = "https://"+site+".douban.com/"
     url=home+"subject/"+sid+"/"
@@ -47,14 +48,15 @@ for category, sid in (("book","1007305"), ("movie","1292052"), ("tv","1393859"))
     print("SMOKE",category,"chart",sorted(ratings.keys()),str(ratings.get('stats',''))[:160],str(ratings.get("rating",""))[:130])
     time.sleep(.4)
 
-for category, shelves in [('book',['book_latest','book_hot','book_top250']), ('movie',['movie_showing','movie_hot_gaia','movie_top250','movie_soon']), ('tv',['tv_hot','tv_domestic','tv_american'])]:
+def verify_lists():
+ for category, shelves in [('book',['book_latest','book_hot','book_top250']), ('movie',['movie_showing','movie_hot_gaia','movie_top250','movie_soon']), ('tv',['tv_hot','tv_domestic','tv_american'])]:
     for shelf in shelves:
         time.sleep(.4)
         feed=obj(get(shelf,base+"subject_collection/"+shelf+"/items?start=0&count=3","https://m.douban.com/"+category+"/"))
         items=feed.get("subject_collection_items") or []
         print("SMOKE",shelf,len(items),[str(i.get("type")) for i in items])
 
-for category,sid in [("book","1007305"),("movie","1292052"),("tv","1393859")]:
+ for category,sid in [("book","1007305"),("movie","1292052"),("tv","1393859")]:
     ref="https://m.douban.com/"+category+"/subject/"+sid+"/"
     time.sleep(.45)
     data=obj(get(category+" related",base+category+"/"+sid+"/recommendations?count=6",ref))
@@ -62,17 +64,26 @@ for category,sid in [("book","1007305"),("movie","1292052"),("tv","1393859")]:
         print("SMOKE related",category,sorted(data.keys()),[(k,len(v),sorted(v[0].keys())[:16]) for k,v in data.items() if isinstance(v,list) and v and isinstance(v[0],dict)])
     elif isinstance(data,list):
         print("SMOKE related",category,len(data),sorted(data[0]) if data else [])
-for tag in ["book_fiction","book_nonfiction","tv_japanese","tv_korean"]:
+ for tag in ["book_fiction","book_nonfiction","tv_japanese","tv_korean"]:
     cat=tag.split("_")[0]
     time.sleep(.45)
     data=obj(get(tag,base+"subject_collection/"+tag+"/items?start=0&count=3","https://m.douban.com/"+cat+"/"))
     print("SMOKE extra",tag,len(data.get("subject_collection_items",[])),(data.get("subject_collection") or {}).get("name"))
-for kind,q in [('book','鲁迅'),('book','9787536692930'),('movie','星际穿越')]:
+for kind,q in [('book','鲁迅'),('book','9787536692930'),('movie','星际穿越'),('tv','绝命毒师')]:
     host='https://'+kind+'.douban.com/'
     time.sleep(.45)
     data=obj(get('suggest',host+"j/subject_suggest?q="+parse.quote(q),host))
     if isinstance(data,list):print("SMOKE suggest",kind,len(data),sorted(data[0]) if data else [])
     data=obj(get('search',base+'search?type='+kind+'&q='+parse.quote(q)+'&count=10','https://m.douban.com/search/'))
     if isinstance(data,dict):
-        items=data.get("items",[])
-        print("SMOKE search",kind,sorted(data.keys()),len(items),sorted(items[0]) if items else [],sorted(items[0].get("target",{}))[:28] if items else [])
+        items=data.get('subjects') or []
+        print("SMOKE search",kind,sorted(data.keys()),len(items),sorted(items[0]) if items else [],str(items[0])[:320] if items else str(data.get('contents'))[:180])
+for isbn in ['9787536692930','9787101003048']:
+    url="https://book.douban.com/isbn/"+isbn+"/"
+    try:
+        with request.urlopen(request.Request(url,headers={"User-Agent":"Doubean/0.22.0 (Android; public catalog)"}),timeout=9) as res:
+            print("SMOKE isbn",parse.urlsplit(res.url).hostname,parse.urlsplit(res.url).path[:48])
+    except error.HTTPError as e:
+        print("SMOKE isbn", e.code)
+        if e.code in (403,429):break
+    except Exception:pass

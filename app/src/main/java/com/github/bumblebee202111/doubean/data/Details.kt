@@ -14,14 +14,16 @@ data class Credit(val name: String, val role: String, val avatar: String?)
 data class Details(
     val score: String, val description: String, val facts: List<String>,
     val comments: List<String>, val reviews: List<Review>, val artwork: List<String> = emptyList(), val votes: Int = 0,
-    val cast: List<Credit> = emptyList()
+    val cast: List<Credit> = emptyList(),
+    val distribution: List<Double> = emptyList(),
+    val authorIntro: String = "", val contents: String = "", val related: List<Title> = emptyList()
 )
 
 internal object DetailsSource {
     suspend fun load(item: Title, partial: (Details) -> Unit): Details {
         val type = item.section.name.lowercase()
         val url = "https://m.douban.com/rexxar/api/v2/$type/${item.id}"
-        val mobile = try {
+        var mobile = try {
             withContext(Dispatchers.IO) {
                 structured(Catalog.get(url, "https://m.douban.com/$type/"), item)
             }
@@ -31,7 +33,26 @@ internal object DetailsSource {
             if (e is CatalogHttp && e.status == 429) throw e
             null
         }
-        if (mobile != null) partial(mobile)
+        mobile?.let { first ->
+            partial(first)
+            if (first.score.isNotBlank()) {
+                val chart = try {
+                    withContext(Dispatchers.IO) {
+                        Distribution.json(Catalog.get("$url/rating", "https://m.douban.com/$type/subject/${item.id}/"))
+                    }
+                } catch (cancel: CancellationException) { throw cancel }
+                  catch (e: Exception) {
+                      if (e is CatalogHttp && e.status in listOf(403,429)) return first
+                      emptyList()
+                  }
+                if (chart.isNotEmpty()) {
+                    val rated = first.copy(distribution = chart)
+                    partial(rated)
+                    mobile = rated
+                }
+            }
+        }
+        val current = mobile
         // The desktop page may have additional reviews, but never discard working mobile data.
         val web = try {
             withContext(Dispatchers.IO) {
@@ -40,14 +61,18 @@ internal object DetailsSource {
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (e: Exception) {
-            return mobile ?: throw e
+            return current ?: throw e
         }
-        return mobile?.copy(
-            score = mobile.score.ifBlank { web.score },
-            description = mobile.description.ifBlank { web.description },
-            facts = mobile.facts.ifEmpty { web.facts },
-            cast = mobile.cast.ifEmpty { web.cast },
-            comments = web.comments, reviews = web.reviews, votes = mobile.votes.takeIf { it > 0 } ?: web.votes
+        return current?.copy(
+            distribution = current.distribution.ifEmpty { web.distribution },
+            related = web.related,
+            authorIntro = current.authorIntro.ifBlank { web.authorIntro },
+            contents = current.contents.ifBlank { web.contents },
+            score = current.score.ifBlank { web.score },
+            description = current.description.ifBlank { web.description },
+            facts = current.facts.ifEmpty { web.facts },
+            cast = current.cast.ifEmpty { web.cast },
+            comments = web.comments, reviews = web.reviews, votes = current.votes.takeIf { it > 0 } ?: web.votes
         ) ?: web
     }
 
@@ -78,6 +103,7 @@ internal object DetailsSource {
                 line("出版社", "press", "publisher")
                 line("出版时间", "pubdate", "pub_date")
                 line("页数", "pages")
+                line("定价", "price")
                 line("ISBN", "isbn", "isbn13")
             } else {
                 line("导演", "directors")
@@ -105,7 +131,8 @@ internal object DetailsSource {
                 }
             }
         }.distinct()
-        return Details(score, description, facts, emptyList(), emptyList(), Catalog.artwork(row), row.votes(), cast)
+        return Details(score, description, facts, emptyList(), emptyList(), Catalog.artwork(row), row.votes(), cast,
+            authorIntro = row.field("author_intro"), contents = row.field("catalog"))
     }
 
     fun parse(html: String, item: Title): Details {
@@ -140,7 +167,21 @@ internal object DetailsSource {
             }
             Credit(name, role, Catalog.artwork(JSONObject().put("img",uri)).firstOrNull())
         }
-        return Details(score, description, facts, comments, reviews, votes = votes, cast = cast)
+        val links = doc.select("#recommendations dl, .recommendations-bd dl, #db-rec-section dl")
+        val related = links.mapNotNull { box ->
+            val link = box.selectFirst("dd a[href]") ?: return@mapNotNull null
+            val site = "https://${item.section.site}.douban.com/subject/"
+            val uri = link.absUrl("href")
+            if (!uri.startsWith(site)) return@mapNotNull null
+            val id = uri.removePrefix(site).substringBefore('/').substringBefore('?')
+            if (!id.matches(Regex("[0-9]{1,16}")) || id == item.id || link.text().isBlank()) return@mapNotNull null
+            val img = box.selectFirst("img")?.absUrl("src")
+            Title(id,link.text(),Catalog.artwork(JSONObject().put("img",img)).firstOrNull(),"",item.section)
+        }.distinctBy { it.id }.take(10)
+        return Details(score, description, facts, comments, reviews, votes = votes, cast = cast,
+            distribution = Distribution.html(doc), related = related,
+            authorIntro = doc.selectFirst("#author-intro .intro, #author-intro")?.wholeText()?.trim().orEmpty(),
+            contents = doc.selectFirst("#dir_${item.id}_full, #dir_${item.id}_short")?.wholeText()?.trim().orEmpty())
     }
 
     suspend fun read(item: Title, review: Review): List<String> = withContext(Dispatchers.IO) {
