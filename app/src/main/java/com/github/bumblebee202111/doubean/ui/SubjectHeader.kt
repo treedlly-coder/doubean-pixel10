@@ -142,6 +142,9 @@ internal fun CompanionSheet(item:Title,info:Details,versions:Boolean,close:()->U
                     style=MaterialTheme.typography.headlineSmall)
                 Text(when {
                     loading -> "正在查找…"
+                    error!=null && versions && Companions.creator(item,info).isBlank() ->
+                        "版本页读取失败，缺少作者信息，无法搜索候选版本"
+                    error!=null -> "暂时无法取得列表"
                     official -> "豆瓣同一作品下的其他版本"
                     versions -> "按书名和作者匹配的候选版本，请核对出版社和译者"
                     else -> "按豆瓣返回的署名匹配，可能包含同名作者或导演"

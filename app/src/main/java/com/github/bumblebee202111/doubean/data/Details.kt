@@ -26,7 +26,7 @@ internal object DetailsSource {
         val kind=item.section.name.lowercase()
         val raw=Catalog.get("https://m.douban.com/rexxar/api/v2/$kind/"+item.id,"https://m.douban.com/$kind/")
         val obj=JSONObject(raw)
-        if (obj.field("banned") !in listOf("","false","0") || obj.optBoolean("banned")) throw SiteCheck()
+        obj.checkCatalogAccess()
         if (obj.optInt("code")!=0) throw CatalogHttp(obj.optInt("code"))
         if (obj.optString("id")!=item.id) return@withContext null
         obj.optJSONArray("trailers")?.optJSONObject(0)?.field("cover_url")?.let(::stillUrl)
@@ -92,6 +92,7 @@ internal object DetailsSource {
 
     fun structured(raw: String, item: Title): Details {
         val row = try { JSONObject(raw) } catch (e: JSONException) { throw IOException("Not JSON", e) }
+        row.checkCatalogAccess()
         if (row.optString("id") != item.id) throw IOException("Wrong subject")
         fun value(key: String): String {
             val field = row.opt(key)

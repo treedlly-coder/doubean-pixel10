@@ -42,7 +42,7 @@ internal object Companions {
     private val separator=Regex("""[·•.\s　]+""")
     private fun clean(name:String)=name.replace(country,"").replace(separator,"").lowercase()
     fun creator(item:Title,details:Details):String = details.fact(if (item.section==Section.BOOK) "作者" else "导演")
-        .substringBefore(" / ").replace(country,"").trim().take(70)
+        .substringBefore("/").substringBefore("、").substringBefore("；").replace(country,"").trim().take(70)
 
     private val peopleBreak=Regex("""[、,，;；&]+""")
     private val whitespace=Regex("""\s+""")
@@ -103,7 +103,7 @@ internal object Companions {
         }.distinctBy { it.page }.take(24)
     }
     internal suspend fun lookupVersions(item:Title,author:String,fetch:suspend ()->String):List<Title>? {
-        val titles=try { editions(item,fetch()) }
+        val titles=try { editions(item,fetch().also(::rejectVerificationPage)) }
         catch (e:IOException) {
             if (e is SiteCheck || e is CatalogHttp && e.status !in 500..599 && e.status!=404 || author.isBlank()) throw e
             return null

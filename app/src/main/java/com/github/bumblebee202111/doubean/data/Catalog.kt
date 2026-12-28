@@ -47,6 +47,21 @@ internal fun JSONObject.publicScore(): String {
 
 internal fun JSONObject.votes() = optJSONObject("rating")?.optInt("count",0)?.coerceAtLeast(0) ?: 0
 
+// A challenge can be returned with HTTP 200 on the original host.
+internal fun rejectVerificationPage(body:String) {
+    if (body.firstOrNull { !it.isWhitespace() && it!='\uFEFF' }!='<') return
+    val title = Regex("""(?is)<title[^>]*>(.*?)</title>""").find(body)?.groupValues?.get(1).orEmpty()
+    if (listOf("安全验证","访问验证","异常请求","禁止访问","登录豆瓣","豆瓣登录").any { it in title } ||
+        Regex("""(?is)<form\b[^>]*\baction\s*=\s*["'](?:https:)?//sec\.douban\.com/""").containsMatchIn(body))
+        throw SiteCheck()
+}
+
+internal fun JSONObject.checkCatalogAccess() {
+    if (optString("banned","").trim().lowercase() !in listOf("","false","0","null")) throw SiteCheck()
+    val code=optInt("code",0)
+    if (code==403 || code==429) throw CatalogHttp(code)
+}
+
 object Catalog {
     private val client by lazy {
         OkHttpClient.Builder().callTimeout(13, TimeUnit.SECONDS).build()
@@ -64,7 +79,7 @@ object Catalog {
                         val body = response.use {
                             if (!it.isSuccessful) throw CatalogHttp(it.code)
                             if (it.request.url.host in setOf("sec.douban.com","accounts.douban.com")) throw SiteCheck()
-                            it.body.string()
+                            it.body.string().also(::rejectVerificationPage)
                         }
                         result.resume(body)
                     } catch (e: IOException) {
@@ -107,7 +122,7 @@ object Catalog {
     }
 
     internal fun collection(section: Section, raw: String): List<Title> =
-        collection(section, JSONObject(raw).getJSONArray("subject_collection_items"))
+        collection(section, JSONObject(raw).apply { checkCatalogAccess() }.getJSONArray("subject_collection_items"))
 
     internal fun collection(section: Section, array: JSONArray): List<Title> = buildList {
         for (i in 0 until array.length()) {

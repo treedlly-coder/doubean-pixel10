@@ -53,6 +53,22 @@ class Version26Test {
     @Test fun runtimeOnlyOnce() {
         assertEquals(listOf("片长  46分钟"),mergeFacts(listOf("片长  46分钟"),listOf("单集片长: 46分钟")))
     }
+    @Test fun challengeCannotTriggerFallback() {
+        for (html in listOf("<title>豆瓣安全验证</title>","<form action='https://sec.douban.com/verify'>")) {
+            val failure=runCatching { runBlocking { Companions.lookupVersions(book,"作者") { html } } }.exceptionOrNull()
+            assertTrue(failure is SiteCheck)
+        }
+        rejectVerificationPage("<title>三体 (豆瓣)</title><p>安全验证</p>")
+        for (raw in listOf("""{"code":429}""","""{"code":403}""","""{"banned":1}""")) {
+            val failure=runCatching { Catalog.collection(Section.BOOK,raw) }.exceptionOrNull()
+            assertTrue(failure is SiteCheck || failure is CatalogHttp)
+        }
+    }
+    @Test fun firstCreditFromJointByline() {
+        for (byline in listOf("[美] 张三、李四","张三/李四","张三 / 李四")) {
+            assertEquals("张三",Companions.creator(book,Details("","",listOf("作者  "+byline),emptyList(),emptyList())))
+        }
+    }
     @Test fun spoilerWords() {
         listOf("泄底","剧情剧透","剧洩","劇透").forEach { assertTrue(Comments.spoiler(it)) }
         assertFalse(Comments.spoiler("推荐阅读"))

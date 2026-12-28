@@ -2,7 +2,7 @@ name: Account form fixtures
 on:
   push:
     branches: ["pixel10/0.26"]
-    paths: ["tools/account-browser-check.cjs", "app/src/main/assets/account.js", "app/src/main/assets/mark.js", ".github/workflows/account-browser.yml"]
+    paths: ["app/src/main/java/**/feature/login/**", "app/build.gradle.kts", "tools/account-browser-check.cjs", "app/src/main/assets/account.js", "app/src/main/assets/mark.js", ".github/workflows/account-browser.yml"]
   workflow_dispatch:
 permissions:
   contents: read
