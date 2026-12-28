@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
                         case++
                         Fixture.scenario = case
 
-                    } else case = 9
+                    } else case = 12
                 }
             } else if (case in 3..7) {
                 val activity = this@MainActivity
@@ -49,19 +49,30 @@ class MainActivity : ComponentActivity() {
                     Fixture.reads = 0
                     Fixture.homes = 0
                     try {
-                        val old = AccountData.read(activity,item)
-                        val fresh = AccountData.save(activity,item,old,4)
-                        val ok = old.stars == 0 && fresh.stars == 4 && fresh.status == "collect" &&
-                            Fixture.posts == 1 && Fixture.reads == 4 && Fixture.homes == (if (case >= 5) 2 else 0)
+                        val read = AccountData.read(activity,item)
+                        val ok = read.stars == 4 && read.status == "collect" &&
+                            Fixture.posts == 0 && Fixture.reads == 1 && Fixture.homes == (if (case >= 5) 1 else 0)
                         android.util.Log.i("ShelfTest","rating=$case ok=$ok posts=${Fixture.posts} reads=${Fixture.reads} homes=${Fixture.homes}")
                         if (ok) {
                             case++
                             Fixture.scenario = case
-                            if (case == 8) android.util.Log.i("ShelfTest","ALL_OK")
                         }
                     } catch (e:SessionProblem) {
                         android.util.Log.i("ShelfTest","rating=$case ok=false issue=${e.code}")
                     }
+                }
+            } else if (case in 8..10) key(case) {
+                val draft = when (case) {
+                    8 -> MarkDraft("wish")
+                    9 -> MarkDraft("do")
+                    else -> MarkDraft("collect",4)
+                }
+                val site = if (case == 9) "book" else "movie"
+                AccountPage(Page("Test","https://$site.douban.com/subject/987/",mark=draft),{}) {
+                    android.util.Log.i("ShelfTest","editor=$case ok=${Fixture.posts == 0} posts=${Fixture.posts}")
+                    case++
+                    Fixture.scenario = case
+                    if (case == 11 && Fixture.posts == 0) android.util.Log.i("ShelfTest","ALL_OK")
                 }
             }
         }
@@ -73,11 +84,21 @@ src = page.read_text()
 head, tail = src.split('internal fun ShelfReader(', 1)
 hook = "browser.webViewClient = object : WebViewClient() {"
 assert tail.count(hook) == 1
-# Keep the production URL and one-write guards. Fulfill only permitted requests with fixtures.
+# Keep the production URL and read-only guards. Fulfill only permitted requests with fixtures.
 start = head.index("                override fun shouldInterceptRequest(view: WebView")
 end = head.index("                override fun onReceivedError",start)
 assert head[start:end].count("return null") == 2
 head = head[:start] + head[start:end].replace("return null", "return Fixture.response(req)") + head[end:]
+# Exercise the actual visible form preparation in a local-only WebView.
+head = head.replace("            webViewClient = object : WebViewClient() {", """            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(v:WebView,req:WebResourceRequest) = Fixture.response(req)
+""",1)
+head = head.replace('                                    "ready" -> {', """                                    "ready" -> {
+                                        v.evaluateJavascript("document.forms[0].elements.interest.value + '-' + document.forms[0].elements.rating.value") {
+                                            if (it.trim('"') == "${draft.status}-${draft.stars}") currentClose()
+                                            else android.util.Log.i("ShelfTest","editor ok=false")
+                                        }
+""",1)
 tail = tail.replace(hook,hook+"""
             override fun shouldInterceptRequest(v:WebView,req:WebResourceRequest) = Fixture.response(req)
 """)
@@ -97,6 +118,13 @@ internal object Fixture {
         val status = if (scenario == 2) 403 else 200
         val text = when {
             status == 403 -> "Access denied"
+            scenario >= 8 && path == "/subject/987/" -> {
+                "<html><body><form method='post' action='/j/subject/987/interest'>" +
+                "<input name='interest' type='radio' value='wish'><input name='interest' type='radio' value='do'>" +
+                "<input name='interest' type='radio' value='collect'><input name='rating' type='hidden' value='0'>" +
+                "<span id='n_rating_star'><a id='star4' href='#' onclick='document.forms[0].elements.rating.value=4'>4</a></span>" +
+                "<button type='submit'>Save</button></form></body></html>"
+            }
             scenario >= 5 && path == "/subject/987/" -> {
                 val kind = when (scenario) { 5 -> "book"; 6 -> "movie"; else -> "tv" }
                 "<html><head><script>location.replace('https://m.douban.com/$kind/subject/987/?source=test')</script></head></html>"
@@ -112,7 +140,7 @@ internal object Fixture {
             }
             scenario >= 3 && path == "/j/subject/987/interest" -> {
                 reads++
-                val saved = posts == 1 && reads >= 4
+                val saved = true
                 val stars = if (saved) 4 else 0
                 val status = if (saved) "done" else ""
                 val html = "<form action='/j/subject/987/interest' method='post'><input type='radio' name='interest' value='collect'><span id='n_rating' rating='$stars'></span></form>"

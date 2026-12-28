@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import com.github.bumblebee202111.doubean.data.*
 import com.github.bumblebee202111.doubean.feature.login.*
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 private fun label(book: Boolean, status: String) = when (status) {
     "wish" -> if (book) "想读" else "想看"
@@ -132,45 +131,62 @@ internal fun rememberRatingPanel(
     val book = subject.section == Section.BOOK
     val context = LocalContext.current
     val view = LocalView.current
-    val scope = rememberCoroutineScope()
     var current by remember(subject) { mutableStateOf<PersonalRating?>(null) }
+    var draft by remember(subject) { mutableStateOf<MarkDraft?>(null) }
+    var returning by remember(subject) { mutableStateOf<MarkDraft?>(null) }
     var attempt by remember(subject) { mutableIntStateOf(0) }
-    var proposed by remember(subject) { mutableIntStateOf(0) }
-    var confirm by remember(subject) { mutableStateOf(false) }
-    var saving by remember(subject) { mutableStateOf(false) }
     var loading by remember(subject) { mutableStateOf(false) }
-    var saved by remember(subject) { mutableStateOf(false) }
+    var feedback by remember(subject) { mutableStateOf<String?>(null) }
     var error by remember(subject) { mutableStateOf<SessionProblem?>(null) }
     LaunchedEffect(subject,attempt,visible) {
         if (!visible) {
-            proposed = 0
             current = null
-            saved = false
-            confirm = false
+            feedback = null
             return@LaunchedEffect
         }
-        if ((!active && attempt == 0) || (active && current != null && attempt == 0)) return@LaunchedEffect
+        val expected = returning
+        if (!active && attempt == 0 && expected == null) return@LaunchedEffect
         error = null
+        feedback = null
         loading = true
         try {
             val fresh = AccountData.read(context,subject)
             current = fresh
-            if (fresh.stars == proposed && proposed > 0 && fresh.status == "collect") {
-                proposed = 0
-                saved = true
-            }
             verified()
+            if (expected != null) {
+                if (expected.matches(fresh)) {
+                    feedback = "已与豆瓣同步"
+                    view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                } else {
+                    feedback = "豆瓣记录与选择不同，当前显示的是豆瓣返回的结果。"
+                }
+                draft = null
+                returning = null
+            }
         } catch (cancel: CancellationException) { throw cancel }
-          catch (e: SessionProblem) { error = e; current = null; proposed = 0 }
+          catch (e: SessionProblem) {
+              error = e
+              current = null
+              if (expected != null) draft = null
+          }
         finally { loading = false }
     }
     val value = data?.score?.takeIf { it.isNotBlank() } ?: subject.score
     val count = data?.votes?.takeIf { it > 0 } ?: subject.votes
     val existing = current
-    val stars = if (proposed > 0) proposed else existing?.stars ?: 0
+    val pending = draft
+    val chosen = pending?.status ?: existing?.status.orEmpty()
+    val stars = if (pending == null) existing?.stars ?: 0 else pending.stars.takeIf { it > 0 }
+        ?: existing?.stars?.takeIf { chosen == existing.status } ?: 0
+    fun select(next: MarkDraft?) {
+        view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+        draft = next
+        returning = null
+        feedback = null
+    }
     return {
         Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("豆瓣评分", style = MaterialTheme.typography.titleMedium)
                     Text(value.ifBlank { if (data == null) "暂未获取" else "暂无评分" },
@@ -179,73 +195,66 @@ internal fun rememberRatingPanel(
                     if (count > 0) Text("${count} 人评价", style = MaterialTheme.typography.labelMedium)
                 }
                 HorizontalDivider()
-                val info = when {
-                    saving -> "正在提交并核对结果…"
-                    loading -> "正在读取我的评分…"
-                    saved -> "已同步到豆瓣 · ${existing?.stars} 星"
-                    error != null -> "待核对"
-                    proposed > 0 -> "已选 $proposed 星 · 尚未提交"
-                    existing != null -> label(book,existing.status) + if (existing.stars > 0) " · ${existing.stars} 星" else " · 未评分"
-                    else -> "点选星级"
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("我的标记", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(when {
+                        loading -> "正在核对…"
+                        pending != null -> "待确认 · ${pending.describe(book)}"
+                        existing != null -> label(book,existing.status) + if (existing.stars > 0) " · ${existing.stars} 星" else ""
+                        error != null -> "未能核对"
+                        else -> "请选择"
+                    },style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
-                Text("我的评分    $info", style = MaterialTheme.typography.titleSmall)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("wish","do","collect").forEach { code ->
+                        FilterChip(selected = chosen == code, modifier = Modifier.weight(1f),
+                            onClick = { select(if (pending?.status == code) null else MarkDraft(code)) },
+                            label = { Text(label(book,code), Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) })
+                    }
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceEvenly) {
                     (1..5).forEach { star ->
-                        IconButton(enabled = !saving && !loading, onClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
-                            saved = false
-                            proposed = star
-                            if (current == null && !loading) attempt++
+                        IconButton(onClick = {
+                            select(MarkDraft("collect", if (pending?.stars == star) 0 else star))
                         }) {
                             Icon(if (stars >= star) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                                "${star} 星", Modifier.size(32.dp),
+                                "标记${label(book,"collect")}并评 $star 星", Modifier.size(30.dp),
                                 tint = if (stars >= star) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
                         }
                     }
                 }
+                if (pending != null) {
+                    Text(if (existing != null && existing.stars > 0 && pending.status != existing.status)
+                        "变更标记可能影响已有评分，请在豆瓣确认。" else "可只标记，不打星。请在豆瓣表单中核对后保存。",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp),verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { select(null) }) { Text("取消") }
+                        Button(enabled = !loading && visible, modifier = Modifier.weight(1f), onClick = {
+                            returning = pending
+                            open(Page("确认" + pending.describe(book),subject.page,mark = pending))
+                        }) { Text("前往豆瓣确认") }
+                    }
+                }
+                feedback?.let { Text(it,style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.primary) }
                 error?.let { problem ->
-                    Text(if (problem.code == "site") "请在豆瓣条目页完成安全验证，再返回核对评分。" else problem.hint,
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { saved = false; proposed = 0; attempt++ }) { Text("核对评分") }
+                    Text(when (problem.code) {
+                        "denied" -> "豆瓣拒绝读取标记（HTTP 403）。请先查看豆瓣原页，勿重复保存。"
+                        "site" -> "请在豆瓣条目页完成安全验证后再核对。"
+                        else -> problem.hint
+                    }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    Row {
+                        TextButton(onClick = { attempt++ }) { Text("重新核对") }
                         if (problem.code == "login") {
-                            FilledTonalButton(onClick = { open(Page("登录豆瓣",WebPolicy.LOGIN,true)) }) { Text("登录豆瓣") }
+                            TextButton(onClick = { open(Page("登录豆瓣",WebPolicy.LOGIN,true)) }) { Text("登录豆瓣") }
                         } else {
-                            FilledTonalButton(onClick = {
-                                open(Page(if (book) "豆瓣读书评分" else "豆瓣影视评分", subject.page, rating = true))
-                            }) { Text("在豆瓣评分") }
+                            TextButton(onClick = { open(Page(subject.title,subject.page)) }) { Text("查看原页") }
                         }
                     }
                 }
-                if (proposed > 0 && existing != null) {
-                    Button(onClick = { confirm = true },enabled = !saving && !loading && error == null,
-                        modifier = Modifier.fillMaxWidth()) { Text("标记${label(book,"collect")}并评 $proposed 星") }
-                } else if (existing == null && !loading && error == null) {
-                    TextButton(onClick = { attempt++ }) { Text("读取我的豆瓣评分") }
+                if (pending == null && existing == null && !loading && error == null) {
+                    TextButton(onClick = { attempt++ }) { Text("读取我的标记") }
                 }
             }
         }
-        if (confirm && existing != null) AlertDialog(
-            onDismissRequest = { confirm = false }, title = { Text("提交到豆瓣？") },
-            text = { Text("将《${subject.title}》标记为「${label(book,"collect")}」并评 $proposed 星。评分可能公开，已有评分会被更新。") },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("取消") } },
-            confirmButton = { Button(enabled = !saving, onClick = {
-                if (!saving) {
-                    confirm = false
-                    saving = true
-                    val requested = proposed
-                    scope.launch {
-                        try {
-                            current = AccountData.save(context,subject,existing,requested)
-                            proposed = 0
-                            saved = true
-                            verified()
-                            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                        } catch (cancel: CancellationException) { throw cancel }
-                          catch (e: SessionProblem) { error = e; current = null; proposed = 0 }
-                        finally { saving = false }
-                    }
-                }
-            }) { Text("确认提交") } })
     }
 }

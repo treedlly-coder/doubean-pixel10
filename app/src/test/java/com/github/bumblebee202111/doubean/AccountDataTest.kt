@@ -40,4 +40,19 @@ class AccountDataTest {
     @Test(expected=SessionProblem::class) fun wrongStatusIsNotSuccess() {
         AccountData.decode(JSONObject("""{"stars":4,"status":"wish"}"""),4)
     }
+
+    @Test fun marksWithoutStars() {
+        for (state in listOf("wish","do","collect")) {
+            assertTrue(MarkDraft(state).matches(PersonalRating(0,state)))
+            assertFalse(MarkDraft(state).matches(PersonalRating(0,"")))
+        }
+        assertTrue(MarkDraft("collect",4).matches(PersonalRating(4,"collect")))
+        assertFalse(MarkDraft("collect",4).matches(PersonalRating(3,"collect")))
+        assertFalse(MarkDraft("collect",4).matches(PersonalRating(4,"wish")))
+        assertEquals("在看",MarkDraft("do").describe(false))
+        assertEquals("在读",MarkDraft("do").describe(true))
+    }
+    @Test(expected=IllegalArgumentException::class) fun noStarsForWish() {
+        MarkDraft("wish",3)
+    }
 }

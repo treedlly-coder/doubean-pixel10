@@ -8,6 +8,24 @@ import kotlinx.coroutines.*
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal data class PersonalRating(val stars: Int, val status: String)
+data class MarkDraft(val status: String, val stars: Int = 0) {
+    init {
+        require(status in setOf("wish","do","collect"))
+        require(stars in 0..5 && (stars == 0 || status == "collect"))
+    }
+
+    internal fun matches(saved: PersonalRating): Boolean =
+        status == saved.status && (stars == 0 || stars == saved.stars)
+
+    fun describe(book: Boolean): String {
+        val text = when (status) {
+            "wish" -> if (book) "想读" else "想看"
+            "do" -> if (book) "在读" else "在看"
+            else -> if (book) "读过" else "看过"
+        }
+        return if (stars == 0) text else "$text · $stars 星"
+    }
+}
 internal data class Record(val title: Title, val stars: Int)
 internal data class RecordPage(val rows: List<Record>, val next: Int)
 internal class SessionProblem(val code: String) : IOException(code) {
@@ -43,14 +61,13 @@ internal object AccountData {
         val js = withContext(Dispatchers.IO) {
             context.assets.open("account.js").bufferedReader().use { it.readText() }
         }
-        val saving = args.optString("op") == "save"
         val response = try {
             withTimeoutOrNull(20000L) {
                 accountRequest(context, section.site, js, args.put("site", section.site))
-            } ?: throw SessionProblem(if (saving) "unconfirmed" else "network")
+            } ?: throw SessionProblem("network")
         } catch (e: CancellationException) { throw e }
           catch (e: SessionProblem) { throw e }
-          catch (_: Exception) { throw SessionProblem(if (saving) "unconfirmed" else "network") }
+          catch (_: Exception) { throw SessionProblem("network") }
         if (response.has("error")) throw SessionProblem(response.optString("error"))
         return response
     }
@@ -78,12 +95,6 @@ internal object AccountData {
 
     suspend fun read(context: Context, item: Title) = decode(call(context, item.section,
         JSONObject().put("op","read").put("id",item.id)))
-
-    suspend fun save(context: Context, item: Title, before: PersonalRating, stars: Int): PersonalRating {
-        require(stars in 1..5)
-        return decode(call(context, item.section, JSONObject().put("op","save").put("id",item.id)
-            .put("previous",before.stars).put("status",before.status).put("stars",stars)),stars)
-    }
 
     internal fun decode(json: JSONObject, expected: Int? = null): PersonalRating {
         val value = json.optInt("stars",-1)

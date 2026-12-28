@@ -183,7 +183,8 @@ async function accountRequest(q) {
     if (q.op === 'list' && (location.origin === origin || (q.stage === 'home' && location.origin === 'https://www.douban.com'))) {
         return shelfPage(q, origin)
     }
-    if (location.origin !== origin || q.op === 'list') return {error:'site'}
+    if (location.origin !== origin) return {error:'site'}
+    if (q.op !== 'read') return {error:'request'}
     if (!/^[0-9]{1,16}$/.test(q.id)) return {error:'site'}
     const subject = '/subject/' + q.id
     const here = location.pathname.replace(/[/]$/,'')
@@ -229,59 +230,17 @@ async function accountRequest(q) {
         if (!form || !form.querySelector('input[name="interest"][value="collect"]')) fail('layout')
         const selected = form.querySelector('input[name="interest"]:checked')?.value
         const states = {wish:'wish',mark:'wish',do:'do',doing:'do',collect:'collect',done:'collect'}
-        const status = [data.interest_status, selected].map(s=>Object.hasOwn(states,s) ? states[s] : '').find(Boolean) || ''
+        // A default checked radio in a new form is not a saved mark.
+        const unmarked = Object.hasOwn(data,'interest_status') && [null,'',false,0,'0'].includes(data.interest_status)
+        const status = unmarked ? '' : [data.interest_status, selected].map(s=>Object.hasOwn(states,s) ? states[s] : '').find(Boolean) || ''
         const field = form.querySelector('input[name="rating"]:checked') || form.querySelector('input[name="rating"]:not([type=radio])')
         const marker = form.querySelector('#n_rating')
         const stars = [field?.value, marker?.getAttribute?.('rating'), marker?.dataset?.rating, marker?.value,
             data.interest?.rating?.value, data.interest?.rating].map(Number).find(n=>Number.isInteger(n) && n>=1 && n<=5) || 0
-        return {form, stars, status}
+        return {stars:unmarked ? 0 : stars, status}
     }
-    let before
-    try { before = await read() } catch (e) { return {error:errorOf(e,'layout')} }
-    const {form, stars, status} = before
-    if (q.op === 'read') return {stars, status}
-    if (q.op !== 'save' || !Number.isInteger(q.stars) || q.stars < 1 || q.stars > 5) return {error:'request'}
-    if (q.previous !== stars || q.status !== status) return {error:'changed'}
-    if (stars === q.stars && status === 'collect') return {stars,status}
-    const target = new URL(form.getAttribute('action') || '', location.href)
-    if (target.origin !== origin || target.pathname !== path || target.username || target.password ||
-        form.method.toLowerCase() !== 'post') return {error:'layout'}
-    // Preserve the first-party form, including visibility, tags and comment. Never opt into sharing.
-    const body = new URLSearchParams(new FormData(form))
-    for (const key of [...body.keys()]) if (/^(share|broadcast|sync)/i.test(key)) body.delete(key)
-    const submit = form.querySelector('input[type=submit][name=save],button[type=submit][name=save]')
-    if (submit) body.set('save',submit.value || '保存')
-    if (!body.get('ck')) {
-        const control = document.querySelector('form input[type=hidden][name=ck]')
-        if (control?.value) body.set('ck',control.value)
-    }
-    body.set('interest','collect')
-    body.set('rating',String(q.stars))
-    // One write only. A dropped connection or a successful response alone proves nothing.
-    let uncertain = false
     try {
-        const reply = await fetch(path + target.search,{...opts,method:'POST',body})
-        check(reply)
-        const data = await reply.json()
-        const reason = problem(data)
-        if (reason) return {error:reason}
-    } catch (e) {
-        const code = errorOf(e,'network')
-        if (code !== 'network') return {error:code}
-        uncertain = true
-    }
-    for (const wait of [0,500,1200]) {
-        if (wait) await new Promise(resolve=>setTimeout(resolve,wait))
-        try {
-            const after = await read()
-            if (after.stars === q.stars && after.status === 'collect') return {stars:q.stars,status:'collect'}
-            if (after.stars !== stars && after.stars !== q.stars) return {error:'changed'}
-        } catch (e) {
-            const code = errorOf(e,'unconfirmed')
-            if (['site','login','limited','denied'].includes(code)) return {error:code}
-            uncertain = true
-            break
-        }
-    }
-    return {error:uncertain?'unconfirmed':'unchanged'}
+        const {stars,status} = await read()
+        return {stars,status}
+    } catch (e) { return {error:errorOf(e,'layout')} }
 }

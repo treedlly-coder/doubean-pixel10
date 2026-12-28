@@ -11,7 +11,7 @@ async function main(){
   const page = await browser.newPage()
   const origin='https://'+site+'.douban.com'
   let variant="original"
-  let saved=0, stars=0, refused=false
+  let saved=0, stars=0, status="wish", refused=false
   const out=[]
   await page.route('**/*',async route=>{
    const req=route.request()
@@ -37,10 +37,12 @@ async function main(){
       saved++
       const form=new URLSearchParams(req.postData())
       out.push(Object.fromEntries(form.entries()))
-      if (!refused) stars=Number(form.get('rating'))
+      if (refused) return route.fulfill({status:403,body:'denied'})
+      status=form.get('interest')
+      stars=Number(form.get('rating'))
       return route.fulfill({json:{ok:true}})
     }
-    const interest=stars?'collect':'wish'
+    const interest=status
     const form=`<form action="/j/subject/321/interest" method="POST" class="a_interest_form">
      <input type="radio" name="interest" value="wish" ${stars?'':'checked'} />
      <input type="radio" name="interest" value="collect" ${stars?'checked':''} />
@@ -80,21 +82,65 @@ async function main(){
   assert.equal((await execute({op:'save',viaMine:true,stars:4,previous:0,status:'wish',id:'../123'})).error,'site')
   assert.equal(saved,0)
   if (site==='book') await page.goto(origin+'/mine/')
-  const q={op:'save',stars:4,previous:0,status:'wish'}
-  assert.deepEqual(await execute({...q,viaMine:true}),{stars:4,status:'collect'})
-  assert.equal(saved,1)
+  assert.equal((await execute({op:'save',viaMine:true,stars:4,previous:0,status:'wish'})).error,'request')
+  assert.equal(saved,0)
   await page.goto(origin+'/subject/321/')
-  assert.equal((await execute({...q,viaMine:true})).error,'rating-route')
-  assert.deepEqual(await execute({op:'read'}),{stars:4,status:'collect'})
-  assert.deepEqual(out[0],{rating:'4',interest:'collect',tags:'历史',comment:'保持原样',private:'on'})
-  assert.equal((await execute(q)).error,'changed')
-  assert.equal(saved,1)
+  const editor = fs.readFileSync('app/src/main/assets/mark.js','utf8')
+  const prepare = (status,stars,id='321')=>page.evaluate(editor+'; prepareMark('+JSON.stringify({site,id,status,stars,locate:true,open:true})+')')
+  const form = `<form method="post" action="/j/subject/321/interest">
+    <input type="radio" name="interest" value="wish" checked>
+    <input type="radio" name="interest" value="do">
+    <input type="radio" name="interest" value="collect">
+    <input name="rating" type="hidden" id="n_rating" value="">
+    <span id="n_rating_star"><a href="#" id="star4" onclick="document.getElementById('n_rating').value=4">4</a></span>
+    <input name="tags" value="历史">
+    <textarea name="comment">保留</textarea>
+    <input type="checkbox" name="private" checked>
+    <input type="checkbox" name="share-shuo" checked>
+    <button id="save" type="submit">保存</button>
+  </form>`
+  async function mount() {
+    await page.setContent('<div id="interest_sectl"><a href="/j/subject/321/interest">修改</a></div>')
+    await page.evaluate(html=>{
+      document.querySelector('a').onclick = e=>{
+        e.preventDefault()
+        document.querySelector('#interest_sectl').innerHTML=html
+        document.forms[0].onsubmit=async e=>{
+          e.preventDefault()
+          const response=await fetch(e.target.action,{method:'POST',body:new URLSearchParams(new FormData(e.target))})
+          document.title=String(response.status)
+        }
+      }
+    },form)
+  }
+  for (const [choice,score] of [['wish',0],['do',0],['collect',0],['collect',4]]) {
+    const before=saved
+    await mount()
+    assert.equal(await prepare(choice,score,'322'),'stop')
+    assert.equal(await prepare(choice,score),'opening')
+    assert.equal(await prepare(choice,score),'ready')
+    assert.equal(saved,before)
+    assert.equal(await page.locator('input[name=interest]:checked').inputValue(),choice)
+    assert.equal(await page.locator('[name=rating]').inputValue(),score?String(score):'')
+    await page.click('#save')
+    await page.waitForFunction(()=>document.title==='200')
+    assert.equal(saved,before+1)
+    assert.deepEqual(out.at(-1),{interest:choice,rating:score?String(score):'',tags:'历史',comment:'保留',private:'on'})
+    assert.deepEqual(await execute({op:'read'}),{status:choice,stars:score})
+  }
   refused=true
-  assert.equal((await execute({...q,status:'collect',stars:5,previous:4})).error,'unchanged')
-  assert.equal(saved,2)
-  await page.evaluate(()=>document.querySelector('#db-global-nav').innerHTML='<a class="nav-login" href="/passport/login">login</a>')
-  assert.equal((await execute(q)).error,'login')
-  assert.equal(saved,2)
+  await mount()
+  assert.equal(await prepare('do',0),'opening')
+  assert.equal(await prepare('do',0),'ready')
+  await page.click('#save')
+  await page.waitForFunction(()=>document.title==='403')
+  assert.equal(saved,5)
+  assert.deepEqual(await execute({op:'read'}),{status:'collect',stars:4})
+  await page.setContent(form.replace('/j/subject/321/interest','https://elsewhere.example/j/subject/321/interest'))
+  assert.equal(await prepare('do',0),'wait')
+  await page.setContent('<div class="nav-login">login</div>'+form)
+  assert.equal(await prepare('do',0),'stop')
+  console.log(site,'visible mark editor, user save, HTTP 403, unchanged records passed')
   await page.goto(origin+'/people/reader/')
   variant='picture'
   const req={op:'list',status:'collect',start:0}
@@ -129,7 +175,7 @@ async function main(){
   await page.goto(origin+'/mine/')
   await page.setContent('<div class="article"><div class="comment"><a href="/people/unrelated/">another user</a></div></div>')
   assert.equal((await execute({...req,stage:'home'})).error,'profile')
-  assert.equal(saved,2)
+  assert.equal(saved,5)
   let mobileStatus=200, wrongOwner=false, empty=false
   const mobile='https://m.douban.com'
   await page.route(mobile+'/**',async route=>{
