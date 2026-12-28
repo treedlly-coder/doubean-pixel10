@@ -25,13 +25,13 @@ def obj(body):
 
 import time
 base = "https://m.douban.com/rexxar/api/v2/"
-for route,kind,q,start in [('search','book','三体',0),('search','movie','三体',0),('search','tv','三体',0),('search','book','三体',5),('search/subjects','book','三体',0),('search/subjects','book','三体',5),('search/subjects','movie','星际穿越',0),('search/subjects','tv','绝命毒师',0),('search/subjects','book','鲁迅',0)]:
-    time.sleep(.85)
-    result=obj(get(kind+" "+route+" "+str(start),base+route+'?type='+kind+'&q='+parse.quote(q)+'&start='+str(start)+'&count=5','https://m.douban.com/search/'))
+for kind,q,start in [('movie','绝命毒师',0),('movie','三体',0),('movie','三体',15),('book','9787536692930',0),('movie','克里斯托弗·诺兰',0),('movie','张曼玉',0),('book','惨败',0),('movie','Breaking Bad',0),('book','三体',0)]:
+    time.sleep(.8)
+    result=obj(get(kind+" "+str(start),base+'search/subjects?type='+kind+'&q='+parse.quote(q)+'&start='+str(start)+'&count=15','https://m.douban.com/search/'))
     if blocked:break
-    if not isinstance(result,dict):continue
-    rows=result.get("subjects",result)
-    print("SCHEMA",list(result),[(k,str(v)[:110]) for k,v in rows.items() if k in ['total','count','start','uri','more','has_more','title','next','url','more_url','more_uri','msg','code']])
+    rows=result.get("subjects",{})
     items=rows.get('items',[])
-    print('ROWS',kind,start,len(items),[(x.get('layout'),x.get('target_type'),(x.get('target') or x).get('type'),(x.get('target') or x).get('title'),(x.get('target') or x).get('uri','')[:45]) for x in items[:7]])
-    if items:print('KEYS',sorted(items[0]),sorted(items[0].get('target',{})))
+    print('ROWS',kind,start,len(items),rows.get("total"),result.get("banned"),[(x.get('target_type'),(x.get('target') or {}).get('title')) for x in items[:10]])
+    if items:
+        t=items[0]['target']
+        print('SAMPLE',[(k,str(t.get(k))[:88]) for k in ['uri','card_subtitle','abstract','rating','year']])
