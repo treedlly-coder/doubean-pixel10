@@ -1,0 +1,304 @@
+package com.github.bumblebee202111.doubean.ui
+
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import android.webkit.CookieManager
+import android.webkit.WebStorage
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.github.bumblebee202111.doubean.data.*
+import com.github.bumblebee202111.doubean.feature.login.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+
+private data class ListKey(val section: Section, val query: String)
+private data class Feed(val titles: List<Title> = emptyList(), val loading: Boolean = false,
+    val error: Boolean = false)
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Shelf() {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var section by rememberSaveable { mutableStateOf(Section.MOVIE) }
+    var terms by rememberSaveable { mutableStateOf("") }
+    var selected by remember { mutableStateOf<Title?>(null) }
+    val details = remember { linkedMapOf<String, Details>() }
+    var page by remember { mutableStateOf<Page?>(null) }
+    var account by remember { mutableStateOf(AccountState.UNKNOWN) }
+    val view = LocalView.current
+    val open: (Page) -> Unit = { next ->
+        if (WebPolicy.parse(next.url) != null) {
+            if (next.verify) account = AccountState.UNKNOWN
+            page = next
+        }
+    }
+    val cache = remember { linkedMapOf<ListKey, List<Title>>() }
+    val grids = Section.entries.map { rememberLazyGridState() }
+    val searchGrid = rememberLazyGridState()
+    val labels = listOf("发现", "搜索", "我的")
+    val icons = listOf(Icons.Rounded.Explore, Icons.Rounded.Search, Icons.Rounded.Person)
+    val focus = LocalFocusManager.current
+    BackHandler(enabled = page == null && selected == null && tab != 0) { tab = 0 }
+    Surface(Modifier.fillMaxSize()) {
+        SharedTransitionLayout {
+            val shared = this
+            AnimatedContent(targetState = selected,
+                transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "海报与详情") { item ->
+                val animation = this
+                val cover: @Composable (Title, Modifier) -> Unit = { row, modifier ->
+                    with(shared) {
+                        Poster(row, modifier.sharedElement(
+                            rememberSharedContentState(key = row.page),
+                            animatedVisibilityScope = animation
+                        ))
+                    }
+                }
+                if (item != null) {
+                    DetailsScreen(item, details, page == null && selected == item, open,
+                        back = { selected = null }) { modifier -> cover(item, modifier) }
+                } else {
+                    Scaffold(bottomBar = {
+                        NavigationBar {
+                            labels.forEachIndexed { i, title ->
+                                NavigationBarItem(selected = tab == i, onClick = {
+                                    if (i != tab) {
+                                        view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+                                        focus.clearFocus()
+                                        tab = i
+                                    }
+                                }, icon = { Icon(icons[i], title) })
+                            }
+                        }
+                    }) { padding ->
+                        Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
+                            if (tab == 2) {
+                                AccountPanel(account, open) { account = AccountState.SIGNED_OUT }
+                            } else {
+                                val search = tab == 1
+                                if (search) {
+                                    OutlinedTextField(
+                                        value = terms, onValueChange = { terms = it.take(120) },
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                                        shape = RoundedCornerShape(28.dp), singleLine = true,
+                                        placeholder = { Text(if (section == Section.BOOK) "书名、作者或 ISBN" else "电影或电视剧") },
+                                        leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                                        trailingIcon = {
+                                            if (terms.isNotEmpty()) IconButton(onClick = { terms = "" }) {
+                                                Icon(Icons.Rounded.Close, "清除搜索")
+                                            }
+                                        },
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() })
+                                    )
+                                } else {
+                                    Text("发现", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp),
+                                        style = MaterialTheme.typography.headlineLarge)
+                                }
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Section.entries.forEach { item ->
+                                        FilterChip(selected = section == item, onClick = {
+                                            if (section != item) {
+                                                view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+                                                section = item
+                                            }
+                                        }, label = { Text(item.title) })
+                                    }
+                                }
+                                val query = if (search) terms.trim() else ""
+                                if (search && query.isEmpty()) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Text("输入关键词开始搜索", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                } else {
+                                    val key = ListKey(section, query)
+                                    Browse(key, if (search) searchGrid else grids[section.ordinal], cache, open,
+                                        select = { row -> focus.clearFocus(); selected = row }, cover = cover)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        page?.let { showing ->
+            Surface(Modifier.fillMaxSize()) {
+                AccountPage(showing, { account = it }, { page = null })
+            }
+        }
+    }
+}
+
+@Composable
+private fun Poster(row: Title, modifier: Modifier) {
+    Box(modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        contentAlignment = Alignment.Center) {
+        Icon(if (row.section == Section.BOOK) Icons.Rounded.MenuBook else Icons.Rounded.Movie, null,
+            tint = MaterialTheme.colorScheme.outline)
+        AsyncImage(model = row.image, contentDescription = null,
+            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    }
+}
+
+@Composable
+private fun Browse(
+    key: ListKey, grid: LazyGridState, cache: MutableMap<ListKey, List<Title>>,
+    open: (Page) -> Unit, select: (Title) -> Unit, cover: @Composable (Title, Modifier) -> Unit
+) {
+    val (section, query) = key
+    val search = query.isNotEmpty()
+    var refresh by remember(key) { mutableIntStateOf(0) }
+    var feed by remember(key) {
+        mutableStateOf(Feed(cache[key].orEmpty(), loading = true))
+    }
+    val heading = if (search) {
+        if (section == Section.BOOK) "图书匹配" else "影视匹配"
+    } else section.label
+    val target = if (search) section.searchPage(query) else section.browse
+    LaunchedEffect(key, refresh) {
+        if (refresh == 0 && feed.titles.isNotEmpty()) {
+            feed = feed.copy(loading = false)
+            return@LaunchedEffect
+        }
+        if (search) {
+            delay(350)
+            grid.scrollToItem(0)
+        }
+        feed = feed.copy(loading = true, error = false)
+        try {
+            val rows = Catalog.fetch(section, query)
+            if (rows.isNotEmpty()) {
+                if (search) cache.keys.removeAll { it.query.isNotEmpty() }
+                cache[key] = rows
+            }
+            feed = if (!search && rows.isEmpty()) feed.copy(loading = false, error = true)
+                   else Feed(rows)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            feed = feed.copy(loading = false, error = true)
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(heading, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        TextButton(onClick = { open(Page(heading, target)) }) { Text(if (search) "完整结果" else "更多") }
+        IconButton(enabled = !feed.loading, onClick = { refresh++ }) { Icon(Icons.Rounded.Refresh, "刷新") }
+    }
+    if (feed.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (feed.error || (!feed.loading && feed.titles.isEmpty())) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(when {
+                feed.error && feed.titles.isNotEmpty() -> "刷新失败，已保留上次的结果。"
+                feed.error -> "暂时无法获取内容，请重试或打开豆瓣原页。"
+                else -> "没有匹配的建议，可以查看完整结果。"
+            })
+            FilledTonalButton(onClick = { open(Page(heading, target)) }) { Text("打开豆瓣原页") }
+        }
+    }
+    LazyVerticalGrid(columns = GridCells.Adaptive(100.dp), state = grid,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        items(feed.titles, key = { it.id }) { row ->
+            Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable { select(row) }) {
+                cover(row, Modifier.fillMaxWidth().aspectRatio(.70f))
+                Text(row.title, Modifier.padding(top = 7.dp), maxLines = 2,
+                    style = MaterialTheme.typography.titleSmall, overflow = TextOverflow.Ellipsis)
+                if (row.note.isNotBlank()) Text(row.note, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountPanel(account: AccountState, open: (Page) -> Unit, onCleared: () -> Unit) {
+    var confirm by remember { mutableStateOf(false) }
+    var clearing by remember { mutableStateOf(false) }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("我的", style = MaterialTheme.typography.headlineLarge)
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(when (account) {
+                    AccountState.UNKNOWN -> "豆瓣账号 · 待核验"
+                    AccountState.SIGNED_OUT -> "尚未登录"
+                    AccountState.ACTIVE -> "上次核验已登录"
+                }, style = MaterialTheme.typography.titleLarge)
+                Text("登录和手机验证由豆瓣网页处理。已有登录记录时，点「核验登录」可检查当前会话。", style = MaterialTheme.typography.bodyMedium)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(enabled = !clearing, onClick = { open(Page("登录豆瓣", WebPolicy.LOGIN, true)) }) { Text("去登录") }
+                    FilledTonalButton(enabled = !clearing, onClick = { open(Page("核验登录", WebPolicy.HOME, true)) }) { Text("核验登录") }
+                }
+            }
+        }
+        Text("个人记录", style = MaterialTheme.typography.titleMedium)
+        listOf(Page("我的影视", "https://movie.douban.com/mine/"),
+            Page("我的读书", "https://book.douban.com/mine/"),
+            Page("我的豆列", "https://www.douban.com/mine/doulists")).forEach { p ->
+            Surface(onClick = { if (!clearing) open(p) }, shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer) {
+                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(p.label, Modifier.weight(1f))
+                    Icon(Icons.Rounded.OpenInNew, null)
+                }
+            }
+        }
+        TextButton(enabled = !clearing, onClick = { confirm = true }) { Text("清除本机网页登录状态") }
+        DisplayInfo()
+        Text("Doubean  0.20.0", style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+        title = { Text("退出本机账号？") },
+        text = { Text("清除 Doubean 内的网页会话，不会删除豆瓣上的记录。") },
+        confirmButton = { TextButton(onClick = {
+            confirm = false
+            clearing = true
+            WebStorage.getInstance().deleteAllData()
+            CookieManager.getInstance().removeAllCookies {
+                clearing = false
+                onCleared()
+            }
+        }) { Text("清除") } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("取消") } })
+}
+
+@Composable
+private fun DisplayInfo() {
+    val view = LocalView.current
+    var summary by remember { mutableStateOf("") }
+    TextButton(onClick = {
+        view.display?.let { display ->
+            fun flag(supported: Boolean) = if (supported) "支持" else "未报告支持"
+            summary = "系统刷新率  " + display.refreshRate.toInt() + " Hz\n" +
+                "自适应刷新率  " + flag(display.hasArrSupport()) + "\n" +
+                "宽色域  " + flag(display.isWideColorGamut) + "     HDR  " + flag(display.isHdr)
+        }
+    }) { Text("检查屏幕能力") }
+    if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodyMedium)
+}

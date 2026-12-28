@@ -1,204 +1,62 @@
-doubean
-=======
+# Doubean 0.20.0 · Pixel 10 源码预览
 
-An unofficial [Douban][douban] app for browsing [Groups][douban-groups] and exploring Subjects (
-Books/Movies/Music/TVs)
-([豆瓣][douban]非官方app，支持[小组][douban-groups]浏览和书影音探索)
+从 [原作者 0.15.0 正式版提交](https://github.com/Bumblebee202111/doubean-public/commit/c75f02c41f844ade1013eb7ce6bbdee11840ba2e) 提取 Gradle Wrapper、启动图标与 Compose 主题资源，保留原 MIT 许可。主题改用 Expressive 动效，去掉旧系统判断。公开快照缺少可直接使用的认证仓库和部分网络模型，所以本工程重新实现了应用入口、数据读取、界面与账号流程。没有合并 0.16.x 的业务源码。包名和证书指纹用于保持安装身份。
 
-**Disclaimer:** This is a continuously evolving project focused on core features using Jetpack
-Compose. Some features are works in progress (WIP), and you may encounter bugs.
+**交付状态**　本包是源代码。当前环境没有 Android SDK，无法下载 Gradle 分发包，尚未完成 Android 编译、安装、联网和账号验证。已执行的检查见 [CHECKS.md](CHECKS.md)。
 
-[douban]: https://www.douban.com/
-[douban-groups]: https://www.douban.com/group/
+## 版本范围
 
-## Features
+| 功能 | 实现方式 |
+| --- | --- |
+| 发现 | 电影、电视剧、图书。按栏目缓存已加载结果和滚动位置，手动刷新失败时保留旧数据 |
+| 搜索 | 输入停顿 350 ms 后请求，离开或更改关键词即取消。电影与电视剧共用影视建议，服务端提供明确子类型时才分开过滤 |
+| 详情 | Compose 海报、评分、简介、资料、短评与纯文字长评。详情请求失败仍显示列表带入的名称和封面 |
+| 账号 | 在应用内打开豆瓣 HTTPS 官方登录页，密码、验证方式与短信由豆瓣页面处理。网页标记核验支持已登录、未登录与暂无法判断三个结果 |
+| 个人记录 | 影视、图书、豆列、标记和评分由站内网页提供。用户主动打开完整搜索、更多或加载失败时的原页也使用网页 |
+| 图像与交互 | 动态取色、系统字体、共享海报、详情返回手势、分类切换和登录确认触觉、双指缩放。仅查看大图时按设备能力请求宽色域，退出时还原 |
+| 精简 | 不含音乐、动态、小组、后台轮询、Root 读取、手动导入凭据。外部网页仍由豆瓣控制，可能显示其站内导航 |
 
-- Subjects (Books/Movies/Music/TVs):
-  - Home feed with personal statuses, subject unions, and rank lists
-  - View subject interests
-  - Search for subjects across all supported media types
-  - View subject details, including metadata, intros, song lists (for music), and user interactions
-  - Browse rank lists
-- Groups:
-  - Browse my groups and topics
-  - Explore group details, topics, and comments
-  - Search for groups
-  - Enhancements:
-    - Pin group tabs locally for quick access
-    - Sort topics within each page by create time or default order
-    - Customizable topic notifications
-- Doulists:
-  - View Doulists and their items (topics, subjects, reviews)
-  - Collect subjects and topics into Doulists
-  - My Doulists: Collected items + Doulists
-- General:
-  - Ad-free and lightweight (~3MB)
-  - Customizable bottom navigation (hide tabs & set startup tab)
-  - Password login support & session reuse (advanced, root required for auto-import)
-  - Partial deep linking
-  - Direct official API calls
-  - Basic Material Design 3 (MD3) theming
-  - Basic image viewer
-  - User profile screen
-  - View statuses feed (home timeline)
-  - Mobile-optimized pure Web screens (legacy)
+本版没有把网页会话转换成原生 App 令牌，不读取登录表单、短信或 Cookie 内容。网页与公开目录使用独立的网络会话。首页、详情和搜索的缓存仅限当前运行期间。未迁移旧版原生账号数据，升级后可能需要重新登录。旧应用数据不会由本工程主动删除。
 
-## Screenshots
+## 编译
 
-<img src="screenshots/phone_subjects.png" alt="phone_subjects" height="300" /> <img src="screenshots/phone_groups_home.png" alt="phone_groups" height="300" /> <img src="screenshots/phone_group_detail.png" alt="phone_group_detail" height="300" /> <img src="screenshots/phone_topic.png" alt="phone_topic" height="300" /> <img src="screenshots/phone_doulist.png" alt="phone_doulist" height="300" />
-<br>
-<img src="screenshots/tablet_movie.png" alt="tablet_movie" height="400" /> <img src="screenshots/tablet_interests.png" alt="tablet_interests" height="400" />
+需要 JDK 21、Android SDK Platform 37、Build Tools 37.0.0 及初次下载依赖所需的网络。用 Android Studio 打开包含 settings.gradle.kts 的目录，设置 SDK 路径。命令行也可用 ANDROID_HOME 指向 SDK。
 
-## Getting Started
+Windows 可以双击 build-debug.cmd 执行测试并构建调试包。终端命令如下。
 
-- Download the [latest release][latest-release]
-- Requires Android 8.1+
-- Feel free to [file issues](https://github.com/Bumblebee202111/doubean-public/issues)
-- Keep the official app installed: Recommended for full platform functionality
+```powershell
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
+```
 
-[latest-release]: https://github.com/Bumblebee202111/doubean-public/releases/latest
+Linux 或 macOS 在工程根目录执行
 
-## Important Notices
+```sh
+bash gradlew :app:testDebugUnitTest :app:assembleDebug
+```
 
-### Source Code Status
+调试产物为 app/build/outputs/apk/debug/app-debug.apk，应用 ID 以 .test 结尾，可与日用版共存。Release 使用 com.github.bumblebee202111.doubean.pixel10 和 versionCode 200000。minSdk 36，targetSdk 37，原生库只允许 arm64-v8a。首次构建本地 release 产物未签名。
 
-This repository contains a curated subset of code from a private project. It is automatically synced using [Copybara](https://github.com/google/copybara) to filter files, scrub sensitive information, and preserve the original commit history.
+包内没有签名密钥、密码、访问令牌或个人数据。构建工作流在 pixel10/0.20 分支推送时或手动触发时运行，不创建 Release。它依赖仓库中已有的四个 SIGNING_* Secrets，按预设证书指纹校验、检查包名和对齐、输出 SHA-256。没有旧签名时，请只测试 .test 版本。
 
-### Guidelines
+## 登录验证路径
 
-- Intended for personal learning & exploration
-- Please avoid widespread promotion
+1. 进入「我的」，点击「去登录」。应显示 accounts.douban.com，按官方页面提供的选项完成登录。如出现图形或短信验证，请在原页面操作。
+2. 如登录完成后没有自动返回，点击「核验登录」。核验会打开豆瓣读书的新书页，检查其导航区域是否有登录或退出标记。出现冲突、网页变化或网络错误时保守显示待核验。仅返回某个地址不会触发成功。
+3. 回到「我的」打开个人记录，核对内容。关闭应用并重启后，点击「核验登录」检查站点是否保留会话。为避免冷启动初始化 Chromium，本版不在后台自动打开网页。
+4. 「清除本机网页登录状态」只清理本应用的 WebView 页面存储和 Cookie，不会注销豆瓣账号。清除后再进个人记录应要求登录。
 
-## Tech Stack
+网页结构、图形验证兼容性及服务可用性仍需真机测试。若遇到验证循环，不要重复请求短信。请只记录页面标题、所在域名、错误提示与操作步骤，勿分享验证码、账号、完整链接或 Cookie。
 
-- [Foundation][foundation]: [Android KTX][android-ktx]
-- [Architecture][arch]: [Lifecycles][lifecycle], [Navigation 3][navigation-3], [Paging][paging], [Room][room],
-  DataStore, [ViewModel][viewmodel], [WorkManager][workmanager]
-- [UI][ui]: Jetpack Compose
-- Behavior: [Notifications][notifications]
-- Third-party libraries: [Kotlin Coroutines][kotlin-coroutines], Kotlinx Serialization, Ktor, Coil,
-  libsu, Accompanist Permissions/WebView
+## 性能采集
 
-[foundation]: https://developer.android.com/jetpack/components
-[android-ktx]: https://developer.android.com/kotlin/ktx
-[arch]: https://developer.android.com/jetpack/arch/
-[lifecycle]: https://developer.android.com/topic/libraries/architecture/lifecycle
+进入「我的 → 检查屏幕能力」查看系统报告的刷新率、ARR、宽色域及 HDR 支持。该值为查询瞬间的系统报告，不能代表应用实际帧率。未锁定刷新率或把普通海报转换为 HDR。
 
-[navigation-3]: https://developer.android.com/guide/navigation/navigation-3
-[paging]: https://developer.android.com/topic/libraries/architecture/paging/v3-overview
-[room]: https://developer.android.com/topic/libraries/architecture/room
-[viewmodel]: https://developer.android.com/topic/libraries/architecture/viewmodel
-[workmanager]: https://developer.android.com/topic/libraries/architecture/workmanager
-[ui]: https://developer.android.com/guide/topics/ui
-[notifications]: https://developer.android.com/develop/ui/views/notifications
-[kotlin-coroutines]: https://kotlinlang.org/docs/reference/coroutines-overview.html
+附带 [Baseline Profile 采集脚本](tools/collect_profile.py)。仅在启用 USB 调试并连接一台测试机后手动执行。要求 Python 3.11+、adb、JDK 21 和 Android SDK。脚本安装独立 .collect 包，重置的只是采集版的编译记录，不触碰日用版。采集包关闭 R8 和调试，使用测试签名。按提示滚动、搜索、打开详情与长评并返回，无需输入账号。
 
-## Roadmap
+```sh
+python tools/collect_profile.py
+```
 
-Upcoming features, bug fixes, libraries, and environment changes (roughly in chronological order).
-Primarily for personal tracking.
+采集成功且包含本应用类时，脚本才写入 app/src/main/baseline-prof.txt。已有文件不会覆盖。重新构建 Release 后检查 APK 内 assets/dexopt，并对比同一设备采集前后的启动数据。本次没有纳入任何虚构的设备采样。
 
-### Current Release (0.15.0)
-
--
-
-### Next Release (0.15.1)
-
-<details>
-<summary>Future Plans (Click to expand)</summary>
-
-- Navigation
-  - Shared element transitions for images
-- Add error message mappings to match official
-- Groups 
-  - Interactions
-    - Pin my groups
-    - Official-style list item actions
-  - Simplify topic caching
-  - Search:
-    - Topics within a group/tab
-    - Global topic search
-    - Tabbed search results
-  - New web-based feed for *all* followed topics
-    - Toggleable "My Group Topics" section on the home screen
-      - Currently use tagged but incomplete recent topics via API
-    - Sort by creation time or "Hotness" (replies + 1 / time)
-    - Notification engine with customizable intervals (15m, 30m, 1h)
-    - Per-group settings for sort preference and check depth (with a UI hint suggesting small values for active groups)
-  - Home: Potential pagination for recommended topics
-  - Tab
-    - Track topic read status
-    - Dynamic topic sorting options
-  - Group Detail
-    - Auto-collapse header for subscribed/pinned groups/tabs
-    - Fix messy color system
-    - "Open in Douban to Comment" FAB
-  - Topic:
-    - Render content using *dynamic* HTML/WebView
-  - Default hide officially-flagged "unfriendly" content
-  - Implement content blocking
-  - Reddit-style list item expand/collapse
-- Subjects
-  - Subject Detail
-    - Ratings histogram
-    - Friends' Interests/Reviews: View interests/reviews from followed
-      users ([#26](https://github.com/Bumblebee202111/doubean-public/issues/26))
-  - Review: Render content using the same HTML/WebView approach as topics
-  - Color schemes
-  - More
-- UserProfile: My groups
-- i18n
-  - Language selection
-  - AI translation support
-- Doulists
-  - Edit/remove posts
-  - Follow Doulists
-  - List/post pagination
-- Search suggestions
-- Login: Code-based (without password)
-- Shortcuts
-- NetworkManager
-- Widgets: Calendar today
-- QR
-- (Rooted users) Optional sync of more existing preferences for API request consistency
-
-#### Ongoing Improvements
-
-- Ensure basic dark mode, landscape & tablet support
-- Sync more source to public repo
-- Full deep linking support
-- Improve model layering
-- i18n: Translations
-- Test
-
-</details>
-
-## References
-
-- Official and unofficial sample apps
-- [Developer Guides][guides]
-- [Material Design][material]
-- Various social apps (UI/UX inspiration)
-
-[guides]: https://developer.android.google.cn/guide
-[material]: https://material.io/
-
-## Utilities
-
-- [HTTPCanary][http-canary] for analyzing API
-- [jadx][jadx]-gui for model understanding
-- [Google Chrome][google-chrome] for debugging CSS
-
-[http-canary]: https://github.com/MegatronKing/HttpCanary/
-[jadx]: https://github.com/skylot/jadx/releases
-[google-chrome]: https://www.google.com/chrome/
-
-## Support
-
-If you find this project helpful and wish to support its development, you can treat me to a coffee via WeChat Pay:
-
-<img src="assets/wechat_donate_qr.png" alt="WeChat Donate QR Code" width="200"/>
-
-## License
-
-This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for the full license text.
+参考 [Android 官方手动采集说明](https://developer.android.com/topic/performance/baselineprofiles/manually-create-measure)。

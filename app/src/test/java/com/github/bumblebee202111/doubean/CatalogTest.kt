@@ -1,0 +1,61 @@
+package com.github.bumblebee202111.doubean
+
+import com.github.bumblebee202111.doubean.data.Catalog
+import com.github.bumblebee202111.doubean.data.DetailsSource
+import com.github.bumblebee202111.doubean.data.Title
+import java.io.IOException
+import com.github.bumblebee202111.doubean.data.Section
+import org.junit.Assert.*
+import org.junit.Test
+
+class CatalogTest {
+    @Test fun webPolicy() = PolicyChecks.main(emptyArray())
+
+    @Test fun onlyThreeSections() {
+        assertEquals(listOf("电影", "电视剧", "图书"), Section.entries.map { it.title })
+    }
+    @Test fun movieWithoutRating() {
+        val json = """{"subject_collection_items":[{"id":"5","title":"甲","rating":null,"cover":{"url":"https://example.org/m.jpg"}},{"id":"x","title":"乙"}]}"""
+        val one = Catalog.films(Section.MOVIE, json).single()
+        assertEquals("https://movie.douban.com/subject/5/", one.page)
+        assertEquals("https://example.org/m.jpg", one.image)
+        assertFalse(one.note.contains("NaN"))
+    }
+    @Test fun bookLayout() {
+        val html = """<li><img src="https://example.org/b"><h2><a href="/subject/9/">乙</a></h2><p class="pub">作者 / 出版社</p></li>"""
+        val book = Catalog.books(html).single()
+        assertEquals("作者", book.note)
+        assertEquals("乙", book.title)
+        assertEquals("https://book.douban.com/subject/9/", book.page)
+    }
+    @Test fun excludesNonSubjectsAndOtherSites() {
+        val json = """[{"id":"1","title":"甲","url":"https://movie.douban.com/subject/1/"},
+            {"id":"2","title":"乙","url":"https://movie.douban.com/celebrity/2/"},
+            {"id":"3","title":"丙","url":"https://music.douban.com/subject/3/"}]"""
+        assertEquals("甲", Catalog.suggestions(Section.MOVIE, json).single().title)
+        assertTrue(Catalog.suggestions(Section.BOOK, json).isEmpty())
+    }
+    @Test fun queryEncoding() {
+        assertTrue(Section.BOOK.searchPage("a&b").endsWith("a%26b"))
+    }
+    @Test fun parsesDetailsWithoutReviews() {
+        val subject = Title("10", "示例", null, "", Section.BOOK)
+        val details = DetailsSource.parse("""<div id="info">作者 甲<br>出版社 乙</div>""", subject)
+        assertEquals(2, details.facts.size)
+        assertTrue(details.comments.isEmpty())
+    }
+    @Test fun parsesReviewLink() {
+        val subject = Title("11", "示例", null, "", Section.TV)
+        val details = DetailsSource.parse("""<div id="info">导演 甲</div>
+            <div class="review-item"><h2><a href="/review/18/">长评</a></h2></div>""", subject)
+        assertEquals("18", details.reviews.single().id)
+    }
+    @Test fun ignoresScriptsWhenReadingReviews() {
+        val html = """<article class="review-content"><p>第一段</p><script>bad()</script><p>第二段</p></article>"""
+        assertEquals(listOf("第一段","第二段"), DetailsSource.paragraphs(html))
+    }
+    @Test(expected = IOException::class)
+    fun loginWallIsNotADetail() {
+        DetailsSource.parse("<form>登录</form>", Title("12", "示例", null, "", Section.MOVIE))
+    }
+}
