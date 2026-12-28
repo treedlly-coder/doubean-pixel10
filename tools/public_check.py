@@ -62,3 +62,11 @@ print("SMOKE books with subject links", b'/subject/' in books)
 # Anonymous landing checks. No identifiers, no cookies and no sign-in submissions.
 for domain in ("m", "movie", "book", "www"):
     get("landing-" + domain, "https://" + domain + ".douban.com/mine/", "https://" + domain + ".douban.com/")
+
+# Check the public short comment response shape, without logging text or identities.
+for category, sid in (("movie","1292052"),("tv","1393859"),("book","1007305")):
+    info = obj(get(category+" comments", base + category + "/" + sid + "/interests?start=0&count=20&order_by=hot", "https://m.douban.com/"+category+"/subject/"+sid+"/"))
+    items = info.get("interests") or []
+    print("SMOKE",category,"comments",sorted(info.keys()),len(items),sorted(items[0]) if items else [],sum(bool(i.get("comment")) for i in items))
+    if items:
+        print("SMOKE", category, "star fields", sorted(items[0].get("rating") or {}))
