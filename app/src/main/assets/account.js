@@ -186,13 +186,17 @@ async function accountRequest(q) {
     if (location.origin !== origin || q.op === 'list') return {error:'site'}
     if (!/^[0-9]{1,16}$/.test(q.id)) return {error:'site'}
     const subject = '/subject/' + q.id
-    if (location.pathname.replace(/[/]$/,'') !== subject) return {error:'destination'}
+    const here = location.pathname.replace(/[/]$/,'')
+    const profile = /^[/]people[/][A-Za-z0-9_.-]{1,127}$/.test(here) && !here.endsWith('/.') && !here.endsWith('/..')
+    if (q.viaMine === true ? (here !== '/mine' && !profile) : here !== subject) return {error:'rating-route'}
     const issue = documentIssue()
     if (issue) return {error:issue}
     if (document.querySelector('#captcha_image,form[action*="/captcha"],#captcha-form')) return {error:'site'}
     const nav = document.querySelector('#db-global-nav,.global-nav')
     if (nav?.querySelector('a[href*="/passport/login"], a.nav-login') ||
         document.querySelector('form[action*="/passport/login"]')) return {error:'login'}
+    if (q.viaMine === true && !profile && !nav?.querySelector('.nav-user-account,a[href*="/accounts/logout"],a[href*="/passport/logout"]'))
+        return {error:'login'}
     const path = '/j' + subject + '/interest'
     const headers = {'X-Requested-With':'XMLHttpRequest', Accept:'application/json, text/javascript, */*; q=0.01'}
     const opts = {mode:'same-origin',credentials:'same-origin',cache:'no-store',redirect:'manual',headers}

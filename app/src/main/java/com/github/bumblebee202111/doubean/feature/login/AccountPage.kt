@@ -54,6 +54,7 @@ fun AccountPage(
     val view = remember(page) {
         WebView(context).apply {
             settings.apply {
+                if (page.rating) ratingLayout()
                 javaScriptEnabled = true
                 domStorageEnabled = true
                 allowFileAccess = false
@@ -236,7 +237,17 @@ fun AccountPage(
     }
 }
 
-// A short-lived client for the current first-party session. No native cookie copy or JS bridge.
+// Request the full layout for the desktop rating form. Keep the installed engine version.
+// Do not change the login, shelf or public catalog clients.
+private fun WebSettings.ratingLayout() {
+    userAgentString = userAgentString
+        .replace(Regex("[(][^)]*Android[^)]*[)]"), "(Linux; aarch64)")
+        .replace(" Mobile ", " ")
+    useWideViewPort = true
+    loadWithOverviewMode = true
+}
+
+// Only a preflight navigation may switch entry points. Never replay the rating script.
 @SuppressLint("SetJavaScriptEnabled")
 internal suspend fun accountRequest(
     context: android.content.Context, site: String, script: String, args: org.json.JSONObject
@@ -244,69 +255,78 @@ internal suspend fun accountRequest(
     require(site == "movie" || site == "book")
     val host = "$site.douban.com"
     require(args.optString("op") in setOf("read","save"))
-    var ready = kotlinx.coroutines.CompletableDeferred<String>()
-    val browser = WebView(context)
     val id = args.getString("id")
     require(id.matches(Regex("[0-9]{1,16}")))
     val subjectPath = "/subject/$id"
     val path = "/j$subjectPath/interest"
     val saving = args.optString("op") == "save"
-    fun accepted(h: String?) = h == host
-    try {
-        browser.settings.apply {
-            javaScriptEnabled = true
-            blockNetworkImage = true
-            allowFileAccess = false
-            allowContentAccess = false
-            javaScriptCanOpenWindowsAutomatically = false
-            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            cacheMode = WebSettings.LOAD_NO_CACHE
-        }
-        CookieManager.getInstance().setAcceptThirdPartyCookies(browser, false)
-        browser.webViewClient = object : WebViewClient() {
-            private fun reject(url: String?) {
-                val reason = ShelfFlow.issue(ShelfFlow.classify(url,200,site,null),200)
-                ready.completeExceptionally(SessionProblem(reason))
-            }
-            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
-                if (!req.isForMainFrame) return true
-                if (accepted(WebPolicy.parse(req.url.toString())?.host)) return false
-                reject(req.url.toString())
-                return true
-            }
-            override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
-                val uri = WebPolicy.parse(req.url.toString())
-                if (req.isForMainFrame && req.method == "GET" && accepted(uri?.host)) return null
-                if (uri?.host == host && uri.path == path &&
-                    (req.method == "GET" || (saving && req.method == "POST"))) return null
-                return WebResourceResponse("text/plain", "UTF-8", java.io.ByteArrayInputStream(byteArrayOf()))
-            }
-            override fun onReceivedError(v: WebView, req: WebResourceRequest, err: WebResourceError) {
-                if (req.isForMainFrame) ready.completeExceptionally(SessionProblem("network"))
-            }
-            override fun onReceivedHttpError(v: WebView, req: WebResourceRequest, res: WebResourceResponse) {
-                if (req.isForMainFrame) ready.completeExceptionally(SessionProblem(ShelfFlow.issue(ShelfFlow.classify(req.url.toString(),res.statusCode,site,null),res.statusCode)))
-            }
-            override fun onPageFinished(v: WebView, url: String) {
-                if (v.url != url) return
-                val uri = WebPolicy.parse(url)
-                if (accepted(uri?.host) && uri?.path?.trimEnd('/') == subjectPath) ready.complete(url) else reject(url)
-            }
-        }
-        suspend fun navigate(target: String): String {
-            ready = kotlinx.coroutines.CompletableDeferred()
-            browser.loadUrl(target)
-            return ready.await()
-        }
-        val page = navigate("https://$host$subjectPath/")
-        runAccountScript(browser,page,script,args)
-    } finally {
-        browser.stopLoading()
-        browser.webViewClient = WebViewClient()
-        browser.destroy()
-    }
-}
 
+    suspend fun loadRating(viaMine: Boolean): org.json.JSONObject? {
+        val ready = kotlinx.coroutines.CompletableDeferred<String?>()
+        val browser = WebView(context)
+        val postAllowed = java.util.concurrent.atomic.AtomicBoolean(false)
+        try {
+            browser.settings.apply {
+                if (!viaMine) ratingLayout()
+                javaScriptEnabled = true
+                blockNetworkImage = true
+                allowFileAccess = false
+                allowContentAccess = false
+                safeBrowsingEnabled = true
+                javaScriptCanOpenWindowsAutomatically = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                cacheMode = WebSettings.LOAD_NO_CACHE
+            }
+            CookieManager.getInstance().setAcceptThirdPartyCookies(browser, false)
+            browser.webViewClient = object : WebViewClient() {
+                private fun allowed(url: String): Boolean {
+                    val route = RatingRoute.destination(url, site, id, viaMine)
+                    if (route == "ready") return true
+                    if (route == "use-mine") ready.complete(null)
+                    else ready.completeExceptionally(SessionProblem(route))
+                    return false
+                }
+                override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
+                    if (!req.isForMainFrame || req.method != "GET") return true
+                    return !allowed(req.url.toString())
+                }
+                override fun onPageStarted(v: WebView, url: String, icon: Bitmap?) {
+                    if (!allowed(url)) v.stopLoading()
+                }
+                override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
+                    val uri = WebPolicy.parse(req.url.toString())
+                    if (req.isForMainFrame && req.method == "GET" &&
+                        RatingRoute.destination(req.url.toString(),site,id,viaMine) == "ready") return null
+                    if (!req.isForMainFrame && uri?.host == host && uri.rawPath == path &&
+                        (req.method == "GET" || (req.method == "POST" && postAllowed.compareAndSet(true,false)))) return null
+                    return WebResourceResponse("text/plain", "UTF-8", java.io.ByteArrayInputStream(byteArrayOf()))
+                }
+                override fun onReceivedError(v: WebView, req: WebResourceRequest, err: WebResourceError) {
+                    if (req.isForMainFrame) ready.completeExceptionally(SessionProblem("network"))
+                }
+                override fun onReceivedHttpError(v: WebView, req: WebResourceRequest, res: WebResourceResponse) {
+                    if (!req.isForMainFrame) return
+                    val step = ShelfFlow.classify(req.url.toString(), res.statusCode, site, null)
+                    ready.completeExceptionally(SessionProblem(ShelfFlow.issue(step, res.statusCode)))
+                }
+                override fun onPageFinished(v: WebView, url: String) {
+                    if (v.url == url && allowed(url)) ready.complete(url)
+                }
+            }
+            browser.loadUrl(if (viaMine) "https://$host/mine/" else "https://$host$subjectPath/")
+            val page = ready.await() ?: return null
+            postAllowed.set(saving)
+            return runAccountScript(browser, page, script, args.put("viaMine", viaMine))
+        } finally {
+            postAllowed.set(false)
+            browser.stopLoading()
+            browser.webViewClient = WebViewClient()
+            browser.destroy()
+        }
+    }
+
+    loadRating(false) ?: loadRating(true) ?: throw SessionProblem("rating-route")
+}
 
 private suspend fun runAccountScript(
     browser: WebView, page: String, script: String, args: org.json.JSONObject

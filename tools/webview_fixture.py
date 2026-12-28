@@ -34,25 +34,30 @@ class MainActivity : ComponentActivity() {
                         case++
                         Fixture.scenario = case
 
-                    } else case = 6
+                    } else case = 9
                 }
-            } else if (case == 3 || case == 4) {
+            } else if (case in 3..7) {
                 val activity = this@MainActivity
                 LaunchedEffect(case) {
-                    val section = if (case == 3) Section.BOOK else Section.TV
+                    val section = when (case) {
+                        3, 5 -> Section.BOOK
+                        6 -> Section.MOVIE
+                        else -> Section.TV
+                    }
                     val item = com.github.bumblebee202111.doubean.data.Title("987","Test",null,"",section)
                     Fixture.posts = 0
                     Fixture.reads = 0
+                    Fixture.homes = 0
                     try {
                         val old = AccountData.read(activity,item)
                         val fresh = AccountData.save(activity,item,old,4)
                         val ok = old.stars == 0 && fresh.stars == 4 && fresh.status == "collect" &&
-                            Fixture.posts == 1 && Fixture.reads == 4
-                        android.util.Log.i("ShelfTest","rating=$case ok=$ok posts=${Fixture.posts} reads=${Fixture.reads}")
+                            Fixture.posts == 1 && Fixture.reads == 4 && Fixture.homes == (if (case >= 5) 2 else 0)
+                        android.util.Log.i("ShelfTest","rating=$case ok=$ok posts=${Fixture.posts} reads=${Fixture.reads} homes=${Fixture.homes}")
                         if (ok) {
                             case++
                             Fixture.scenario = case
-                            if (case == 5) android.util.Log.i("ShelfTest","ALL_OK")
+                            if (case == 8) android.util.Log.i("ShelfTest","ALL_OK")
                         }
                     } catch (e:SessionProblem) {
                         android.util.Log.i("ShelfTest","rating=$case ok=false issue=${e.code}")
@@ -68,10 +73,11 @@ src = page.read_text()
 head, tail = src.split('internal fun ShelfReader(', 1)
 hook = "browser.webViewClient = object : WebViewClient() {"
 assert tail.count(hook) == 1
-# Intercept every rating request inside the disposable debug app. Never reach a real host.
-start = head.index("            override fun shouldInterceptRequest(view: WebView")
-end = head.index("            override fun onReceivedError",start)
-head = head[:start] + "            override fun shouldInterceptRequest(v:WebView,req:WebResourceRequest) = Fixture.response(req)\n" + head[end:]
+# Keep the production URL and one-write guards. Fulfill only permitted requests with fixtures.
+start = head.index("                override fun shouldInterceptRequest(view: WebView")
+end = head.index("                override fun onReceivedError",start)
+assert head[start:end].count("return null") == 2
+head = head[:start] + head[start:end].replace("return null", "return Fixture.response(req)") + head[end:]
 tail = tail.replace(hook,hook+"""
             override fun shouldInterceptRequest(v:WebView,req:WebResourceRequest) = Fixture.response(req)
 """)
@@ -85,11 +91,20 @@ internal object Fixture {
     var promptSeen = false
     @Volatile var posts = 0
     @Volatile var reads = 0
+    @Volatile var homes = 0
     fun response(req: WebResourceRequest): WebResourceResponse {
         val path = req.url.path
         val status = if (scenario == 2) 403 else 200
         val text = when {
             status == 403 -> "Access denied"
+            scenario >= 5 && path == "/subject/987/" -> {
+                val kind = when (scenario) { 5 -> "book"; 6 -> "movie"; else -> "tv" }
+                "<html><head><script>location.replace('https://m.douban.com/$kind/subject/987/?source=test')</script></head></html>"
+            }
+            scenario >= 5 && path == "/mine/" -> {
+                homes++
+                "<html><body><div id='db-global-nav'><div class='nav-user-account'>Profile</div></div></body></html>"
+            }
             scenario >= 3 && path == "/subject/987/" -> "<html><body><div id='db-global-nav'>Profile</div></body></html>"
             scenario >= 3 && path == "/j/subject/987/interest" && req.method == "POST" -> {
                 posts++

@@ -20,7 +20,7 @@ class DoubeanApplication : Application(), SingletonImageLoader.Factory {
                     chain.proceed(request.newBuilder()
                         .header("Referer", "https://$site.douban.com/")
                         .header("Accept", "image/webp,image/jpeg,image/png,image/*;q=0.8")
-                        .header("User-Agent", "Doubean/0.20.5 (Android; public catalog)")
+                        .header("User-Agent", "Doubean/0.20.6 (Android; public catalog)")
                         .build())
                 } else chain.proceed(request)
             }.build()

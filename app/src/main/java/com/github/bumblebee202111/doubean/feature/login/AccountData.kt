@@ -19,6 +19,7 @@ internal class SessionProblem(val code: String) : IOException(code) {
         "denied" -> "豆瓣拒绝了此次访问（HTTP 403）。请稍后再试，无需反复登录。"
         "limited" -> "豆瓣要求降低访问频率（HTTP 429），请稍后再试。"
         "timeout" -> "豆瓣页面加载超时（N1），请检查网络后重试。"
+        "rating-route" -> "豆瓣跳转到了其他页面，未能打开当前条目的评分表（R1）。"
         "mobile" -> "移动页没有返回有效记录（M1）。可在原页查看。"
         "redirect" -> "豆瓣跳转到了其他页面（N2），未确认记录。"
         "blocked" -> "已阻止跳转到非豆瓣站点（N3）。"

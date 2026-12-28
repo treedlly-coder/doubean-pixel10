@@ -2,6 +2,7 @@ package com.github.bumblebee202111.doubean;
 
 import com.github.bumblebee202111.doubean.feature.login.AccountState;
 import com.github.bumblebee202111.doubean.feature.login.ShelfFlow;
+import com.github.bumblebee202111.doubean.feature.login.RatingRoute;
 import com.github.bumblebee202111.doubean.feature.login.ShelfFlow.Step;
 import com.github.bumblebee202111.doubean.feature.login.WebPolicy;
 
@@ -61,6 +62,25 @@ public class PolicyChecks {
         check(ShelfFlow.classify("https://accounts.douban.com/passport/login",200,"movie",route)==Step.LOGIN);
         check(ShelfFlow.classify("https://movie.douban.com.invalid/verify",200,"movie",route)==Step.BLOCKED);
         check(ShelfFlow.classify("https://book.douban.com/people/alice/collect/",200,"book",route)==Step.LIST);
+        for (String site : new String[]{"movie","book"}) {
+            String base = "https://" + site + ".douban.com";
+            String mobile = "https://m.douban.com/" + site + "/subject/987/?source=test";
+            check(RatingRoute.destination(base + "/subject/987/",site,"987",false).equals("ready"));
+            check(RatingRoute.destination(base + "/subject/987/",site,"987",true).equals("rating-route"));
+            check(RatingRoute.destination(mobile,site,"987",false).equals("use-mine"));
+            check(RatingRoute.destination(mobile,site,"987",true).equals("rating-route"));
+            check(RatingRoute.destination(base + "/mine/",site,"987",true).equals("ready"));
+            check(RatingRoute.destination(base + "/people/alice/",site,"987",true).equals("ready"));
+            check(RatingRoute.destination(base + "/people/alice/",site,"987",false).equals("rating-route"));
+            check(RatingRoute.destination(base + "/people/../",site,"987",true).equals("rating-route"));
+            check(RatingRoute.destination(base + "/subject/9870",site,"987",false).equals("rating-route"));
+            check(RatingRoute.destination("https://m.douban.com/" + site + "/subject/666/",site,"987",false).equals("rating-route"));
+            check(RatingRoute.destination("https://sec.douban.com/verify",site,"987",false).equals("site"));
+            check(RatingRoute.destination(WebPolicy.LOGIN,site,"987",true).equals("login"));
+            check(RatingRoute.destination("https://m.douban.com.example.com/" + site + "/subject/987/",site,"987",false).equals("blocked"));
+        }
+        check(RatingRoute.destination("https://m.douban.com/tv/subject/987/","movie","987",false).equals("use-mine"));
+        check(RatingRoute.destination("https://m.douban.com/tv/subject/987/","book","987",false).equals("rating-route"));
         System.out.println(count + " checks passed");
     }
 }
