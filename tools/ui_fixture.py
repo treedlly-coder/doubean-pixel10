@@ -75,5 +75,12 @@ patch(base/'data/Hints.kt','        val host=if (book) "book" else "movie"\n    
 patch(base/'data/Companions.kt','        val work=details.work','''        if (item.id.isNotBlank()) return@withContext false to listOf(item.copy(id="44",title="候选测试版本"))
         val work=details.work''')
 
-patch(base/'data/Details.kt','        if (item.section==Section.BOOK || !item.id.matches', '''        if (item.id.isNotBlank()) return@withContext null
+patch(base/'data/Details.kt','internal object DetailsSource {','''internal object DetailsSource {
+    private val attempts=java.util.concurrent.atomic.AtomicInteger()''')
+patch(base/'data/Details.kt','        if (item.section==Section.BOOK || !item.id.matches', '''        if (item.section==Section.MOVIE) {
+            android.util.Log.i("FixtureScene","movie lead")
+            if (attempts.incrementAndGet()==1) throw java.net.SocketTimeoutException()
+            return@withContext item.image
+        }
+        if (item.id.isNotBlank()) return@withContext null
         if (item.section==Section.BOOK || !item.id.matches''')

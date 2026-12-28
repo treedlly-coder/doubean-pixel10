@@ -92,7 +92,7 @@ internal fun BookShowcase(books:List<Title>,select:(Title)->Unit) {
 }
 
 @Composable
-internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,ready:Boolean,select:(Title)->Unit) {
+internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,ready:Boolean,refresh:Int,select:(Title)->Unit) {
     val colors=MaterialTheme.colorScheme
     val fontScale=LocalDensity.current.fontScale.coerceIn(1f,2f)
     Box(Modifier.fillMaxWidth().height((220*fontScale).dp).clip(RoundedCornerShape(28.dp))
@@ -103,8 +103,9 @@ internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,read
             val tone by animateColorAsState(lerp(Color.Black,accent.value ?: colors.primary,.39f),label="剧照取色")
             // Only the lead tile can request a still. No carousel prefetch or polling.
             var scene by remember(item.page) { mutableStateOf(discovery.scenes[item.page]) }
-            LaunchedEffect(item.page,index,ready) {
-                if (!ready || index!=0 || discovery.scenes.containsKey(item.page) || discovery.stopScenes) return@LaunchedEffect
+            val leadVisible=index==0 && state.settledPage==0
+            LaunchedEffect(item.page,leadVisible,ready,refresh) {
+                if (!ready || !leadVisible || discovery.scenes.containsKey(item.page) || discovery.stopScenes) return@LaunchedEffect
                 delay(750)
                 val photo=try { DetailsSource.featureStill(item) }
                     catch (cancel:CancellationException) { throw cancel }

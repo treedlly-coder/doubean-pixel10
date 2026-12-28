@@ -35,8 +35,13 @@ def find(label, tap=False, seek_row=None):
             if label in [(node.get(k) or '').strip() for k in ('text','content-desc')]:
                 if seek_row is not None:
                     x,y,r,b=map(int,re.findall('[0-9]+',node.get('bounds')))
-                    if r-x<46 or r>=770:
+                    print('chip bounds',label,x,y,r,b,flush=True)
+                    if r-x<46 or x<30 or r>780:
                         break
+                if tap=='center':
+                    x,y,r,b=map(int,re.findall('[0-9]+',node.get('bounds')))
+                    assert r-x>=46 and x>=30 and r<=780, (label,x,r)
+                    return (x+r)//2
                 if tap=='position':
                     x,y,r,b=map(int,re.findall('[0-9]+',node.get('bounds')))
                     return (y+b)//2
@@ -50,7 +55,7 @@ def find(label, tap=False, seek_row=None):
         # A single swipe covers different distances depending on emulator load.
         # Scroll only while searching for the far chip, never on the position assertions.
         if seek_row is not None:
-            adb('shell','input','swipe',685,seek_row,218,seek_row,430)
+            adb('shell','input','swipe',675,seek_row,390,seek_row,600)
     screen('failure')
     print([node.get('text') for node in root.iter('node')],flush=True)
     print(adb('logcat','-d','-s','AndroidRuntime:E').decode()[-3000:])
@@ -153,6 +158,15 @@ find('电影',True)
 find('正在热映')
 find('电影测试1')
 screen('cinema')
+def scene_calls():
+    return adb('logcat','-d','-s','FixtureScene:I').decode().count('movie lead')
+assert scene_calls()==1, 'one failed movie still request expected'
+find('刷新',True)
+for _ in range(25):
+    time.sleep(.25)
+    if scene_calls()>=2: break
+assert scene_calls()==2, 'movie lead should retry once on refresh'
+print('UI OK movie still retry',flush=True)
 find('电视剧',True)
 find('热门剧集')
 find('电视剧测试1')
@@ -160,12 +174,16 @@ screen('shows')
 find('图书',True)
 find('新书速递')
 chip_y=find('新书速递','position')
-find('文学',True,seek_row=chip_y)
+find('文学',seek_row=chip_y)
+chip_x=find('文学','center')
+find('文学',True)
 find('探索条目1')
-find('文学')
+assert abs(find('文学','center')-chip_x)<=8, 'chip jumped entering exploration'
 screen('chip-position')
 adb('shell','input','keyevent','4')
-find('文学')
+find('今日推荐')
+assert abs(find('文学','center')-chip_x)<=8, 'chip jumped after back'
+print('UI OK chip position retained',chip_x,flush=True)
 find('我的',True)
 find('最近标记')
 screen('library')
@@ -192,5 +210,10 @@ try:
     find('电影',True)
     find('电影测试1')
     screen('cinema-large')
+    adb('shell','wm','user-rotation','lock','1')
+    time.sleep(2)
+    find('电影测试1')
+    screen('cinema-wide-large')
 finally:
+    adb('shell','wm','user-rotation','free')
     adb('shell','settings','put','system','font_scale','1.0')

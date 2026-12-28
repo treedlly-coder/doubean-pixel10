@@ -321,7 +321,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                             if (discovery.mode!=Mode.HOME) DiscoveryBar(discovery,channels,lane,changeLane)
                                             when (discovery.mode) {
                                                 Mode.HOME -> Browse(ListKey(type,lane), grids[index], cache, model.offsets, open, pick, cover, overview,
-                                                    if (lane == 0) slides[index] else null,discovery,changeLane)
+                                                    if (lane == 0) slides[index] else null,discovery,changeLane,sections.settledPage==index)
                                                 Mode.EXPLORE -> ExploreGrid(discovery,overview,pick,cover)
                                                 Mode.YEAR -> YearBoard(discovery,model.boards,pick) { title ->
                                                     searchFilter=index+1
@@ -381,7 +381,7 @@ internal fun Poster(row: Title, modifier: Modifier) {
 private fun Browse(
     key: ListKey, grid: LazyGridState, cache: MutableMap<ListKey, List<Title>>, offsets:MutableMap<ListKey,Int>,
     open: (Page) -> Unit, select: (Title) -> Unit, cover: @Composable (Title, Modifier) -> Unit, overview: Overview, slides: PagerState?,
-    discovery:Discovery,changeLane:(Int)->Unit
+    discovery:Discovery,changeLane:(Int)->Unit,active:Boolean
 ) {
     val section = key.section
     var refresh by remember(key) { mutableIntStateOf(0) }
@@ -456,7 +456,7 @@ private fun Browse(
             if (slides != null) item(key = "精选", span = { GridItemSpan(maxLineSpan) }) {
                 when {
                     featured.isNotEmpty() && section==Section.BOOK -> BookShowcase(featured,select)
-                    featured.isNotEmpty() -> Featured(featured,slides,discovery,!feed.loading && feed.error==null,select)
+                    featured.isNotEmpty() -> Featured(featured,slides,discovery,active && !feed.loading && feed.error==null,refresh,select)
                     feed.loading -> Box(Modifier.fillMaxWidth().height(if (section==Section.BOOK) 264.dp else 206.dp)
                         .clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center) { LoadingIndicator() }
