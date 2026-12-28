@@ -2,7 +2,7 @@ name: Android shelf fixtures
 on:
   push:
     branches: ["pixel10/0.20"]
-    paths: ["tools/webview_fixture.py", ".github/workflows/shelf-emulator.yml"]
+    paths: ["tools/webview_fixture.py", ".github/workflows/shelf-emulator.yml", "app/src/main/assets/account.js"]
   workflow_dispatch:
 permissions:
   contents: read

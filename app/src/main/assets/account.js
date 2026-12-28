@@ -1,3 +1,21 @@
+// Some WebView providers report an error document without onReceivedHttpError.
+// Use the navigation status when available. Only inspect short, standalone error text.
+function documentIssue() {
+    const code = globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.responseStatus
+    if (code === 401) return 'login'
+    if (code === 429) return 'limited'
+    if (code === 403) return 'denied'
+    if (code >= 400 && code < 600) return 'http-' + code
+    const body = document.body
+    if (!body || body.querySelector('#db-global-nav,.article,.subject-list,.grid-view,form,#captcha_image')) return null
+    const text = body.textContent?.trim() || ''
+    if (text.length > 1024) return null
+    const message = ((document.title || '') + ' ' + text).trim()
+    if (/^(?:HTTP[ /0-9.]*\s*)?(?:429\b|too many requests\b|请求过于频繁|访问过于频繁)/i.test(message)) return 'limited'
+    if (/^(?:HTTP[ /0-9.]*\s*)?(?:403\b|forbidden\b|access denied\b|拒绝访问|访问被拒绝|禁止访问|无权访问)/i.test(message)) return 'denied'
+    return null
+}
+
 // Read only the signed-in mobile profile reached by the app's own /mine/ navigation.
 // No account identifiers, page contents, credentials or request headers are logged.
 async function mobileShelf(q) {
@@ -157,6 +175,10 @@ function shelfPage(q, origin) {
 async function accountRequest(q) {
     const origin = 'https://' + q.site + '.douban.com'
     if (!['movie','book'].includes(q.site)) return {error:'site'}
+    if (q.op === 'list' && ['https://m.douban.com','https://www.douban.com',origin].includes(location.origin)) {
+        const problem = documentIssue()
+        if (problem) return {error:problem}
+    }
     if (q.op === 'list' && q.stage === 'mobile') return mobileShelf(q)
     if (q.op === 'list' && (location.origin === origin || (q.stage === 'home' && location.origin === 'https://www.douban.com'))) {
         return shelfPage(q, origin)

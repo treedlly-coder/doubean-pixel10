@@ -158,6 +158,10 @@ async function main(){
     assert.equal((await execute(mobileReq)).error,expected)
   }
   mobileStatus=200
+  for (const [html,code] of [['Access denied','denied'],['<title>403 Forbidden</title>拒绝访问','denied'],['Too Many Requests','limited']]) {
+    await page.setContent(html)
+    assert.equal((await execute(mobileReq)).error,code)
+  }
   await page.setContent('<form id="captcha-form"></form>')
   assert.equal((await execute(mobileReq)).error,'site')
   await page.setContent('<form action="/passport/login"></form>')
