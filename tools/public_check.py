@@ -70,14 +70,19 @@ def verify_lists():
     data=obj(get(tag,base+"subject_collection/"+tag+"/items?start=0&count=3","https://m.douban.com/"+cat+"/"))
     print("SMOKE extra",tag,len(data.get("subject_collection_items",[])),(data.get("subject_collection") or {}).get("name"))
 for kind,q in [('book','鲁迅'),('book','9787536692930'),('movie','星际穿越'),('tv','绝命毒师')]:
-    host='https://'+kind+'.douban.com/'
+    host='https://'+('movie' if kind=='tv' else kind)+'.douban.com/'
     time.sleep(.45)
     data=obj(get('suggest',host+"j/subject_suggest?q="+parse.quote(q),host))
     if isinstance(data,list):print("SMOKE suggest",kind,len(data),sorted(data[0]) if data else [])
     data=obj(get('search',base+'search?type='+kind+'&q='+parse.quote(q)+'&count=10','https://m.douban.com/search/'))
     if isinstance(data,dict):
         items=data.get('subjects') or []
-        print("SMOKE search",kind,sorted(data.keys()),len(items),sorted(items[0]) if items else [],str(items[0])[:320] if items else str(data.get('contents'))[:180])
+        print("SMOKE search",kind,sorted(items) if isinstance(items,dict) else len(items))
+        if isinstance(items,dict):
+            for k,v in items.items():
+                if isinstance(v,list) and v and isinstance(v[0],dict):
+                    print("SMOKE schema",kind,k,len(v),sorted(v[0]),sorted(v[0].get("target") or {}), v[0].get('type'))
+        print("SMOKE subject fields", str(items)[:190])
 for isbn in ['9787536692930','9787101003048']:
     url="https://book.douban.com/isbn/"+isbn+"/"
     try:
