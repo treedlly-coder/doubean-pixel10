@@ -1,6 +1,8 @@
 package com.github.bumblebee202111.doubean.ui
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.ui.res.stringResource
+import com.github.bumblebee202111.doubean.R
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -365,6 +367,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
                          checking: Boolean, open: (Page) -> Unit, show: (Section,String) -> Unit,
                          overview: Overview, select: (Title) -> Unit, cover: @Composable (Title,Modifier) -> Unit,
                          dynamic: Boolean, palette: (Boolean) -> Unit, refresh: () -> Unit, onCleared: () -> Unit) {
+    val appName = stringResource(R.string.app_name)
     var confirm by remember { mutableStateOf(false) }
     var clearing by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
@@ -453,13 +456,13 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
             }) { Text(if (clearingImages) "正在清理…" else "清除图片缓存") }
             if (cacheMessage.isNotBlank()) Text(cacheMessage, style = MaterialTheme.typography.bodySmall)
             DisplayInfo()
-            Text("Doubean  0.21.0", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
+            Text("$appName  0.21.0", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceVariant)
         }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
         title = { Text("退出本机账号？") },
-        text = { Text("清除 Doubean 内的网页会话，不会删除豆瓣上的记录。") },
+        text = { Text(stringResource(R.string.clear_session_message, appName)) },
         confirmButton = { TextButton(onClick = {
             confirm = false
             clearing = true

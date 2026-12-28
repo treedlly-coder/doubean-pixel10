@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">豆浆</string>
+    <string name="clear_session_message">清除%1$s内的网页会话，不会删除豆瓣上的记录。</string>
+</resources>
