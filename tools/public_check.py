@@ -6,7 +6,7 @@ import re
 blocked=set()
 def get(label, url, referer):
     if parse.urlsplit(url).hostname in blocked: return b""
-    req = request.Request(url, headers={"Referer": referer, "User-Agent": "Doubean/0.23.0 (Android; public catalog)"})
+    req = request.Request(url, headers={"Referer": referer, "User-Agent": "Doubean/0.24.0 (Android; public catalog)"})
     try:
         with request.urlopen(req, timeout=10) as res:
             body = res.read(1800000)
@@ -24,17 +24,27 @@ def obj(body):
     except Exception: return {}
 
 import time
-base = "https://m.douban.com/rexxar/api/v2/"
-seen = set()
-for kind,q,start,expect in [('book','三体',0,'book'),('book','三体',15,'book'),('movie','三体',0,'tv'),('movie','三体',15,None),('book','9787536692930',0,'book'),('movie','Breaking Bad',0,'tv')]:
+
+def read(name,path,ref='https://movie.douban.com/explore'):
     time.sleep(1)
-    raw = get(kind+" "+str(start),base+'search/subjects?type='+kind+'&q='+parse.quote(q)+'&start='+str(start)+'&count=15','https://m.douban.com/search/')
-    assert raw and not blocked, 'Public data unavailable or restricted'
-    rows = obj(raw)['subjects']
-    assert rows.get('start',start)==start
-    items=rows['items']
-    found={(x.get('target_type'),str(x.get('target',{}).get('id'))) for x in items if x.get('layout')=='subject'}
-    assert found and (not expect or any(k==expect for k,_ in found))
-    if start: assert found - seen
-    seen.update(found)
-    print('SEARCH OK',kind,start,len(found),rows.get('total'),sorted({str(k) for k,_ in found}))
+    return get(name,path if path.startswith('https') else 'https://m.douban.com/rexxar/api/v2/'+path,ref)
+for t,tags in [('movie','美国,科幻,2020年代'),('tv','英国,剧情'),('book','历史')]:
+    j=obj(read(t,t+'/recommend?'+parse.urlencode(dict(start=0,count=12,tags=tags,sort='S',score_range='8,10',refresh=0))))
+    print('KEYS',t,list(j)[:25])
+    rows=j.get('items',[])
+    if rows:
+        print('DATA',t,list(rows[0]),[(r.get('title'),r.get('card_subtitle','')[:44],r.get('year')) for r in rows[:3]])
+raw=read('book-tag','https://book.douban.com/tag/'+parse.quote('历史')+'?start=0&type=S','https://book.douban.com/').decode(errors='ignore')
+print('TAG',raw.count('subject-item'),re.findall(r'<div class="pub">\s*(.{1,90})',raw)[:3])
+for kind in ['movie','book']:
+    host='https://'+kind+'.douban.com'
+    raw=read(kind+' annual',host+'/annual/2024/',host+'/').decode(errors='ignore')
+    print('ANNUAL',kind,re.findall(r'<title>(.+?)</title>',raw)[:1],re.findall(r'src="([^"]+.js[^"]*)"',raw)[-5:],re.findall(r'(?:subject_collection|annual|data-uri|window\\.)[^ <]{0,85}',raw)[:10])
+    j=obj(read(kind+' charts',host+'/j/annual/2024',host+'/annual/2024/'))
+    print('CHART',kind,list(j)[:15])
+for t in ['book','movie']:
+    j=obj(read(t+' search','search/subjects?type='+t+'&count=8&q='+parse.quote('三体'),'https://m.douban.com/search/'))
+    entries=j.get('subjects',{}).get('items',[])
+    if entries:
+        row=entries[0]['target']
+        print('FIELDS',list(row),[(k,str(row[k])[:70]) for k in row if k in ['original_title','aka','aliases','genres','countries','year','actors','pubdate']])

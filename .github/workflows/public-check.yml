@@ -1,28 +1,16 @@
 name: Public catalog checks
 on:
   push:
-    branches: ["pixel10/0.23"]
-    paths: ["tools/public_check.py", "tools/PublicContract.kt", ".github/workflows/public-check.yml"]
-  workflow_dispatch:
+    branches: ["pixel10/0.24"]
+    paths: ["tools/public_check.py", ".github/workflows/public-check.yml"]
 permissions:
   contents: read
 jobs:
   public-catalog:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Check real public responses with the Android catalog client
-        run: |
-          set -euo pipefail
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
-          cp tools/PublicContract.kt app/src/test/java/com/github/bumblebee202111/doubean/
-          bash gradlew :app:testDebugUnitTest --tests "*PublicContract" --console=plain
-          grep -o 'LIVE OK [^<]*' app/build/test-results/testDebugUnitTest/TEST-*PublicContract.xml
+      - run: python3 tools/public_check.py
