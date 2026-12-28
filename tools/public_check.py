@@ -29,9 +29,11 @@ def read(name,path,ref='https://movie.douban.com/explore'):
     time.sleep(1)
     return get(name,path if path.startswith('https') else 'https://m.douban.com/rexxar/api/v2/'+path,ref)
 
-for tags in ['剧情,美国,1990年代','剧情,美国,90年代','剧情,美国,1990','剧情,美国','1990年代','90年代','剧情,英国','']:
-    k='tv' if tags=='剧情,英国' else 'movie'
-    u=k+'/recommend?refresh=0&start=0&count=24&tags='+parse.quote(tags,safe='')+'&sort=U&score_range=8%2C10'
+for tags in ['2000年代','00年代','2010年代','10年代','2020年代','20年代','30年代','tv:90年代','tv:剧情,英国','book:1990年代','book:90年代']:
+    k,_,t=tags.partition(':')
+    if not t: k,t='movie',k
+    u=k+'/recommend?refresh=0&start=0&count=24&tags='+parse.quote(t,safe='')+'&sort=S&score_range=0%2C10'
     v=obj(read(k,u,'https://m.douban.com/'+k+'/'))
-    print("DATA",k,tags,list(v.keys())[:12],v.get('total'),[(t.get('title'),t.get('year'),t.get('card_subtitle','')[:10],t.get('rating',{}).get('value')) for t in v.get('items',[])[:3]])
+    print('DATA',tags,v.get('total'),[(t.get('card_subtitle','')[:26]) for t in v.get('items',[])[:2]])
+    if tags in ['2000年代','tv:90年代','book:1990年代']: print('TAG',str(v.get('filters'))[:810],str(v.get("sorts"))[:170])
 
