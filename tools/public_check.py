@@ -24,17 +24,14 @@ def obj(body):
     except Exception: return {}
 
 import time
-base = "https://m.douban.com/rexxar/api/v2/"
-seen = set()
-for kind,q,start,expect in [('book','三体',0,'book'),('book','三体',15,'book'),('movie','三体',0,'tv'),('movie','三体',15,None),('book','9787536692930',0,'book'),('movie','Breaking Bad',0,'tv')]:
+
+def read(name,path,ref='https://movie.douban.com/explore'):
     time.sleep(1)
-    raw = get(kind+" "+str(start),base+'search/subjects?type='+kind+'&q='+parse.quote(q)+'&start='+str(start)+'&count=15','https://m.douban.com/search/')
-    assert raw and not blocked, 'Public data unavailable or restricted'
-    rows = obj(raw)['subjects']
-    assert rows.get('start',start)==start
-    items=rows['items']
-    found={(x.get('target_type'),str(x.get('target',{}).get('id'))) for x in items if x.get('layout')=='subject'}
-    assert found and (not expect or any(k==expect for k,_ in found))
-    if start: assert found - seen
-    seen.update(found)
-    print('SEARCH OK',kind,start,len(found),rows.get('total'),sorted({str(k) for k,_ in found}))
+    return get(name,path if path.startswith('https') else 'https://m.douban.com/rexxar/api/v2/'+path,ref)
+
+for tags in ['剧情,美国,1990年代','剧情,美国,90年代','剧情,美国,1990','剧情,美国','1990年代','90年代','剧情,英国','']:
+    k='tv' if tags=='剧情,英国' else 'movie'
+    u=k+'/recommend?refresh=0&start=0&count=24&tags='+parse.quote(tags,safe='')+'&sort=U&score_range=8%2C10'
+    v=obj(read(k,u,'https://m.douban.com/'+k+'/'))
+    print("DATA",k,tags,list(v.keys())[:12],v.get('total'),[(t.get('title'),t.get('year'),t.get('card_subtitle','')[:10],t.get('rating',{}).get('value')) for t in v.get('items',[])[:3]])
+
