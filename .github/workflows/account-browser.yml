@@ -1,0 +1,20 @@
+name: Account form fixtures
+on:
+  push:
+    branches: ["pixel10/0.20"]
+    paths: ["tools/account-browser-check.cjs", "app/src/main/assets/account.js", ".github/workflows/account-browser.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check form handling with local fixtures only
+        run: |
+          npm install --prefix "$RUNNER_TEMP/forms" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/forms/node_modules" node tools/account-browser-check.cjs
