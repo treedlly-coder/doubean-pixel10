@@ -21,6 +21,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.BitmapImage
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.*
 import com.github.bumblebee202111.doubean.data.Title
 
 @Composable
@@ -59,13 +64,40 @@ internal fun PosterViewer(item: Title, close: () -> Unit) {
     }
 }
 
+internal val LocalPosterTint = compositionLocalOf<MutableState<Color?>?> { null }
+
 @Composable
 internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifier, contentScale: ContentScale) {
     val sources = remember(item) { item.posters }
     var index by remember(sources) { mutableIntStateOf(0) }
     val url = sources.getOrNull(index) ?: return
     key(url) {
-        AsyncImage(model = url, contentDescription = contentDescription, modifier = modifier,
+        val tint = LocalPosterTint.current
+        val scope = rememberCoroutineScope()
+        val context = LocalContext.current
+        val model: Any = remember(url, tint) {
+            if (tint == null) url else ImageRequest.Builder(context).data(url).allowHardware(false).build()
+        }
+        AsyncImage(model = model, contentDescription = contentDescription, modifier = modifier,
+            onSuccess = { loaded ->
+                val bitmap = (loaded.result.image as? BitmapImage)?.bitmap
+                if (tint != null && bitmap != null && bitmap.config != android.graphics.Bitmap.Config.HARDWARE) {
+                    scope.launch {
+                        tint.value = withContext(Dispatchers.Default) {
+                            var best = 0f
+                            var accent: Color? = null
+                            val hsv = FloatArray(3)
+                            for (i in 1..8) for (j in 1..8) {
+                                val px = bitmap.getPixel(bitmap.width * i / 9, bitmap.height * j / 9)
+                                android.graphics.Color.colorToHSV(px,hsv)
+                                val weight = hsv[1] * hsv[2]
+                                if (weight > best) { best = weight; accent = Color(px) }
+                            }
+                            accent
+                        }
+                    }
+                }
+            },
             contentScale = contentScale, onError = {
                 if (sources.getOrNull(index) == url) index++
             })

@@ -1,6 +1,7 @@
 package com.github.bumblebee202111.doubean
 
 import android.os.Bundle
+import androidx.compose.runtime.*
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -12,6 +13,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false
-        setContent { DoubeanTheme(dynamicColor = true) { Shelf() } }
+        val prefs = getSharedPreferences("appearance", MODE_PRIVATE)
+        setContent {
+            var dynamic by remember { mutableStateOf(prefs.getBoolean("dynamic", false)) }
+            DoubeanTheme(dynamicColor = dynamic) {
+                Shelf(dynamic) {
+                    dynamic = it
+                    prefs.edit().putBoolean("dynamic", it).apply()
+                }
+            }
+        }
     }
 }

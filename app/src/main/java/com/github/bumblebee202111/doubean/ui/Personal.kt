@@ -12,6 +12,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -22,7 +24,7 @@ import com.github.bumblebee202111.doubean.feature.login.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private fun label(book: Boolean, status: String) = when (status) {
+internal fun label(book: Boolean, status: String) = when (status) {
     "wish" -> if (book) "想读" else "想看"
     "do" -> if (book) "在读" else "在看"
     "collect" -> if (book) "读过" else "看过"
@@ -45,7 +47,7 @@ private fun AccountHelp(error: SessionProblem, site: String, url: String, open: 
 @Composable
 internal fun PersonalShelf(
     section: Section, status: String, change: (String) -> Unit, back: () -> Unit,
-    open: (Page) -> Unit, select: (Title) -> Unit, visible: Boolean, checked: (SessionProblem?) -> Unit
+    open: (Page) -> Unit, select: (Title) -> Unit, visible: Boolean, checked: (RecordPage?, SessionProblem?) -> Unit
 ) {
     val book = section == Section.BOOK
     var desktop by remember(section) { mutableStateOf(false) }
@@ -71,10 +73,8 @@ internal fun PersonalShelf(
             Text(if (book) "我的读书" else "我的影视", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
             IconButton(enabled = !busy, onClick = { reload() }) { Icon(Icons.Rounded.Refresh,"刷新记录") }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("wish","do","collect").forEach { code ->
-                FilterChip(selected = status == code, onClick = { change(code) }, label = { Text(label(book,code)) })
-            }
+        Segments(states.map { label(book,it) }, states.indexOf(status), Modifier.padding(vertical = 6.dp)) {
+            change(states[it])
         }
         if (busy && visible) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -86,7 +86,7 @@ internal fun PersonalShelf(
                     } else if (issue?.code == "login") records = emptyList()
                     error = issue
                     busy = false
-                    checked(issue)
+                    checked(page?.takeIf { start == 0 },issue)
                 }
             }
         }
@@ -127,7 +127,8 @@ internal fun PersonalShelf(
 
 @Composable
 internal fun rememberRatingPanel(
-    subject: Title, data: Details?, active: Boolean, visible: Boolean, open: (Page) -> Unit, verified: () -> Unit
+    subject: Title, active: Boolean, visible: Boolean, open: (Page) -> Unit, verified: () -> Unit,
+    saved: () -> Unit, tint: State<Color?>
 ): @Composable () -> Unit {
     val book = subject.section == Section.BOOK
     val context = LocalContext.current
@@ -164,8 +165,6 @@ internal fun rememberRatingPanel(
           catch (e: SessionProblem) { error = e; current = null }
         finally { loading = false }
     }
-    val value = data?.score?.takeIf { it.isNotBlank() } ?: subject.score
-    val count = data?.votes?.takeIf { it > 0 } ?: subject.votes
     val existing = current
     val pending = draft
     val chosen = pending?.status ?: existing?.status.orEmpty()
@@ -203,6 +202,7 @@ internal fun rememberRatingPanel(
                         scope.launch {
                             try {
                                 current = AccountData.commit(context,subject,existing,pending)
+                                saved()
                                 draft = null
                                 feedback = "已同步到豆瓣"
                                 verified()
@@ -220,18 +220,14 @@ internal fun rememberRatingPanel(
         )
     }
     return {
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("豆瓣评分", style = MaterialTheme.typography.titleMedium)
-                    Text(value.ifBlank { if (data == null) "暂未获取" else "暂无评分" },
-                        style = if (value.isBlank()) MaterialTheme.typography.titleSmall else MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    if (count > 0) Text("${count} 人评价", style = MaterialTheme.typography.labelMedium)
-                }
-                HorizontalDivider()
+        val colors = MaterialTheme.colorScheme
+        val base = lerp(colors.surface, colors.primaryContainer, .44f)
+        val panel by androidx.compose.animation.animateColorAsState(tint.value?.let { lerp(base, it, .085f) } ?: base,
+            label = "海报色")
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = panel, contentColor = colors.onSurface) {
+            Column(Modifier.fillMaxWidth().padding(15.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("我的标记", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text("我的标记", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     Text(when {
                         saving -> "正在保存…"
                         loading -> "正在核对…"
@@ -242,21 +238,15 @@ internal fun rememberRatingPanel(
                         else -> "请选择"
                     },style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("wish","do","collect").forEach { code ->
-                        FilterChip(selected = chosen == code, modifier = Modifier.weight(1f),
-                            onClick = { select(if (pending?.status == code) null else MarkDraft(code)) },
-                            label = { Text(label(book,code), Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) })
-                    }
+                Segments(states.map { label(book,it) }, states.indexOf(chosen)) { index ->
+                    val code = states[index]
+                    select(if (pending?.status == code) null else MarkDraft(code))
                 }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceEvenly) {
+                Text("我的评分", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     (1..5).forEach { star ->
-                        IconButton(onClick = {
+                        RatingStar(star, stars, "标记${label(book,"collect")}并评 $star 星") {
                             select(MarkDraft("collect", if (pending?.stars == star) 0 else star))
-                        }) {
-                            Icon(if (stars >= star) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                                "标记${label(book,"collect")}并评 $star 星", Modifier.size(30.dp),
-                                tint = if (stars >= star) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
                         }
                     }
                 }

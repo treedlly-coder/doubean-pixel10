@@ -5,6 +5,15 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.pager.*
@@ -24,7 +33,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun DetailsScreen(
     subject: Title, details: MutableMap<String, Details>, visible: Boolean,
-    active: Boolean, verified: () -> Unit,
+    active: Boolean, verified: () -> Unit, saved: () -> Unit,
     open: (Page) -> Unit, back: () -> Unit, cover: @Composable (Title, Modifier) -> Unit
 ) {
     var zoom by remember(subject) { mutableStateOf(false) }
@@ -80,45 +89,53 @@ internal fun DetailsScreen(
         val urls = (result?.artwork.orEmpty() + subject.posters).distinct()
         subject.copy(image = urls.firstOrNull(), alternatives = urls.drop(1))
     }
-    val rating = rememberRatingPanel(subject, result, active, visible, open, verified)
+    val tint = remember(displayed.image) { mutableStateOf<Color?>(null) }
+    val rating = rememberRatingPanel(subject, active, visible, open, verified, saved, tint)
+    var expanded by remember(subject) { mutableStateOf(false) }
+    var overflow by remember(subject) { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize().graphicsLayer { scaleX = scale.value; scaleY = scale.value }) {
         Column(Modifier.safeDrawingPadding()) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 IconButton(onClick = exit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回") }
-                Text(if (review == null) subject.section.title else "长评", Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = {
+                if (review == null) {
+                    PrimaryTabRow(selectedTabIndex = pager.currentPage, modifier = Modifier.weight(1f), divider = {}) {
+                        listOf("详情","评论").forEachIndexed { index, title ->
+                            Tab(selected = pager.currentPage == index, onClick = {
+                                scope.launch { pager.animateScrollToPage(index) }
+                            }, text = { Text(title, style = MaterialTheme.typography.titleMedium) })
+                        }
+                    }
+                } else Text("长评", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                IconButton(onClick = {
                     view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                     open(Page(subject.title, subject.page))
-                }) { Text("豆瓣原页") }
+                }) { Icon(Icons.Rounded.OpenInNew, "豆瓣原页") }
             }
             val article = review
             if (article != null) {
                 Article(subject, article)
             } else {
-                PrimaryTabRow(selectedTabIndex = pager.currentPage) {
-                    listOf("详情","评论").forEachIndexed { index, title ->
-                        Tab(selected = pager.currentPage == index, onClick = {
-                            scope.launch { pager.animateScrollToPage(index) }
-                        }, text = { Text(title) })
-                    }
-                }
                 HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(),
                     verticalAlignment = androidx.compose.ui.Alignment.Top) { index ->
                     if (index == 1) {
                         comments()
                     } else {
-                        LazyColumn(state = list, contentPadding = PaddingValues(20.dp),
+                        LazyColumn(state = list, contentPadding = PaddingValues(16.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             item {
                                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                    cover(displayed, Modifier.fillMaxWidth(.35f).aspectRatio(.70f)
-                                        .clickable(enabled = displayed.image != null, onClickLabel = "查看大图") { zoom = true })
-                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    CompositionLocalProvider(LocalPosterTint provides tint) {
+                                        cover(displayed, Modifier.fillMaxWidth(.39f).aspectRatio(.7f)
+                                            .clickable(enabled = displayed.image != null, onClickLabel = "查看大图") { zoom = true })
+                                    }
+                                    Column(Modifier.weight(1f).align(Alignment.CenterVertically),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Text(subject.title, style = MaterialTheme.typography.headlineSmall)
                                         val line = subject.subtitle.ifBlank { subject.note.takeUnless { it.startsWith("★") }.orEmpty() }
-                                        if (line.isNotBlank()) Text(line, maxLines = 5, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                        if (line.isNotBlank()) Text(line, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                                        Score(result?.score?.takeIf { it.isNotBlank() } ?: subject.score,
+                                            result?.votes?.takeIf { it > 0 } ?: subject.votes)
                                     }
                                 }
                             }
@@ -136,11 +153,40 @@ internal fun DetailsScreen(
                                 if (data.description.isNotEmpty()) item {
                                     Text("简介", style = MaterialTheme.typography.titleLarge)
                                     Spacer(Modifier.height(8.dp))
-                                    Text(data.description, style = MaterialTheme.typography.bodyLarge)
+                                    Text(data.description, style = MaterialTheme.typography.bodyLarge,
+                                        maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
+                                        onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow })
+                                    if (expanded || overflow) TextButton(onClick = { expanded = !expanded }) {
+                                        Text(if (expanded) "收起" else "展开")
+                                    }
                                 }
-                                if (data.facts.isNotEmpty()) item {
+                                if (data.cast.isNotEmpty()) item {
+                                    Text("演职员", style = MaterialTheme.typography.titleLarge)
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        contentPadding = PaddingValues(vertical = 10.dp)) {
+                                        items(data.cast) { person ->
+                                            Column(Modifier.width(80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Box(Modifier.size(66.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiaryContainer),
+                                                    contentAlignment = Alignment.Center) {
+                                                    Text(person.name.take(1), style = MaterialTheme.typography.titleLarge,
+                                                        color = MaterialTheme.colorScheme.onTertiaryContainer)
+                                                    if (person.avatar != null) AsyncImage(person.avatar, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                                }
+                                                Text(person.name, Modifier.padding(top = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                                    style = MaterialTheme.typography.labelMedium)
+                                                Text(person.role, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                    }
+                                }
+                                val facts = data.facts.distinct().filterNot { fact ->
+                                    data.cast.isNotEmpty() && (fact.startsWith("导演  ") || fact.startsWith("主演  ")) &&
+                                        fact.substringAfter("  ").split(" / ").all { name -> data.cast.any { it.name == name } }
+                                }
+                                if (facts.isNotEmpty()) item {
                                     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
-                                        Text(data.facts.joinToString("\n"), Modifier.fillMaxWidth().padding(16.dp),
+                                        Text(facts.joinToString("\n"), Modifier.fillMaxWidth().padding(16.dp),
                                             style = MaterialTheme.typography.bodyMedium)
                                     }
                                 }

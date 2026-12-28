@@ -355,7 +355,7 @@ private data class Loaded(val url: String, val status: Int = 200, val generation
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun ShelfReader(
-    section: Section, status: String, start: Int, interactive: Boolean, desktopFirst: Boolean = false,
+    section: Section, status: String, start: Int, interactive: Boolean, desktopFirst: Boolean = false, summary: Boolean = false,
     result: (RecordPage?, SessionProblem?) -> Unit
 ) {
     val context = LocalContext.current
@@ -422,7 +422,7 @@ internal fun ShelfReader(
         var redirects = 0
         val site = section.site
         val desktop = "https://$site.douban.com/mine/"
-        val args = org.json.JSONObject().put("op","list").put("site",site).put("status",status).put("start",start)
+        val args = org.json.JSONObject().put("op","list").put("site",site).put("status",status).put("start",start).put("summary",summary)
         val js = withContext(Dispatchers.IO) {
             context.assets.open("account.js").bufferedReader().use { it.readText() }
         }

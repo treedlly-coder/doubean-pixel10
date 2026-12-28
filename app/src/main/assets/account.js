@@ -48,35 +48,59 @@ async function mobileShelf(q) {
         return data && !data.code ? data : {error:'mobile'}
     }
     try {
-        let id=name
+        let id=name, owner=null
         if (!/^[0-9]{1,20}$/.test(id)) {
             const user = await read(root + encodeURIComponent(name))
             if (user.error) return {error:user.error}
             if (user.uid && String(user.uid)!==name) return {error:'destination'}
             id=String(user.id)
+            owner=user
             if (!/^[0-9]{1,20}$/.test(id)) return {error:'mobile'}
         }
-        const data = await read(root+id+'/interests?type='+q.site+'&status='+state+'&start='+q.start+'&count=30')
-        if (data.error) return {error:data.error}
-        if (!Array.isArray(data.interests)) return {error:'mobile'}
-        if (data.start!=null && Number(data.start)!==q.start) return {error:'paging'}
-        const rows = []
-        for (const mark of data.interests) {
-            const item = mark?.subject
-            if (!item || !/^[0-9]{1,16}$/.test(String(item.id)) || !item.title) continue
-            if (mark.user?.id && String(mark.user.id)!==id) return {error:'destination'}
-            if (mark.status && mark.status!==state) return {error:'destination'}
-            if (item.type && !(q.site==='book' ? item.type==='book' : ['tv','movie'].includes(item.type))) continue
-            const rating = Number(mark.rating?.value)
-            const image = item.pic?.normal || item.cover?.url || item.cover_url || item.pic?.large || ''
-            rows.push({id:String(item.id),title:String(item.title).slice(0,150),meta:String(item.card_subtitle||'').slice(0,130),
-                stars:Number.isInteger(rating) && rating>=1 && rating<=5 ? rating : 0,image:String(image).slice(0,500),
-                tv:item.type==='tv'||item.subtype==='tv'})
+        const summary = q.summary===true && q.start===0 && q.status==='collect'
+        async function pageFor(state, offset, count) {
+            const data = await read(root+id+'/interests?type='+q.site+'&status='+state+'&start='+offset+'&count='+count)
+            if (data.error) return {error:data.error}
+            if (!Array.isArray(data.interests)) return {error:'mobile'}
+            if (data.start!=null && Number(data.start)!==offset) return {error:'paging'}
+            const rows = []
+            for (const mark of data.interests) {
+                const item = mark?.subject
+                if (!item || !/^[0-9]{1,16}$/.test(String(item.id)) || !item.title) continue
+                if (mark.user?.id && String(mark.user.id)!==id) return {error:'destination'}
+                if (String(mark.user?.id)===id && !owner?.name) owner=mark.user
+                if (mark.status && mark.status!==state) return {error:'destination'}
+                if (item.type && !(q.site==='book' ? item.type==='book' : ['tv','movie'].includes(item.type))) continue
+                const rating = Number(mark.rating?.value)
+                const image = item.pic?.normal || item.cover?.url || item.cover_url || item.pic?.large || ''
+                rows.push({id:String(item.id),title:String(item.title).slice(0,150),meta:String(item.card_subtitle||'').slice(0,130),
+                    stars:Number.isInteger(rating) && rating>=1 && rating<=5 ? rating : 0,image:String(image).slice(0,500),
+                    tv:item.type==='tv'||item.subtype==='tv',
+                    updated:String(mark.create_time||mark.update_time||'').slice(0,32)})
+            }
+            if (!rows.length && (data.interests.length || Number(data.total)!==0)) return {error:'mobile'}
+            const end=offset+data.interests.length
+            const total=Number.isSafeInteger(data.total) && data.total>=end ? data.total : undefined
+            return {rows,total,next:rows.length && (end<Number(data.total) || (data.total==null && data.interests.length===30)) ? end : 0}
         }
-        if (!rows.length && (data.interests.length || Number(data.total)!==0)) return {error:'mobile'}
-        const end=q.start+data.interests.length
-        return {rows,next:rows.length && (end<Number(data.total) || (data.total==null && data.interests.length===30)) ? end : 0}
-    } catch { return {error:'mobile'} }
+        const first=await pageFor(state,q.start,summary?3:30)
+        if (first.error) return first
+        const counts={[q.status]:first.total}
+        // One overview per session. Never retry a rejected read or turn a missing total into zero.
+        if (summary) {
+            for (const [status,kind] of [['do','doing'],['wish','mark']]) {
+                const extra=await pageFor(kind,0,3)
+                if (extra.error) return {error:extra.error==='mobile'?'summary':extra.error}
+                counts[status]=extra.total
+                first.rows.push(...extra.rows)
+            }
+            first.next=0
+        }
+        const profile=owner && String(owner.id)===id ? {
+            name:String(owner.name||'').slice(0,60),avatar:String(owner.avatar||owner.large_avatar||'').slice(0,500)
+        } : {}
+        return {...first,counts,profile,owner:id}
+    } catch { return {error:q.summary?'summary':'mobile'} }
 }
 
 // Resolve only account-owned links on the page reached from /mine/. Never use an arbitrary profile in a feed.

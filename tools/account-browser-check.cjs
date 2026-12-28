@@ -184,10 +184,10 @@ async function main(){
     if (url.pathname==='/rexxar/api/v2/user/reader') return route.fulfill({json:{uid:'reader',id:'456'}})
     if (url.pathname==='/rexxar/api/v2/user/456/interests') {
       assert.equal(url.searchParams.get('type'),site)
-      assert.equal(url.searchParams.get('count'),'30')
+      assert.ok(['3','30'].includes(url.searchParams.get('count')))
       const state=url.searchParams.get('status')
       const pos=Number(url.searchParams.get('start'))
-      const record={user:{id:wrongOwner?'999':'456'},rating:{value:4},status:state,
+      const record={user:{id:wrongOwner?'999':'456',name:'读者'},create_time:'2026-02-02 12:12:12',rating:{value:4},status:state,
         subject:{id:'123',title:'模拟条目',type:site==='movie'?'tv':'book',rating:{value:9.4},pic:{normal:'https://img1.doubanio.com/cover.jpg'}}}
       return route.fulfill({status:mobileStatus,json:{start:pos,total:empty?0:2,interests:empty?[]:[record]}})
     }
@@ -203,7 +203,12 @@ async function main(){
     assert.equal(result.rows[0].stars,4)
     assert.equal((await execute({...mobileReq,status,start:1})).next,0)
   }
+  const summary=await execute({...mobileReq,summary:true})
+  assert.equal(summary.profile.name,'读者')
+  assert.deepEqual(summary.counts,{collect:2,do:2,wish:2})
+  assert.equal(summary.rows[0].updated,'2026-02-02 12:12:12')
   wrongOwner=true
+  assert.equal((await execute({...mobileReq,summary:true})).error,'destination')
   assert.equal((await execute(mobileReq)).error,'destination')
   wrongOwner=false
   empty=true

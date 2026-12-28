@@ -34,9 +34,9 @@ private val DisplaySmall = BaseTextStyle.copy(
     letterSpacing = 0.sp,
 )
 private val HeadlineLarge = BaseTextStyle.copy(
-    fontSize = 26.sp,
-    lineHeight = 34.sp,
-    fontWeight = FontWeight.Medium,
+    fontSize = 34.sp,
+    lineHeight = 42.sp,
+    fontWeight = FontWeight.Bold,
     letterSpacing = 0.sp,
 )
 private val HeadlineMedium = BaseTextStyle.copy(
@@ -48,19 +48,19 @@ private val HeadlineMedium = BaseTextStyle.copy(
 private val HeadlineSmall = BaseTextStyle.copy(
     fontSize = 22.sp,
     lineHeight = 30.sp,
-    fontWeight = FontWeight.Medium,
+    fontWeight = FontWeight.Bold,
     letterSpacing = 0.sp,
 )
 private val TitleLarge = BaseTextStyle.copy(
     fontSize = 20.sp,
     lineHeight = 26.sp,
-    fontWeight = FontWeight.Medium,
+    fontWeight = FontWeight.Bold,
     letterSpacing = 0.sp,
 )
 private val TitleMedium = BaseTextStyle.copy(
     fontSize = 16.sp,
     lineHeight = 22.sp,
-    fontWeight = FontWeight.Medium,
+    fontWeight = FontWeight.Bold,
     letterSpacing = 0.sp,
 )
 private val TitleSmall = BaseTextStyle.copy(

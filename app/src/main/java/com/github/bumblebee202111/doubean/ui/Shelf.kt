@@ -13,6 +13,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.pager.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,7 +46,7 @@ private data class Feed(val titles: List<Title> = emptyList(), val loading: Bool
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun Shelf() {
+fun Shelf(dynamic: Boolean, palette: (Boolean) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var section by rememberSaveable { mutableStateOf(Section.MOVIE) }
     var terms by rememberSaveable { mutableStateOf("") }
@@ -56,6 +61,7 @@ fun Shelf() {
         mutableStateOf(if (prefs.getBoolean("verified", false)) AccountState.ACTIVE else AccountState.UNKNOWN)
     }
     val recordState = remember { mutableStateMapOf<Section, String>() }
+    val overview = remember { Overview() }
     var verifyRecords by remember { mutableStateOf(false) }
     var sessionVerified by remember { mutableStateOf(false) }
     val updateAccount: (AccountState) -> Unit = { state ->
@@ -65,12 +71,14 @@ fun Shelf() {
             if (!sessionVerified) {
                 verifyRecords = false
                 recordState.clear()
+                overview.clear()
             }
             prefs.edit().putBoolean("verified", state == AccountState.ACTIVE).apply()
         }
     }
     fun recordResult(type: Section, issue: SessionProblem?) {
         if (issue == null) updateAccount(AccountState.ACTIVE)
+        if (issue?.code == "login") updateAccount(AccountState.SIGNED_OUT)
         recordState[type] = when (issue?.code) {
             null -> "已读取"
             "login" -> "需要登录"
@@ -83,18 +91,29 @@ fun Shelf() {
         }
     }
     var checkType by remember { mutableStateOf(Section.BOOK) }
-    LaunchedEffect(tab,library) {
-        if (tab != 2 || library != null) verifyRecords = false
+    LaunchedEffect(tab, library, selected, page, account) {
+        if (tab != 2 || library != null || selected != null || page != null) {
+            verifyRecords = false
+        } else if (account == AccountState.ACTIVE && !overview.requested) {
+            overview.requested = true
+            checkType = Section.BOOK
+            verifyRecords = true
+        }
     }
     val view = LocalView.current
     val open: (Page) -> Unit = { next ->
         if (WebPolicy.parse(next.url) != null) {
             verifyRecords = false
-            if (next.verify) recordState.clear()
+            // A user can change accounts on a first-party page.
+            recordState.clear()
+            overview.clear()
             page = next
         }
     }
-    val cache = remember { linkedMapOf<ListKey, List<Title>>() }
+    val cache = remember { mutableStateMapOf<ListKey, List<Title>>() }
+    val sections = rememberPagerState(initialPage = section.ordinal) { Section.entries.size }
+    val slides = Section.entries.map { kind -> rememberPagerState { cache[ListKey(kind, "")]?.count { t -> t.image != null }?.coerceIn(0,4) ?: 0 } }
+    val scope = rememberCoroutineScope()
     val grids = Section.entries.map { rememberLazyGridState() }
     val searchGrid = rememberLazyGridState()
     val labels = listOf("发现", "搜索", "我的")
@@ -117,11 +136,12 @@ fun Shelf() {
                 }
                 if (item != null) {
                     DetailsScreen(item, details, page == null && selected == item,
-                        account == AccountState.ACTIVE, { updateAccount(AccountState.ACTIVE) }, open,
+                        account == AccountState.ACTIVE, { updateAccount(AccountState.ACTIVE) },
+                        { overview.clear(); recordState.clear() }, open,
                         back = { selected = null }, cover = cover)
                 } else {
                     Scaffold(bottomBar = {
-                        NavigationBar {
+                        NavigationBar(containerColor = lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primaryContainer, .33f)) {
                             labels.forEachIndexed { i, title ->
                                 NavigationBarItem(selected = tab == i, onClick = {
                                     if (i != tab) {
@@ -130,7 +150,8 @@ fun Shelf() {
                                         library = null
                                         tab = i
                                     }
-                                }, icon = { Icon(icons[i], title) })
+                                }, icon = { Icon(icons[i], title) },
+                                    colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.secondaryContainer))
                             }
                         }
                     }) { padding ->
@@ -138,9 +159,18 @@ fun Shelf() {
                             val currentShelf = library
                             if (tab == 2 && currentShelf != null) {
                                 PersonalShelf(currentShelf, status, { status = it }, { library = null }, open,
-                                    { selected = it }, page == null && selected == null) { recordResult(currentShelf,it) }
+                                    { selected = it }, page == null && selected == null) { result, issue ->
+                                    result?.let { overview.accept(currentShelf, it) }
+                                    recordResult(currentShelf,issue)
+                                }
                             } else if (tab == 2) {
-                                AccountPanel(account, sessionVerified, recordState, verifyRecords, open, { status = "collect"; library = it }) { updateAccount(AccountState.SIGNED_OUT) }
+                                AccountPanel(account, sessionVerified, recordState, verifyRecords, open,
+                                    { type, code -> status = code; library = type }, overview,
+                                    { selected = it }, cover, dynamic, palette,
+                                    { overview.clear(); overview.requested = true; recordState.clear()
+                                        checkType = Section.BOOK; verifyRecords = true }) {
+                                    updateAccount(AccountState.SIGNED_OUT)
+                                }
                             } else {
                                 val search = tab == 1
                                 if (search) {
@@ -162,15 +192,17 @@ fun Shelf() {
                                     Text("发现", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp),
                                         style = MaterialTheme.typography.headlineLarge)
                                 }
-                                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Section.entries.forEach { item ->
-                                        FilterChip(selected = section == item, onClick = {
-                                            if (section != item) {
-                                                view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
-                                                section = item
-                                            }
-                                        }, label = { Text(item.title) })
+                                if (!search) LaunchedEffect(sections) {
+                                    sections.scrollToPage(section.ordinal)
+                                    snapshotFlow { sections.currentPage }.collect { section = Section.entries[it] }
+                                }
+                                Segments(Section.entries.map { it.title }, if (search) section.ordinal else sections.currentPage,
+                                    Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { i ->
+                                    if (section.ordinal != i) {
+                                        view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+                                        if (search) {
+                                            section = Section.entries[i]
+                                        } else scope.launch { sections.animateScrollToPage(i) }
                                     }
                                 }
                                 val query = if (search) terms.trim() else ""
@@ -179,9 +211,12 @@ fun Shelf() {
                                         Text("输入关键词开始搜索", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 } else {
-                                    val key = ListKey(section, query)
-                                    Browse(key, if (search) searchGrid else grids[section.ordinal], cache, open,
-                                        select = { row -> focus.clearFocus(); selected = row }, cover = cover)
+                                    val pick: (Title) -> Unit = { row -> focus.clearFocus(); selected = row }
+                                    if (search) Browse(ListKey(section, query), searchGrid, cache, open, pick, cover)
+                                    else HorizontalPager(sections, Modifier.fillMaxSize(),
+                                        verticalAlignment = Alignment.Top) { index ->
+                                        Browse(ListKey(Section.entries[index], ""), grids[index], cache, open, pick, cover, slides[index])
+                                    }
                                 }
                             }
                         }
@@ -189,12 +224,13 @@ fun Shelf() {
                 }
             }
         }
-        if (verifyRecords && page == null && tab == 2 && library == null) {
+        if (verifyRecords && page == null && selected == null && tab == 2 && library == null) {
             val checking = checkType
             key(checking) {
-                ShelfReader(checking, "collect", 0, false) { _, issue ->
+                ShelfReader(checking, "collect", 0, false, summary = true) { result, issue ->
+                    result?.let { overview.accept(checking,it) }
                     recordResult(checking,issue)
-                    if (checking == Section.BOOK && issue?.code !in setOf("limited","denied")) {
+                    if (checking == Section.BOOK && issue == null) {
                         checkType = Section.MOVIE
                     } else verifyRecords = false
                 }
@@ -205,6 +241,7 @@ fun Shelf() {
                 AccountPage(showing, { state ->
                     updateAccount(state)
                     if (showing.verify && state == AccountState.ACTIVE && tab == 2 && library == null) {
+                        overview.requested = true
                         checkType = Section.BOOK
                         verifyRecords = true
                     }
@@ -228,7 +265,7 @@ internal fun Poster(row: Title, modifier: Modifier) {
 @Composable
 private fun Browse(
     key: ListKey, grid: LazyGridState, cache: MutableMap<ListKey, List<Title>>,
-    open: (Page) -> Unit, select: (Title) -> Unit, cover: @Composable (Title, Modifier) -> Unit
+    open: (Page) -> Unit, select: (Title) -> Unit, cover: @Composable (Title, Modifier) -> Unit, slides: PagerState? = null
 ) {
     val (section, query) = key
     val search = query.isNotEmpty()
@@ -253,7 +290,7 @@ private fun Browse(
         try {
             val rows = Catalog.fetch(section, query)
             if (rows.isNotEmpty()) {
-                if (search) cache.keys.removeAll { it.query.isNotEmpty() }
+                if (search) cache.keys.filter { it.query.isNotEmpty() }.forEach { cache.remove(it) }
                 cache[key] = rows
             }
             feed = if (!search && rows.isEmpty()) feed.copy(loading = false, error = true)
@@ -264,32 +301,43 @@ private fun Browse(
             feed = feed.copy(loading = false, error = true)
         }
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(heading, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-        TextButton(onClick = { open(Page(heading, target)) }) { Text(if (search) "完整结果" else "更多") }
-        IconButton(enabled = !feed.loading, onClick = { refresh++ }) { Icon(Icons.Rounded.Refresh, "刷新") }
+    val featured = remember(feed.titles) { feed.titles.filter { it.image != null }.take(4) }
+    val entries = remember(feed.titles, search) {
+        if (search || feed.titles.size < 8) feed.titles else feed.titles.filterNot { it in featured } + featured
     }
-    if (feed.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (feed.error || (!feed.loading && feed.titles.isEmpty())) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(when {
-                feed.error && feed.titles.isNotEmpty() -> "刷新失败，已保留上次的结果。"
-                feed.error -> "暂时无法获取内容，请重试或打开豆瓣原页。"
-                else -> "没有匹配的建议，可以查看完整结果。"
-            })
-            FilledTonalButton(onClick = { open(Page(heading, target)) }) { Text("打开豆瓣原页") }
-        }
-    }
-    LazyVerticalGrid(columns = GridCells.Adaptive(100.dp), state = grid,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        items(feed.titles, key = { it.id }) { row ->
-            Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable { select(row) }) {
-                cover(row, Modifier.fillMaxWidth().aspectRatio(.70f))
-                Text(row.title, Modifier.padding(top = 7.dp), maxLines = 2,
-                    style = MaterialTheme.typography.titleSmall, overflow = TextOverflow.Ellipsis)
-                if (row.note.isNotBlank()) Text(row.note, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+    PullToRefreshBox(isRefreshing = feed.loading && refresh > 0, onRefresh = { if (!feed.loading) refresh++ },
+        modifier = Modifier.fillMaxSize()) {
+        LazyVerticalGrid(columns = GridCells.Fixed(3), state = grid,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (slides != null && featured.isNotEmpty()) item(key = "精选", span = { GridItemSpan(maxLineSpan) }) {
+                Featured(featured, slides, select)
+            }
+            item(key = "栏目", span = { GridItemSpan(maxLineSpan) }) {
+                Column {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(heading, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        IconButton(enabled = !feed.loading, onClick = { refresh++ }) { Icon(Icons.Rounded.Refresh, "刷新") }
+                        IconButton(onClick = { open(Page(heading, target)) }) {
+                            Icon(Icons.Rounded.ArrowForward, if (search) "完整结果" else "更多")
+                        }
+                    }
+                    if (feed.loading && refresh == 0) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (feed.error || (!feed.loading && feed.titles.isEmpty())) {
+                        Text(when {
+                            feed.error && feed.titles.isNotEmpty() -> "刷新失败，已保留上次的结果。"
+                            feed.error -> "暂时无法获取内容，请重试或打开豆瓣原页。"
+                            else -> "没有匹配的建议，可以查看完整结果。"
+                        })
+                        FilledTonalButton(onClick = { open(Page(heading, target)) }) { Text("打开豆瓣原页") }
+                    }
+                }
+            }
+            items(entries, key = { it.id }) { row ->
+                Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable { select(row) }) {
+                    cover(row, Modifier.fillMaxWidth().aspectRatio(.68f))
+                    PosterCaption(row.title, row.score, row.note)
+                }
             }
         }
     }
@@ -297,7 +345,9 @@ private fun Browse(
 
 @Composable
 private fun AccountPanel(account: AccountState, sessionVerified: Boolean, recordState: Map<Section, String>,
-                         checking: Boolean, open: (Page) -> Unit, show: (Section) -> Unit, onCleared: () -> Unit) {
+                         checking: Boolean, open: (Page) -> Unit, show: (Section,String) -> Unit,
+                         overview: Overview, select: (Title) -> Unit, cover: @Composable (Title,Modifier) -> Unit,
+                         dynamic: Boolean, palette: (Boolean) -> Unit, refresh: () -> Unit, onCleared: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     var clearing by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
@@ -306,63 +356,40 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
     val colors = MaterialTheme.colorScheme
     val login = { open(Page("登录豆瓣", WebPolicy.LOGIN, true)) }
     val check = { open(Page("检查账号", WebPolicy.HOME, true)) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("我的", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
-            FilledTonalIconButton(onClick = { settings = true }) { Icon(Icons.Rounded.Settings, "设置") }
+            IconButton(onClick = { settings = true }) { Icon(Icons.Rounded.Settings, "设置") }
         }
-        Surface(shape = RoundedCornerShape(28.dp), color = colors.surfaceContainerLow) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Surface(shape = androidx.compose.foundation.shape.CircleShape, color = colors.primaryContainer) {
-                        Icon(if (active && sessionVerified) Icons.Rounded.VerifiedUser else Icons.Rounded.Person, null,
-                            Modifier.size(60.dp).padding(15.dp), tint = colors.onPrimaryContainer)
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(if (active) "豆瓣账号" else "登录豆瓣", style = MaterialTheme.typography.titleLarge)
-                        Text(when {
-                            clearing -> "正在退出…"
-                            checking -> "正在检查个人记录…"
-                            active && sessionVerified -> "已登录"
-                            active -> "已保留上次登录"
-                            else -> "登录后查看片单、书架和个人评分"
-                        }, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                    }
-                    if (active) IconButton(enabled = enabled, onClick = check) {
-                        Icon(Icons.Rounded.Refresh, "检查登录", tint = colors.primary)
-                    }
-                }
-                if (checking) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (!active) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(enabled = enabled, onClick = login, modifier = Modifier.weight(1f)) { Text("去登录") }
-                    OutlinedButton(enabled = enabled, onClick = check, modifier = Modifier.weight(1f)) { Text("检查登录") }
+        val profile = overview.shelves.values.firstOrNull { it.name.isNotBlank() || it.avatar != null }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            ProfileIcon(profile)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (active) profile?.name.orEmpty().ifBlank { "豆瓣账号" } else "登录豆瓣",
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (active && sessionVerified) Icon(Icons.Rounded.Verified, null, Modifier.size(19.dp).padding(end = 3.dp), tint = colors.primary)
+                    Text(when {
+                        clearing -> "正在退出…"
+                        checking -> "正在更新收藏…"
+                        active && sessionVerified -> "已登录"
+                        active -> "已保留上次登录"
+                        else -> "登录后查看片单、书架和个人评分"
+                    }, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
             }
-        }
-        Text("个人记录", style = MaterialTheme.typography.titleMedium, color = colors.primary)
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            listOf(Section.MOVIE, Section.BOOK).forEach { type ->
-                val book = type == Section.BOOK
-                val state = recordState[type]
-                val top = if (book) 6.dp else 24.dp
-                val bottom = if (book) 24.dp else 6.dp
-                Surface(onClick = { show(type) }, enabled = !clearing,
-                    shape = RoundedCornerShape(top, top, bottom, bottom), color = colors.surfaceContainer) {
-                    Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (book) Icons.Rounded.MenuBook else Icons.Rounded.Movie, null, tint = colors.primary)
-                        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                            Text(if (book) "我的读书" else "我的影视", style = MaterialTheme.typography.titleMedium)
-                            Text(if (book) "想读 · 在读 · 读过" else "想看 · 在看 · 看过",
-                                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                        }
-                        if (state == "已读取") Icon(Icons.Rounded.Check, "已读取", tint = colors.primary)
-                        else if (state != null) Text(state, style = MaterialTheme.typography.labelSmall, color = colors.error)
-                        Icon(Icons.Rounded.ChevronRight, null)
-                    }
-                }
+            if (active) {
+                if (checking) LoadingIndicator(Modifier.size(36.dp))
+                else IconButton(enabled = enabled, onClick = refresh) { Icon(Icons.Rounded.Refresh, "刷新收藏", tint = colors.primary) }
             }
         }
+        if (!active) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(enabled = enabled, onClick = login, modifier = Modifier.weight(1f)) { Text("去登录") }
+            FilledTonalButton(enabled = enabled, onClick = check, modifier = Modifier.weight(1f)) { Text("检查登录") }
+        }
+        LibraryCards(overview, recordState, !clearing, show, select, cover)
         TextButton(enabled = !clearing, onClick = { open(Page("我的豆列","https://www.douban.com/mine/doulists")) }) {
             Icon(Icons.Rounded.OpenInNew, null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
@@ -373,13 +400,19 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("账号与设置", style = MaterialTheme.typography.headlineSmall)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("跟随系统壁纸取色", Modifier.weight(1f))
+                Switch(checked = dynamic, onCheckedChange = palette)
+            }
+            HorizontalDivider()
+            TextButton(enabled = enabled, onClick = { settings = false; check() }) { Text("检查登录") }
             TextButton(enabled = enabled, onClick = { settings = false; login() }) { Text(if (active) "重新登录" else "登录豆瓣") }
             TextButton(enabled = enabled, onClick = { settings = false; confirm = true }) {
                 Text("清除本机登录状态", color = colors.error)
             }
             HorizontalDivider()
             DisplayInfo()
-            Text("Doubean  0.20.8", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
+            Text("Doubean  0.21.0", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceVariant)
         }
     }

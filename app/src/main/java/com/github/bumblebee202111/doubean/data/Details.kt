@@ -10,9 +10,11 @@ import kotlinx.coroutines.CancellationException
 import java.io.IOException
 
 data class Review(val id: String, val heading: String, val author: String)
+data class Credit(val name: String, val role: String, val avatar: String?)
 data class Details(
     val score: String, val description: String, val facts: List<String>,
-    val comments: List<String>, val reviews: List<Review>, val artwork: List<String> = emptyList(), val votes: Int = 0
+    val comments: List<String>, val reviews: List<Review>, val artwork: List<String> = emptyList(), val votes: Int = 0,
+    val cast: List<Credit> = emptyList()
 )
 
 internal object DetailsSource {
@@ -44,6 +46,7 @@ internal object DetailsSource {
             score = mobile.score.ifBlank { web.score },
             description = mobile.description.ifBlank { web.description },
             facts = mobile.facts.ifEmpty { web.facts },
+            cast = mobile.cast.ifEmpty { web.cast },
             comments = web.comments, reviews = web.reviews, votes = mobile.votes.takeIf { it > 0 } ?: web.votes
         ) ?: web
     }
@@ -89,7 +92,20 @@ internal object DetailsSource {
             if (isEmpty()) line("资料", "card_subtitle")
         }
         if (description.isBlank() && facts.isEmpty()) throw IOException("Incomplete subject")
-        return Details(score, description, facts, emptyList(), emptyList(), Catalog.artwork(row), row.votes())
+        val cast = buildList {
+            for ((key, role) in listOf("directors" to "导演", "actors" to "演员")) {
+                val array = row.optJSONArray(key) ?: continue
+                for (i in 0 until minOf(array.length(), 12)) {
+                    val person = array.optJSONObject(i) ?: continue
+                    val name = person.field("name")
+                    if (name.isBlank()) continue
+                    val photo = Catalog.artwork(person).firstOrNull()
+                        ?: Catalog.artwork(JSONObject().put("img", person.field("avatar"))).firstOrNull()
+                    add(Credit(name, role, photo))
+                }
+            }
+        }.distinct()
+        return Details(score, description, facts, emptyList(), emptyList(), Catalog.artwork(row), row.votes(), cast)
     }
 
     fun parse(html: String, item: Title): Details {
@@ -114,7 +130,17 @@ internal object DetailsSource {
             val id = reviewPath.find(link.absUrl("href"))?.groupValues?.get(1) ?: return@mapNotNull null
             Review(id, link.text(), box.selectFirst(".name")?.text().orEmpty())
         }.distinctBy { it.id }.take(10)
-        return Details(score, description, facts, comments, reviews, votes = votes)
+        val cast = doc.select("#celebrities .celebrity").take(12).mapNotNull { box ->
+            val name = box.selectFirst(".name")?.text()?.trim().orEmpty()
+            if (name.isEmpty()) return@mapNotNull null
+            val role = box.selectFirst(".role")?.text().orEmpty()
+            val uri = box.selectFirst("img")?.absUrl("src").orEmpty().ifBlank {
+                box.selectFirst(".avatar")?.attr("style").orEmpty()
+                    .substringAfter("url(", "").substringBefore(')').trim(' ', 39.toChar(), '"')
+            }
+            Credit(name, role, Catalog.artwork(JSONObject().put("img",uri)).firstOrNull())
+        }
+        return Details(score, description, facts, comments, reviews, votes = votes, cast = cast)
     }
 
     suspend fun read(item: Title, review: Review): List<String> = withContext(Dispatchers.IO) {

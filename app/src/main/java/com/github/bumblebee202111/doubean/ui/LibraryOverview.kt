@@ -1,0 +1,109 @@
+package com.github.bumblebee202111.doubean.ui
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.github.bumblebee202111.doubean.data.*
+import com.github.bumblebee202111.doubean.feature.login.*
+
+internal class Overview {
+    val shelves = mutableStateMapOf<Section, RecordPage>()
+    var requested by mutableStateOf(false)
+
+    fun clear() {
+        shelves.clear()
+        requested = false
+    }
+
+    fun accept(section: Section, page: RecordPage) {
+        // Never merge across accounts, or join an anonymous desktop response to another profile.
+        if (page.owner.isEmpty() || shelves.values.any { it.owner != page.owner }) shelves.clear()
+        val old = shelves[section]
+        shelves[section] = page.copy(
+            counts = old?.counts.orEmpty() + page.counts,
+            rows = (page.rows.take(9) + old?.rows.orEmpty()).distinctBy { it.title.page }
+                .sortedByDescending { it.time }.take(12),
+            name = page.name.ifBlank { old?.name.orEmpty() }, avatar = page.avatar ?: old?.avatar
+        )
+    }
+}
+
+@Composable
+internal fun ProfileIcon(profile: RecordPage?) {
+    val colors = MaterialTheme.colorScheme
+    Rosette(colors.primary, 82.dp) {
+        Icon(Icons.Rounded.AutoStories, null, Modifier.size(38.dp), tint = colors.onPrimary)
+        if (profile?.avatar != null) {
+            AsyncImage(profile.avatar, null, Modifier.size(68.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+        }
+    }
+}
+
+@Composable
+internal fun LibraryCards(overview: Overview, statuses: Map<Section,String>, enabled: Boolean,
+    show: (Section,String) -> Unit, select: (Title) -> Unit, cover: @Composable (Title,Modifier) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (type in listOf(Section.MOVIE, Section.BOOK)) {
+            val book = type == Section.BOOK
+            val counts = overview.shelves[type]?.counts.orEmpty()
+            val color = if (book) colors.tertiaryContainer else colors.primaryContainer
+            val state = statuses[type]
+            Surface(shape = RoundedCornerShape(24.dp), color = lerp(colors.surface,color,.75f),
+                contentColor = colors.onSurface) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .clickable(enabled) { show(type, "collect") }.heightIn(min = 48.dp).padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (book) Icons.Rounded.MenuBook else Icons.Rounded.Movie, null)
+                        Text(if (book) "我的读书" else "我的影视", Modifier.weight(1f).padding(start = 10.dp),
+                            style = MaterialTheme.typography.titleLarge)
+                        if (state != null && state != "已读取") Text(state, style = MaterialTheme.typography.labelSmall, color = colors.error)
+                        Icon(Icons.Rounded.ChevronRight,null)
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        states.forEachIndexed { i, key ->
+                            if (i > 0) VerticalDivider(Modifier.height(32.dp), color = colors.onSurface.copy(alpha = .16f))
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                .clickable(enabled) { show(type,key) }.heightIn(min = 50.dp).padding(vertical = 6.dp),
+                                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (counts.isNotEmpty()) Text(counts[key]?.toString() ?: "—",
+                                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                                Text(label(book,key), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    val recent = overview.shelves.values.flatMap { it.rows }.sortedByDescending { it.time }
+        .distinctBy { it.title.page }.take(12)
+    if (recent.isNotEmpty()) {
+        Text(if (recent.all { it.time.isNotBlank() }) "最近标记" else "我的收藏",
+            style = MaterialTheme.typography.titleLarge)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(recent, key = { it.title.page }) { record ->
+                val row = record.title
+                Column(Modifier.fillParentMaxWidth(.31f).clip(RoundedCornerShape(12.dp)).clickable(enabled) { select(row) }) {
+                    cover(row, Modifier.fillMaxWidth().aspectRatio(.68f))
+                    PosterCaption(row.title, "", "")
+                }
+            }
+        }
+    }
+}

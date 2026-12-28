@@ -26,8 +26,10 @@ data class MarkDraft(val status: String, val stars: Int = 0) {
         return if (stars == 0) text else "$text · $stars 星"
     }
 }
-internal data class Record(val title: Title, val stars: Int)
-internal data class RecordPage(val rows: List<Record>, val next: Int)
+internal data class Record(val title: Title, val stars: Int, val time: String = "")
+internal data class RecordPage(val rows: List<Record>, val next: Int,
+    val counts: Map<String,Int> = emptyMap(), val owner: String = "",
+    val name: String = "", val avatar: String? = null)
 internal class SessionProblem(val code: String) : IOException(code) {
     val hint get() = when (code) {
         "login" -> "豆瓣要求登录，请在应用内登录后重试。"
@@ -78,6 +80,12 @@ internal object AccountData {
         return response
     }
 
+    private fun trustedImage(url: String): String? =
+        Catalog.artwork(JSONObject().put("img",url)).firstOrNull()?.takeIf {
+            val host = it.toHttpUrlOrNull()?.host.orEmpty()
+            host.endsWith(".doubanio.com") || host.endsWith(".douban.com")
+        }
+
     internal fun rows(json: JSONObject, section: Section, start: Int): RecordPage {
         val array = json.optJSONArray("rows") ?: throw SessionProblem("parse")
         val items = buildList {
@@ -87,16 +95,24 @@ internal object AccountData {
                 val id = box.field("id")
                 if (name.isBlank() || !id.matches(Regex("[0-9]{1,16}"))) continue
                 val meta = box.field("meta").take(130)
-                val image = Catalog.artwork(JSONObject().put("img",box.field("image"))).firstOrNull()?.takeIf {
-                    val host = it.toHttpUrlOrNull()?.host.orEmpty()
-                    host.endsWith(".doubanio.com") || host.endsWith(".douban.com")
-                }
+                val image = trustedImage(box.field("image"))
+                val time = box.field("updated").replace('T',' ').take(19)
+                    .takeIf { it.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}")) }.orEmpty()
                 val type = if (section != Section.BOOK && (box.optBoolean("tv",false) || Regex("电视剧|剧集|第.{1,5}季|共[0-9]+集").containsMatchIn(name+meta))) Section.TV else section
-                add(Record(Title(id, name, image, "", type, meta), box.optInt("stars",0).takeIf { it in 1..5 } ?: 0))
+                add(Record(Title(id, name, image, "", type, meta), box.optInt("stars",0).takeIf { it in 1..5 } ?: 0, time))
             }
         }.distinctBy { it.title.id }
         if (array.length() > 0 && items.isEmpty()) throw SessionProblem("links")
-        return RecordPage(items, json.optInt("next",0).takeIf { it > start && items.isNotEmpty() } ?: 0)
+        val owner = json.field("owner").takeIf { it.matches(Regex("[0-9]{1,20}")) }.orEmpty()
+        val profile = json.optJSONObject("profile")?.takeIf { owner.isNotEmpty() }
+        val counts = buildMap {
+            for (state in listOf("wish","do","collect")) {
+                val total = json.optJSONObject("counts")?.opt(state) as? Int ?: continue
+                if (total >= 0) put(state,total)
+            }
+        }
+        return RecordPage(items, json.optInt("next",0).takeIf { it > start && items.isNotEmpty() } ?: 0,
+            counts, owner, profile?.field("name").orEmpty().take(60), trustedImage(profile?.field("avatar").orEmpty()))
     }
 
     suspend fun read(context: Context, item: Title) = decode(call(context, item.section,
