@@ -6,6 +6,14 @@
 - 记录版本号、受审提交、实际使用的模型及配置、审核结论和问题处理结果。重点核对登录验证、个人记录隔离、标记与评分、界面回归和覆盖升级。
 - 无法接入 Gemini 或无法确认指定配置时，标记为「未提交」，并准备可交给 Gemini 的审核包。已发送但未收到结论时标记为「待反馈」。自查、构建成功和自动化测试不能替代 Gemini 的审核结论。
 
+## 0.25.0 验证范围
+
+- [签名构建提交](https://github.com/treedlly-coder/doubean-pixel10/commit/4882db0c8b1b2e78345eb4d01cf8b85b6c922938) 版本代码 250000，最低 API 36，目标 API 37，沿用 0.24.0 应用 ID 和签名。APK SHA-256 为 `031f27faa1513f54fe620733c8c9b4dfae36fafdf237789dd085a8b380b568f7`。
+- [Android 账号模拟](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52304650152)、[Chromium 模拟](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52304650123)、[界面回归](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52306236037)、[正式构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52306235810)、[公开数据](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52305240401) 已通过。三轮自审涵盖账号写入边界、解析与筛选测试、界面操作、签名与压缩包核验。模拟器通过 75 个检查点。
+- 公开测试从书、影、剧样本各读取 20 条短评，并验证目录、演职信息、评分分布和原有搜索。服务端未可靠按时间返回短评，时间排序限定在已加载的内容内。
+- 2026 年 12 月 28 日，使用 Gemini 网页版 Neon 高静态复核。结论为通过，未发现 P0/P1 阻断问题。3 项 P2 为多人署名或非标准字段导致漏匹配、版本页失败或无作者时提示不准确、影视网页补充字段可能遗漏。5 组 P3 涉及切换动画、展开状态、评论加载与剧透提示、星级条触控与重播、人物联想顺序及列表定位。保留原受审构建。
+- Android 16 模拟器只使用模拟账号和测试数据。没有在 Pixel 10 实测覆盖安装、真实打分、预测性返回中断或 120 Hz 帧率。
+
 ## 0.24.0 验证范围
 
 - [构建提交](https://github.com/treedlly-coder/doubean-pixel10/commit/b3fbc5ba2b1ccc9b28ab45cf4e905bc142114250) 使用版本代码 240000，最低 API 36，目标 API 37。APK SHA-256 为 `ccf44485b12ecfc1b49d3193acf6d56a0f05d25816bb03dc20e9198ce8849697`。沿用 0.23.0 的应用 ID 与证书。签名、16 KiB 对齐和安装包内的账号脚本均已核对。

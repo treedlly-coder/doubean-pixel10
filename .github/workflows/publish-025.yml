@@ -1,0 +1,76 @@
+name: Publish Doujiang v0.25.0
+on:
+  push:
+    branches: ["pixel10/0.25"]
+    paths: [".github/workflows/publish-025.yml"]
+permissions:
+  contents: write
+  actions: read
+concurrency: publish-doujiang-025
+jobs:
+  publish:
+    if: github.repository == 'treedlly-coder/doubean-pixel10' && github.event.before == '4882db0c8b1b2e78345eb4d01cf8b85b6c922938'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v0.25.0
+      BUILD: 4882db0c8b1b2e78345eb4d01cf8b85b6c922938
+      RUN_ID: "52306235810"
+      ARTIFACT_ID: "18054468605"
+      APK: Doubean-0.25.0-arm64-v8a.apk
+      ARCHIVE: Doubean-0.25.0-arm64-v8a.zip
+      APK_HASH: 031f27faa1513f54fe620733c8c9b4dfae36fafdf237789dd085a8b380b568f7
+      ZIP_HASH: 824c1e56ad907df5cb432fd8a523115f87d6e8e565dbb705603d8c7bc6743f85
+    steps:
+      - name: Check target and signed build
+        run: |
+          set -euo pipefail
+          api="repos/$GH_REPO"
+          gh api "$api/git/matching-refs/tags/$TAG" | jq -e --arg tag "refs/tags/$TAG" 'all(.[]; .ref != $tag)'
+          gh api "$api/actions/runs/$RUN_ID" | jq -e --arg sha "$BUILD" '.head_sha == $sha and .conclusion == "success"'
+          gh api "$api/actions/runs/$RUN_ID/artifacts" | jq -e --argjson id "$ARTIFACT_ID" --arg hash "sha256:$ZIP_HASH" 'any(.artifacts[]; .id == $id and .digest == $hash and .expired == false)'
+          gh api "$api/actions/artifacts/$ARTIFACT_ID/zip" > "$ARCHIVE"
+          echo "$ZIP_HASH  $ARCHIVE" | sha256sum -c -
+          unzip -p "$ARCHIVE" "$APK" > "$APK"
+          echo "$APK_HASH  $APK" | sha256sum -c -
+          sha256sum "$APK" "$ARCHIVE" > SHA256SUMS
+      - name: Publish verified binaries at the original build commit
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          ## 豆浆 0.25.0 · Pixel 10
+
+          [直接下载签名 APK](https://github.com/treedlly-coder/doubean-pixel10/releases/download/v0.25.0/Doubean-0.25.0-arm64-v8a.apk)。沿用 0.24.0 的包名和签名。适用于 Android 16 / 17，arm64-v8a。ZIP 中包含相同的 APK。
+
+          ### 本版更新
+
+          - 图书详情采用左封面布局和宽松的正文行距。按需展开目录、作者介绍、出版信息，查看其他版本和同作者作品。
+          - 电影和电视剧改用居中海报与沉浸式头图，支持同导演作品。详情标题随滚动收起，可通过系统分享面板分享条目链接。
+          - 评分徽章与五星分布并排展示。点分布条筛选该星级的短评。个人选星仍需保存并确认。
+          - 评论支持热门、按时间和长评三种视图，默认收起带明确剧透提示的短评。保留侧滑切换。未增加短评写入和个人库管理功能。
+
+          ### 验证与限制
+
+          三轮自审和 Gemini Neon 高静态复核完成。检查记录包括 [Android 账号模拟](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52304650152)、[Chromium 模拟](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52304650123)、[界面回归](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52306236037)、[正式构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52306235810)、[公开数据](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52305240401)。界面测试经过 75 个检查点。未在 Pixel 10 真机使用真实账号测试。
+
+          时间与星级筛选只作用于已加载的短评。部分条目没有剧照、长评或完整的出版信息。多人署名时可能漏掉同作者或同导演作品。图书版本页读取失败时可能只显示重试，候选版次需自行核对。影视资料仅从网页获得时可能缺少部分字段。
+
+          ### APK SHA-256
+
+          `031f27faa1513f54fe620733c8c9b4dfae36fafdf237789dd085a8b380b568f7`
+          NOTES
+          gh release create "$TAG" "$APK" "$ARCHIVE" SHA256SUMS --target "$BUILD" --title "豆浆 0.25.0 · Pixel 10" --notes-file notes.md --latest
+      - name: Verify published tag and public downloads
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$BUILD"
+          gh release view "$TAG" --json url,isDraft,isPrerelease,assets --jq '{url,isDraft,isPrerelease,files:[.assets[].name]}'
+          mkdir check
+          cd check
+          for f in "$APK" "$ARCHIVE" SHA256SUMS; do
+            curl --fail --silent --show-error --location --retry 4 --retry-all-errors "https://github.com/$GH_REPO/releases/download/$TAG/$f" -o "$f"
+          done
+          cmp SHA256SUMS ../SHA256SUMS
+          sha256sum -c SHA256SUMS
