@@ -10,6 +10,7 @@ async function main(){
  for (const site of ['book','movie']) {
   const page = await browser.newPage()
   const origin='https://'+site+'.douban.com'
+  let variant="original"
   let saved=0, stars=0, refused=false
   const out=[]
   await page.route('**/*',async route=>{
@@ -17,6 +18,11 @@ async function main(){
    const url = new URL(req.url())
    assert.equal(url.origin,origin)
    const body = html=>route.fulfill({contentType:'text/html',body:html})
+   if (url.pathname==='/mine/') return body('<div id="db-global-nav"><div class="nav-user-account"><a href="/accounts/">我的帐号</a></div></div><div class="article"><h2>读过 <a href="/people/reader/collect">全部</a></h2></div>')
+   if (variant==='picture' && url.pathname==='/people/reader/collect') return body(`<div class="article"><ul class="subject-list"><li class="subject-item">
+     <div class="pic"><a href="/subject/321/"><img alt="" src="https://img1.doubanio.com/view/sample.jpg"></a></div>
+     <div class="info"><h2><a href="/subject/321/">测试书名</a></h2><div class="pub">测试作者</div><span class="rating4-t"></span></div>
+     </li></ul></div>`)
    if (url.pathname==='/people/reader/') return body('<div id="db-global-nav"><div class="nav-user-account"><a href="/people/reader/">me</a></div></div>')
    if (url.pathname==='/people/reader/collect') return body(`<div class="grid-view">
      <div class="item"><div class="pic"><img src="https://img1.doubanio.com/view/test.jpg"></div>
@@ -67,6 +73,15 @@ async function main(){
   await page.evaluate(()=>document.querySelector('#db-global-nav').innerHTML='<a class="nav-login" href="/passport/login">login</a>')
   assert.equal((await execute(q)).error,'login')
   assert.equal(saved,2)
+  await page.goto(origin+'/people/reader/')
+  variant='picture'
+  const req={op:'list',status:'collect',start:0}
+  const picture = await execute(req)
+  await page.goto(origin+'/mine/')
+  const mine = await execute(req)
+  console.log(site,'image before heading:',picture.error||'ok','shelf link outside account menu:',mine.error||'ok')
+  assert.equal(picture.error,'layout')
+  assert.equal(mine.error,'layout')
   await page.close()
   console.log(site,'Chromium offline integration passed')
  }
