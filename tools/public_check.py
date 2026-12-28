@@ -39,3 +39,16 @@ if rows:
         print("SMOKE detail fields",sorted(data.keys())[:85], "intro",bool(data.get("intro")))
         html = get("desktop", "https://movie.douban.com/subject/"+sid+"/", "https://movie.douban.com/")
         print("SMOKE desktop info", b'id="info"' in html)
+
+# Sample each of the other two shelves, using public pages only.
+for category, shelf in (("tv", "tv_hot"), ("book", "book_latest")):
+    referer = "https://m.douban.com/" + category + "/"
+    feed = obj(get(shelf, base + "subject_collection/" + shelf + "/items?start=0&count=2", referer))
+    entries = feed.get("subject_collection_items") or []
+    print("SMOKE", category, "row count", len(entries))
+    if entries and re.fullmatch(r'[0-9]+', str(entries[0].get("id"))):
+        subject_id = str(entries[0]["id"])
+        info = obj(get(category+" subject", base + category + "/" + subject_id, referer))
+        print("SMOKE", category, "id matches", str(info.get("id")) == subject_id, "intro", bool(info.get("intro")))
+books = get("book latest", "https://book.douban.com/latest", "https://book.douban.com/")
+print("SMOKE books with subject links", b'/subject/' in books)
