@@ -21,7 +21,7 @@ patch(base/'data/Catalog.kt', 'object Catalog {', '''object Catalog {
 patch(base/'data/Catalog.kt','suspend fun landing(section: Section) = withContext(Dispatchers.IO) {',
       '''suspend fun landing(section: Section) = samples(section)
     private suspend fun original(section: Section) = withContext(Dispatchers.IO) {''')
-patch(base/'data/Details.kt', '        val type = item.section.name.lowercase()', '''        return Details("8.6", "海上的风浪逐渐平息，人们终于看见了家乡的灯火。".repeat(8),
+patch(base/'data/Details.kt', '        val type = item.section.name.lowercase()', '''        if (item.id.isNotBlank()) return Details("8.6", "海上的风浪逐渐平息，人们终于看见了家乡的灯火。".repeat(8),
             listOf("类型  冒险"), emptyList(), emptyList(), votes = 625042,
             distribution = listOf(0.014,0.026,0.113,0.365,0.482),
             related = listOf(Catalog.samples(item.section)[1]),
@@ -53,5 +53,5 @@ patch(base/'data/SubjectSearch.kt','        val raw = if (query.any', '''       
         }
         val subjects = JSONObject().put("start",start).put("total",rows.size).put("items",items)
         val parsed = parse(books,JSONObject().put("subjects",subjects).toString(),start)
-        return@withContext parsed.copy(rows=parsed.rows.map { it.copy(image=rows.first().image) })
+        if (query.isNotEmpty()) return@withContext parsed.copy(rows=parsed.rows.map { it.copy(image=rows.first().image) })
         val raw = if (query.any''')
