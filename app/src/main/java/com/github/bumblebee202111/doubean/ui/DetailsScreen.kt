@@ -33,12 +33,14 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun DetailsScreen(
     subject: Title, details: MutableMap<String, Details>, visible: Boolean,
-    active: Boolean, verified: () -> Unit, saved: () -> Unit,
+    active: Boolean, verified: () -> Unit, saved: (com.github.bumblebee202111.doubean.feature.login.PersonalRating) -> Unit,
+    related: (Title) -> Unit,
     open: (Page) -> Unit, back: () -> Unit, cover: @Composable (Title, Modifier) -> Unit
 ) {
     var zoom by remember(subject) { mutableStateOf(false) }
     var review by remember(subject) { mutableStateOf<Review?>(null) }
     var result by remember(subject) { mutableStateOf(details[subject.page]) }
+    var finished by remember(subject) { mutableStateOf(result != null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
     val list = rememberLazyListState()
@@ -74,6 +76,7 @@ internal fun DetailsScreen(
             if (details.size >= 12) details.remove(details.keys.first())
             details[subject.page] = detail
             result = detail
+            finished = true
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (e: Exception) {
@@ -139,6 +142,8 @@ internal fun DetailsScreen(
                                     }
                                 }
                             }
+                            val parts = result?.distribution.orEmpty()
+                            if (parts.size == 5) item(key = "distribution") { StarChart(parts) }
                             item(key = "ratings") { rating() }
                             val data = result
                             if (data == null) item {
@@ -158,6 +163,14 @@ internal fun DetailsScreen(
                                         onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow })
                                     if (expanded || overflow) TextButton(onClick = { expanded = !expanded }) {
                                         Text(if (expanded) "收起" else "展开")
+                                    }
+                                }
+                                if (subject.section == Section.BOOK) {
+                                    if (data.authorIntro.isNotBlank()) item(key = "author") {
+                                        ExtraText("作者简介",data.authorIntro)
+                                    }
+                                    if (data.contents.isNotBlank()) item(key = "contents") {
+                                        ExtraText("目录",data.contents)
                                     }
                                 }
                                 if (data.cast.isNotEmpty()) item {
@@ -190,6 +203,9 @@ internal fun DetailsScreen(
                                             style = MaterialTheme.typography.bodyMedium)
                                     }
                                 }
+                                if (finished) item(key = "more") {
+                                    RelatedTitles(subject, data, details, related)
+                                }
                             }
                         }
                     }
@@ -217,5 +233,44 @@ private fun Article(subject: Title, review: Review) {
         if (failed) item { TextButton(onClick = { reload++ }) { Text("长评加载失败，点此重试") } }
         else if (paragraphs == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         items(paragraphs.orEmpty()) { Text(it, style = MaterialTheme.typography.bodyLarge) }
+    }
+}
+
+@Composable
+private fun ExtraText(heading: String, body: String) {
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    Column {
+        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(heading, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            Text(if (expanded) "收起" else "展开", color = MaterialTheme.colorScheme.primary)
+        }
+        if (expanded) Text(body, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun RelatedTitles(subject: Title, data: Details, cache: MutableMap<String,Details>, select: (Title) -> Unit) {
+    var rows by remember(subject) { mutableStateOf(data.related) }
+    LaunchedEffect(subject, data) {
+        if (data.related.isNotEmpty()) { rows = data.related; return@LaunchedEffect }
+        if (rows.isNotEmpty() || cache[subject.page] == null) return@LaunchedEffect
+        try {
+            rows = Catalog.related(subject)
+            cache[subject.page]?.let { cache[subject.page] = it.copy(related = rows) }
+        } catch (cancel: CancellationException) { throw cancel }
+          catch (_: Exception) { /* Optional recommendations should never block the main page. */ }
+    }
+    if (rows.isEmpty()) return
+    Column {
+        Text(if (subject.section == Section.BOOK) "相关图书" else "相关影视", style = MaterialTheme.typography.titleLarge)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
+            items(rows, key = { it.page }) { row ->
+                Column(Modifier.width(106.dp).clickable { select(row) }) {
+                    Poster(row,Modifier.fillMaxWidth().aspectRatio(.68f))
+                    PosterCaption(row.title,row.score,row.note)
+                }
+            }
+        }
     }
 }

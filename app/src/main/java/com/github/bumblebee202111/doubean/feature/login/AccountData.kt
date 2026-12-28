@@ -26,7 +26,7 @@ data class MarkDraft(val status: String, val stars: Int = 0) {
         return if (stars == 0) text else "$text · $stars 星"
     }
 }
-internal data class Record(val title: Title, val stars: Int, val time: String = "")
+internal data class Record(val title: Title, val stars: Int, val time: String = "", val status: String = "")
 internal data class RecordPage(val rows: List<Record>, val next: Int,
     val counts: Map<String,Int> = emptyMap(), val owner: String = "",
     val name: String = "", val avatar: String? = null)
@@ -99,7 +99,8 @@ internal object AccountData {
                 val time = box.field("updated").replace('T',' ').take(19)
                     .takeIf { it.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}")) }.orEmpty()
                 val type = if (section != Section.BOOK && (box.optBoolean("tv",false) || Regex("电视剧|剧集|第.{1,5}季|共[0-9]+集").containsMatchIn(name+meta))) Section.TV else section
-                add(Record(Title(id, name, image, "", type, meta), box.optInt("stars",0).takeIf { it in 1..5 } ?: 0, time))
+                add(Record(Title(id, name, image, "", type, meta), box.optInt("stars",0).takeIf { it in 1..5 } ?: 0, time,
+                    box.field("status").takeIf { it in setOf("wish","do","collect") }.orEmpty()))
             }
         }.distinctBy { it.title.id }
         if (array.length() > 0 && items.isEmpty()) throw SessionProblem("links")

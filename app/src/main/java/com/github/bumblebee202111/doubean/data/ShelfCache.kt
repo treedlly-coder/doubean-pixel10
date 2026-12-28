@@ -28,7 +28,7 @@ internal object ShelfCache {
         val items = JSONArray()
         for (row in rows.take(36)) {
             val obj = JSONObject().put("id", row.id).put("title",row.title)
-                .put("img",row.image).put("card_subtitle",row.subtitle).put("year",row.note)
+                .put("img",row.image).put("card_subtitle",row.subtitle).put("year",row.year.ifBlank { row.note })
             row.score.toDoubleOrNull()?.let {
                 obj.put("rating",JSONObject().put("value",it).put("count",row.votes))
             }

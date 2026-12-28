@@ -205,6 +205,7 @@ async function main(){
   }
   const summary=await execute({...mobileReq,summary:true})
   assert.equal(summary.profile.name,'读者')
+  assert.deepEqual(summary.rows.map(row=>row.status),["collect","do","wish"])
   assert.deepEqual(summary.counts,{collect:2,do:2,wish:2})
   assert.equal(summary.rows[0].updated,'2026-02-02 12:12:12')
   wrongOwner=true

@@ -23,6 +23,8 @@ patch(base/'data/Catalog.kt','suspend fun fetch(section: Section, query: String)
     private suspend fun original(section: Section, query: String) = withContext(Dispatchers.IO) {''')
 patch(base/'data/Details.kt', '        val type = item.section.name.lowercase()', '''        return Details("8.6", "海上的风浪逐渐平息，人们终于看见了家乡的灯火。".repeat(8),
             listOf("类型  冒险"), emptyList(), emptyList(), votes = 625042,
+            distribution = listOf(0.014,0.026,0.113,0.365,0.482),
+            related = listOf(Catalog.samples(item.section)[1]),
             cast = listOf(Credit("测试导演","导演",null)))
         val type = item.section.name.lowercase()''')
 patch(base/'data/Comments.kt','        require(title.id.matches', '''        return@withContext CommentPage(listOf(ShortComment("1","读者","模拟短评","2026-01-01",4,1)),null)

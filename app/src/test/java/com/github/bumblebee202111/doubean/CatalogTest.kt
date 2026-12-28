@@ -12,7 +12,7 @@ class CatalogTest {
     @Test fun webPolicy() = PolicyChecks.main(emptyArray())
 
     @Test fun onlyThreeSections() {
-        assertEquals(listOf("电影", "电视剧", "图书"), Section.entries.map { it.title })
+        assertEquals(listOf("图书", "电影", "电视剧"), Section.entries.map { it.title })
     }
     @Test fun movieWithoutRating() {
         val json = """{"subject_collection_items":[{"id":"5","title":"甲","rating":null,"cover":{"url":"https://example.org/m.jpg"}},{"id":"x","title":"乙"}]}"""

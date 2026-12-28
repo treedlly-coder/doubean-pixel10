@@ -3,8 +3,8 @@ package com.github.bumblebee202111.doubean.ui
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
@@ -57,6 +57,14 @@ internal fun PersonalShelf(
     var records by remember(section,status) { mutableStateOf<List<Record>>(emptyList()) }
     var error by remember(section,status) { mutableStateOf<SessionProblem?>(null) }
     var busy by remember(section,status) { mutableStateOf(true) }
+    var owner by remember(section,status) { mutableStateOf("") }
+    var compact by rememberSaveable { mutableStateOf(false) }
+    var filtering by rememberSaveable(section) { mutableStateOf(false) }
+    var terms by rememberSaveable(section) { mutableStateOf("") }
+    val matches = remember(terms,records) {
+        val query = terms.trim()
+        records.filter { it.title.title.contains(query,true) || it.title.subtitle.contains(query,true) }
+    }
     fun reload() {
         start = 0
         next = 0
@@ -71,22 +79,36 @@ internal fun PersonalShelf(
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回我的") }
             Text(if (book) "我的读书" else "我的影视", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+            IconButton(onClick = { filtering = !filtering; terms = "" }) {
+                Icon(if (filtering) Icons.Rounded.Close else Icons.Rounded.Search, if (filtering) "取消筛选" else "筛选记录")
+            }
+            IconButton(onClick = { compact = !compact }) {
+                Icon(if (compact) Icons.Rounded.ViewList else Icons.Rounded.GridView, if (compact) "列表显示" else "网格显示")
+            }
             IconButton(enabled = !busy, onClick = { reload() }) { Icon(Icons.Rounded.Refresh,"刷新记录") }
         }
         Segments(states.map { label(book,it) }, states.indexOf(status), Modifier.padding(vertical = 6.dp)) {
             change(states[it])
         }
+        if (filtering) OutlinedTextField(terms, { terms = it.take(120) }, singleLine = true,
+            placeholder = { Text("在已加载的 " + records.size + " 条记录中筛选") }, modifier = Modifier.fillMaxWidth())
         if (busy && visible) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             key(section,status,start,refresh) {
                 ShelfReader(section,status,start,true,desktop) { page,issue ->
-                    if (page != null) {
-                        records = (if (start == 0) page.rows else records + page.rows).distinctBy { it.title.id }
-                        next = page.next
-                    } else if (issue?.code == "login") records = emptyList()
-                    error = issue
+                    val changed = page != null && start != 0 && owner != page.owner
+                    val fresh = page?.takeUnless { changed }?.let { result ->
+                        result.copy(rows = result.rows.map { it.copy(status = status) })
+                    }
+                    if (fresh != null) {
+                        owner = fresh.owner
+                        val old = if (start == 0) emptyList() else records
+                        records = (old + fresh.rows).distinctBy { it.title.page }
+                        next = if (records.size > old.size && fresh.next > start) fresh.next else 0
+                    } else if (changed || issue?.code == "login") records = emptyList()
+                    error = if (changed) SessionProblem("login") else issue
                     busy = false
-                    checked(page?.takeIf { start == 0 },issue)
+                    checked(fresh,error)
                 }
             }
         }
@@ -101,12 +123,21 @@ internal fun PersonalShelf(
                 }
             }
         }
-        key(section,status) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(records,key = { it.title.id }) { record ->
+        if (matches.isEmpty() && records.isNotEmpty() && !busy)
+            Text("已加载的记录中没有匹配项", Modifier.padding(vertical = 12.dp))
+        key(section,status,terms) {
+            LazyVerticalGrid(GridCells.Fixed(if (compact) 3 else 1), Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(matches,key = { it.title.page }) { record ->
                     val title = record.title
-                    Row(Modifier.fillMaxWidth().clickable { select(title) }, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val tap = Modifier.fillMaxWidth().clickable { select(title) }
+                    if (compact) {
+                        Column(tap,verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Poster(title,Modifier.fillMaxWidth().aspectRatio(.70f))
+                            PosterCaption(title.title,"", if (record.stars > 0) "我评 ★" + record.stars else "")
+                        }
+                    } else Row(tap,horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Poster(title, Modifier.width(74.dp).aspectRatio(.70f))
                         Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(title.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -117,8 +148,11 @@ internal fun PersonalShelf(
                         }
                     }
                 }
-                if (next > 0 && !busy && error == null) item {
-                    TextButton(onClick = { start = next; busy = true }, modifier = Modifier.fillMaxWidth()) { Text("加载更多") }
+                if (visible && next > 0 && !busy && error == null) item(span = { GridItemSpan(maxLineSpan) }) {
+                    if (!filtering) LaunchedEffect(next) { start = next; busy = true }
+                    else TextButton(onClick = { start = next; busy = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("加载下一页并筛选")
+                    }
                 }
             }
         }
@@ -128,7 +162,7 @@ internal fun PersonalShelf(
 @Composable
 internal fun rememberRatingPanel(
     subject: Title, active: Boolean, visible: Boolean, open: (Page) -> Unit, verified: () -> Unit,
-    saved: () -> Unit, tint: State<Color?>
+    saved: (PersonalRating) -> Unit, tint: State<Color?>
 ): @Composable () -> Unit {
     val book = subject.section == Section.BOOK
     val context = LocalContext.current
@@ -202,7 +236,7 @@ internal fun rememberRatingPanel(
                         scope.launch {
                             try {
                                 current = AccountData.commit(context,subject,existing,pending)
-                                saved()
+                                current?.let(saved)
                                 draft = null
                                 feedback = "已同步到豆瓣"
                                 verified()

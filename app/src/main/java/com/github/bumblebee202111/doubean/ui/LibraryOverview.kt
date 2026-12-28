@@ -22,17 +22,33 @@ import com.github.bumblebee202111.doubean.data.*
 import com.github.bumblebee202111.doubean.feature.login.*
 
 internal class Overview {
+    private var owner: String? = null
     val shelves = mutableStateMapOf<Section, RecordPage>()
+    val marks = mutableStateMapOf<String,PersonalRating>()
+    fun saved(title: Title, fresh: PersonalRating) {
+        marks[title.page] = fresh
+        shelves.remove(if (title.section == Section.BOOK) Section.BOOK else Section.MOVIE)
+        requested = false
+    }
     var requested by mutableStateOf(false)
 
     fun clear() {
+        owner = null
         shelves.clear()
+        marks.clear()
         requested = false
     }
 
     fun accept(section: Section, page: RecordPage) {
         // Never merge across accounts, or join an anonymous desktop response to another profile.
-        if (page.owner.isEmpty() || shelves.values.any { it.owner != page.owner }) shelves.clear()
+        if (page.owner.isEmpty() || (owner != null && owner != page.owner)) {
+            shelves.clear()
+            marks.clear()
+        }
+        owner = page.owner
+        page.rows.filter { it.status in states }.forEach { record ->
+            marks[record.title.page] = PersonalRating(record.stars, record.status)
+        }
         val old = shelves[section]
         shelves[section] = page.copy(
             counts = old?.counts.orEmpty() + page.counts,
@@ -59,7 +75,7 @@ internal fun LibraryCards(overview: Overview, statuses: Map<Section,String>, ena
     show: (Section,String) -> Unit, select: (Title) -> Unit, cover: @Composable (Title,Modifier) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (type in listOf(Section.MOVIE, Section.BOOK)) {
+        for (type in listOf(Section.BOOK, Section.MOVIE)) {
             val book = type == Section.BOOK
             val counts = overview.shelves[type]?.counts.orEmpty()
             val color = if (book) colors.tertiaryContainer else colors.primaryContainer
@@ -106,5 +122,16 @@ internal fun LibraryCards(overview: Overview, statuses: Map<Section,String>, ena
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun MarkBadge(row: Title, mark: PersonalRating, modifier: Modifier) {
+    if (mark.status !in states) return
+    Surface(modifier, shape = CircleShape, color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary) {
+        Text(label(row.section == Section.BOOK,mark.status) + if (mark.stars > 0) " ★${mark.stars}" else "",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }

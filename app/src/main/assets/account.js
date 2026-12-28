@@ -76,7 +76,7 @@ async function mobileShelf(q) {
                 rows.push({id:String(item.id),title:String(item.title).slice(0,150),meta:String(item.card_subtitle||'').slice(0,130),
                     stars:Number.isInteger(rating) && rating>=1 && rating<=5 ? rating : 0,image:String(image).slice(0,500),
                     tv:item.type==='tv'||item.subtype==='tv',
-                    updated:String(mark.create_time||mark.update_time||'').slice(0,32)})
+                    status:({done:'collect',doing:'do',mark:'wish'})[state],updated:String(mark.create_time||mark.update_time||'').slice(0,32)})
             }
             if (!rows.length && (data.interests.length || Number(data.total)!==0)) return {error:'mobile'}
             const end=offset+data.interests.length
