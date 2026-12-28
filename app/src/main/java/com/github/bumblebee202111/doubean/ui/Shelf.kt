@@ -55,15 +55,50 @@ fun Shelf() {
     var account by remember {
         mutableStateOf(if (prefs.getBoolean("verified", false)) AccountState.ACTIVE else AccountState.UNKNOWN)
     }
+    val recordState = remember { mutableStateMapOf<Section, String>() }
+    var verifyRecords by remember { mutableStateOf(false) }
+    var sessionVerified by remember { mutableStateOf(false) }
     val updateAccount: (AccountState) -> Unit = { state ->
         if (state != AccountState.UNKNOWN) {
             account = state
+            sessionVerified = state == AccountState.ACTIVE
+            if (!sessionVerified) {
+                verifyRecords = false
+                recordState.clear()
+            }
             prefs.edit().putBoolean("verified", state == AccountState.ACTIVE).apply()
         }
+    }
+    fun recordResult(type: Section, issue: SessionProblem?) {
+        if (issue == null) updateAccount(AccountState.ACTIVE)
+        recordState[type] = when (issue?.code) {
+            null -> "已读取"
+            "login" -> "需要登录"
+            "site" -> "需要验证"
+            else -> "读取失败"
+        }
+    }
+    LaunchedEffect(verifyRecords, page, tab, library) {
+        if (!verifyRecords || page != null) return@LaunchedEffect
+        if (tab != 2 || library != null) {
+            verifyRecords = false
+            return@LaunchedEffect
+        }
+        // Explicit account verification checks both actual shelves. Never retain titles in preferences.
+        for (type in listOf(Section.BOOK,Section.MOVIE)) {
+            try {
+                AccountData.records(context, type, "collect", 0)
+                recordResult(type, null)
+            } catch (cancel: CancellationException) { throw cancel }
+              catch (e: SessionProblem) { recordResult(type,e) }
+        }
+        verifyRecords = false
     }
     val view = LocalView.current
     val open: (Page) -> Unit = { next ->
         if (WebPolicy.parse(next.url) != null) {
+            verifyRecords = false
+            if (next.verify) recordState.clear()
             page = next
         }
     }
@@ -111,9 +146,9 @@ fun Shelf() {
                             val currentShelf = library
                             if (tab == 2 && currentShelf != null) {
                                 PersonalShelf(currentShelf, status, { status = it }, { library = null }, open,
-                                    { selected = it }, page == null && selected == null) { updateAccount(AccountState.ACTIVE) }
+                                    { selected = it }, page == null && selected == null) { recordResult(currentShelf,it) }
                             } else if (tab == 2) {
-                                AccountPanel(account, open, { status = "collect"; library = it }) { updateAccount(AccountState.SIGNED_OUT) }
+                                AccountPanel(account, sessionVerified, recordState, verifyRecords, open, { status = "collect"; library = it }) { updateAccount(AccountState.SIGNED_OUT) }
                             } else {
                                 val search = tab == 1
                                 if (search) {
@@ -164,7 +199,11 @@ fun Shelf() {
         }
         page?.let { showing ->
             Surface(Modifier.fillMaxSize()) {
-                AccountPage(showing, updateAccount, { page = null })
+                AccountPage(showing, { state ->
+                    updateAccount(state)
+                    if (showing.verify && state == AccountState.ACTIVE && tab == 2 && library == null)
+                        verifyRecords = true
+                }, { page = null })
             }
         }
     }
@@ -252,7 +291,8 @@ private fun Browse(
 }
 
 @Composable
-private fun AccountPanel(account: AccountState, open: (Page) -> Unit, show: (Section) -> Unit, onCleared: () -> Unit) {
+private fun AccountPanel(account: AccountState, sessionVerified: Boolean, recordState: Map<Section, String>,
+                         checking: Boolean, open: (Page) -> Unit, show: (Section) -> Unit, onCleared: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     var clearing by remember { mutableStateOf(false) }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
@@ -263,12 +303,17 @@ private fun AccountPanel(account: AccountState, open: (Page) -> Unit, show: (Sec
                 Text(when (account) {
                     AccountState.UNKNOWN -> "豆瓣账号 · 待核验"
                     AccountState.SIGNED_OUT -> "尚未登录"
-                    AccountState.ACTIVE -> "上次核验已登录"
+                    AccountState.ACTIVE -> if (sessionVerified) "豆瓣网页已登录" else "上次登录有效"
                 }, style = MaterialTheme.typography.titleLarge)
-                Text("登录后可读取豆瓣书影音记录。选星后需要确认才会提交评分。", style = MaterialTheme.typography.bodyMedium)
+                Text(when {
+                    checking -> "正在分别检查读书和影视记录…"
+                    recordState.isNotEmpty() -> "读书 · ${recordState[Section.BOOK] ?: "未检查"}　影视 · ${recordState[Section.MOVIE] ?: "未检查"}"
+                    else -> "核验时会分别检查读书和影视列表能否读取。"
+                }, style = MaterialTheme.typography.bodyMedium)
+                if (checking) LinearProgressIndicator(Modifier.fillMaxWidth())
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = !clearing, onClick = { open(Page("登录豆瓣", WebPolicy.LOGIN, true)) }) { Text("去登录") }
-                    FilledTonalButton(enabled = !clearing, onClick = { open(Page("核验登录", WebPolicy.HOME, true)) }) { Text("核验登录") }
+                    Button(enabled = !clearing && !checking, onClick = { open(Page("登录豆瓣", WebPolicy.LOGIN, true)) }) { Text("去登录") }
+                    FilledTonalButton(enabled = !clearing && !checking, onClick = { open(Page("核验登录", WebPolicy.HOME, true)) }) { Text("核验登录") }
                 }
             }
         }
@@ -292,9 +337,9 @@ private fun AccountPanel(account: AccountState, open: (Page) -> Unit, show: (Sec
         TextButton(enabled = !clearing, onClick = { open(Page("我的豆列","https://www.douban.com/mine/doulists")) }) {
             Text("我的豆列 · 网页")
         }
-        TextButton(enabled = !clearing, onClick = { confirm = true }) { Text("清除本机网页登录状态") }
+        TextButton(enabled = !clearing && !checking, onClick = { confirm = true }) { Text("清除本机网页登录状态") }
         DisplayInfo()
-        Text("Doubean  0.20.2", style = MaterialTheme.typography.labelMedium,
+        Text("Doubean  0.20.3", style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },

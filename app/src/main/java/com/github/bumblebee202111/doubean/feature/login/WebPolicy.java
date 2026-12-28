@@ -42,6 +42,14 @@ public final class WebPolicy {
             || path.matches("/subject/[0-9]+/?");
     }
 
+    // Only a locally reconstructed, same-site path can become the next WebView navigation.
+    public static String shelfUrl(String site, String route, String status, int offset) {
+        if (!Set.of("movie","book").contains(site) || !Set.of("collect","wish","do").contains(status)
+            || offset < 0 || route == null || !route.matches("/people/[A-Za-z0-9_.-]{1,127}/" + status)
+            || route.startsWith("/people/./") || route.startsWith("/people/../")) return null;
+        return "https://" + site + ".douban.com" + route + (offset == 0 ? "" : "?start=" + offset);
+    }
+
     public static AccountState verdict(String url, String marker) {
         if (!proofPage(url)) return AccountState.UNKNOWN;
         if ("1".equals(marker)) return AccountState.ACTIVE;

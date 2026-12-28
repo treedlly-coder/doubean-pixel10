@@ -23,8 +23,8 @@ async function run(options = {}) {
     }
   }
   const env = {
-    document:{querySelector:()=>({querySelector:s=>options.login && s.includes('passport') ? {} : null})},
-    location:{origin:options.origin || origin,pathname:'/people/reader/'},
+    document:{querySelector:sel=>sel.startsWith('#db-global-nav') ? {querySelector:s=>options.login && s.includes('passport') ? {} : null} : null},
+    location:{href:'https://'+site+'.douban.com/people/reader/',origin:options.origin || origin,pathname:'/people/reader/'},
     URL,URLSearchParams,
     FormData:class {
       constructor(f) {assert.equal(f,form)}
@@ -76,8 +76,8 @@ async function run(options = {}) {
   assert.equal((await run({refuse:true})).error,'unconfirmed')
   assert.equal((await run({fail:true})).error,'unconfirmed')
   const list=await run({op:'list'})
-  assert.equal(list.rows[0].stars,4)
-  assert.equal(list.next,15)
+  assert.equal(list.route,'/people/reader/collect')
+  assert.equal(list.reads,0)
   assert.equal(list.posts,0)
   console.log('11 simulated account operations passed')
 })().catch(e=>{console.error(e);process.exitCode=1})

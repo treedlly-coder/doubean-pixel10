@@ -35,6 +35,14 @@ public class PolicyChecks {
         check(WebPolicy.verdict("https://movie.douban.com/people/abc_123/", null) == AccountState.UNKNOWN);
         check(WebPolicy.verdict("https://sec.douban.com/a", "1") == AccountState.UNKNOWN);
         check(WebPolicy.verdict("https://book.douban.com/subject/99/", "1") == AccountState.ACTIVE);
+        check("https://book.douban.com/people/alice-1/collect".equals(WebPolicy.shelfUrl("book","/people/alice-1/collect","collect",0)));
+        check("https://movie.douban.com/people/99/do?start=15".equals(WebPolicy.shelfUrl("movie","/people/99/do","do",15)));
+        check(WebPolicy.shelfUrl("movie","/people/1/wish","collect",0) == null);
+        check(WebPolicy.shelfUrl("book","/people/../collect","collect",0) == null);
+        check(WebPolicy.shelfUrl("book","//example.org/people/1/collect","collect",0) == null);
+        check(WebPolicy.shelfUrl("book","/people/1/collect?key=x","collect",0) == null);
+        check(WebPolicy.shelfUrl("www","/people/1/collect","collect",0) == null);
+        check(WebPolicy.shelfUrl("book","/people/1/do","do",-1) == null);
         System.out.println(count + " checks passed");
     }
 }

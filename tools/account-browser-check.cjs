@@ -16,8 +16,11 @@ async function main(){
   await page.route('**/*',async route=>{
    const req=route.request()
    const url = new URL(req.url())
+   if (url.hostname.endsWith('.doubanio.com')) return route.abort()
    assert.equal(url.origin,origin)
    const body = html=>route.fulfill({contentType:'text/html',body:html})
+   if (url.pathname==='/people/reader/wish') return body('<div class="article"><ul class="subject-list"></ul></div>')
+   if (url.pathname==='/people/reader/do') return body('<div class="list-view"><div class="item"><a href="/subject/567/"><img alt="第二条"></a></div></div>')
    if (url.pathname==='/mine/') return body('<div id="db-global-nav"><div class="nav-user-account"><a href="/accounts/">我的帐号</a></div></div><div class="article"><h2>读过 <a href="/people/reader/collect">全部</a></h2></div>')
    if (variant==='picture' && url.pathname==='/people/reader/collect') return body(`<div class="article"><ul class="subject-list"><li class="subject-item">
      <div class="pic"><a href="/subject/321/"><img alt="" src="https://img1.doubanio.com/view/sample.jpg"></a></div>
@@ -28,7 +31,7 @@ async function main(){
      <div class="item"><div class="pic"><img src="https://img1.doubanio.com/view/test.jpg"></div>
      <div class="info"><ul><li class="title"><a href="/subject/321/"><em>测试条目</em> / Test</a></li><li class="intro">测试资料</li>
      <li><span class="rating4-t"></span></li></ul></div></div></div>
-     <div class="paginator"><span class="next"><a href="?start=15">下一页</a></span></div>`.replace('href="?start=15"','href="/people/reader/collect?start=15"'))
+     <div class="paginator"><span class="next"><a href="?start=15">下一页</a></span></div>`)
    if (url.pathname==='/j/subject/321/interest') {
     if (req.method()==='POST') {
       saved++
@@ -58,10 +61,18 @@ async function main(){
     return await page.evaluate(()=>window.__doubeanReply)
   }
   assert.deepEqual(await execute({op:'read'}),{status:'wish',stars:0})
-  const list=await execute({op:'list',status:'collect',start:0})
+  async function load(status='collect',start=0) {
+    const args={op:'list',status,start,stage:'home'}
+    const resolved=await execute(args)
+    assert.equal(resolved.route,'/people/reader/'+status)
+    await page.goto(origin+resolved.route+(start?'?start='+start:''))
+    return await execute({...args,stage:'records',route:resolved.route})
+  }
+  const list=await load()
   assert.equal(list.next,15)
   assert.deepEqual(list.rows[0],{id:'321',title:'测试条目',meta:'测试资料',image:'https://img1.doubanio.com/view/test.jpg',stars:4})
   assert.equal(saved,0)
+  await page.goto(origin+'/people/reader/')
   const q={op:'save',stars:4,previous:0,status:'wish'}
   assert.deepEqual(await execute(q),{stars:4,status:'collect'})
   assert.deepEqual(out[0],{rating:'4',interest:'collect',tags:'历史',comment:'保持原样',private:'on'})
@@ -76,12 +87,38 @@ async function main(){
   await page.goto(origin+'/people/reader/')
   variant='picture'
   const req={op:'list',status:'collect',start:0}
-  const picture = await execute(req)
+  const picture = await load()
   await page.goto(origin+'/mine/')
-  const mine = await execute(req)
+  const mine = await load()
   console.log(site,'image before heading:',picture.error||'ok','shelf link outside account menu:',mine.error||'ok')
-  assert.equal(picture.error,'layout')
-  assert.equal(mine.error,'layout')
+  for (const result of [picture,mine]) {
+    assert.equal(result.rows[0].title,'测试书名')
+    assert.equal(result.rows[0].stars,4)
+    assert.equal(result.rows.length,1)
+  }
+  assert.equal((await execute({...req,stage:'records',route:'/people/another/collect'})).error,'destination')
+  await page.goto(origin+'/mine/')
+  assert.equal((await load('do')).rows[0].title,'第二条')
+  await page.goto(origin+'/mine/')
+  assert.deepEqual((await load('wish')).rows,[])
+  await page.goto(origin+'/mine/')
+  await page.setContent('<div id="db-usr-profile"><a href="https://www.douban.com/people/reader/">账户</a></div>')
+  assert.equal((await load('collect',15)).rows[0].id,'321')
+  const records={...req,stage:'records',route:'/people/reader/collect',start:15}
+  for (const [content,expected] of [
+     ['<div id="db-global-nav"><a class="nav-login" href="/passport/login">登录</a></div>','login'],
+     ['<p>unknown</p>','shelf'],
+     ['<div class="grid-view"><div class="item"><a href="https://elsewhere.example/subject/321/">xx</a></div></div>','links'],
+     ['<div class="grid-view"><div class="item"><a href="/subject/321/"><img></a></div></div>','titles'],
+     ['<form action="/captcha"></form>','site']
+  ]) {
+    await page.setContent(content)
+    assert.equal((await execute(records)).error,expected)
+  }
+  await page.goto(origin+'/mine/')
+  await page.setContent('<div class="article"><div class="comment"><a href="/people/unrelated/">another user</a></div></div>')
+  assert.equal((await execute({...req,stage:'home'})).error,'profile')
+  assert.equal(saved,2)
   await page.close()
   console.log(site,'Chromium offline integration passed')
  }

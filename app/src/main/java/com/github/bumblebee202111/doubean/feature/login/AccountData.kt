@@ -16,6 +16,13 @@ internal class SessionProblem(val code: String) : IOException(code) {
         "changed" -> "豆瓣记录已变化，请刷新后再评分。"
         "site" -> "豆瓣要求进一步核验，请先打开验证页面。"
         "unconfirmed" -> "未能确认提交结果。请先刷新查看，避免重复提交。"
+        "profile" -> "未能从豆瓣个人页定位自己的列表（P1）。"
+        "destination" -> "豆瓣跳转到了其他页面，没有读取列表（P2）。"
+        "paging" -> "豆瓣未返回请求的页码（P3）。"
+        "shelf" -> "已打开列表页，未识别出记录区域（L1）。"
+        "links" -> "已找到记录，但没有可用的条目链接（L2）。"
+        "titles" -> "已找到条目链接，但缺少标题（L3）。"
+        "parse" -> "豆瓣页面解析失败（L4）。"
         "layout" -> "豆瓣未返回可识别的记录，可重试或查看原页。"
         else -> "暂时连不上豆瓣，请稍后重试。"
     }
@@ -44,7 +51,7 @@ internal object AccountData {
     }
 
     internal fun rows(json: JSONObject, section: Section, start: Int): RecordPage {
-        val array = json.optJSONArray("rows") ?: throw SessionProblem("layout")
+        val array = json.optJSONArray("rows") ?: throw SessionProblem("parse")
         val items = buildList {
             for (i in 0 until minOf(50, array.length())) {
                 val box = array.optJSONObject(i) ?: continue
@@ -60,7 +67,7 @@ internal object AccountData {
                 add(Record(Title(id, name, image, "", type, meta), box.optInt("stars",0).takeIf { it in 1..5 } ?: 0))
             }
         }.distinctBy { it.title.id }
-        if (array.length() > 0 && items.isEmpty()) throw SessionProblem("layout")
+        if (array.length() > 0 && items.isEmpty()) throw SessionProblem("links")
         return RecordPage(items, json.optInt("next",0).takeIf { it > start && items.isNotEmpty() } ?: 0)
     }
 

@@ -226,11 +226,13 @@ internal suspend fun accountRequest(
 ): org.json.JSONObject = withContext(Dispatchers.Main.immediate) {
     require(site == "movie" || site == "book")
     val host = "$site.douban.com"
-    val ready = kotlinx.coroutines.CompletableDeferred<String>()
+    val listing = args.optString("op") == "list"
+    val home = "www.douban.com"
+    var ready = kotlinx.coroutines.CompletableDeferred<String>()
     val browser = WebView(context)
     val path = "/j/subject/" + args.optString("id","") + "/interest"
     val saving = args.optString("op") == "save"
-    val listPath = Regex("/people/[a-zA-Z0-9_.-]+/(collect|do|wish)/?")
+    fun accepted(h: String?) = h == host || (listing && h == home)
     try {
         browser.settings.apply {
             javaScriptEnabled = true
@@ -249,17 +251,15 @@ internal suspend fun accountRequest(
             }
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 if (!req.isForMainFrame) return true
-                if (WebPolicy.parse(req.url.toString())?.host == host) return false
+                if (accepted(WebPolicy.parse(req.url.toString())?.host)) return false
                 reject(req.url.toString())
                 return true
             }
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
                 val uri = WebPolicy.parse(req.url.toString())
-                if (uri?.host == host) {
-                    if (req.isForMainFrame && req.method == "GET") return null
-                    if (uri.path == path && (req.method == "GET" || (saving && req.method == "POST"))) return null
-                    if (req.method == "GET" && listPath.matches(uri.path)) return null
-                }
+                if (req.isForMainFrame && req.method == "GET" && accepted(uri?.host)) return null
+                if (!listing && uri?.host == host && uri.path == path &&
+                    (req.method == "GET" || (saving && req.method == "POST"))) return null
                 return WebResourceResponse("text/plain", "UTF-8", java.io.ByteArrayInputStream(byteArrayOf()))
             }
             override fun onReceivedError(v: WebView, req: WebResourceRequest, err: WebResourceError) {
@@ -271,29 +271,51 @@ internal suspend fun accountRequest(
             override fun onPageFinished(v: WebView, url: String) {
                 if (v.url != url) return
                 val uri = WebPolicy.parse(url)
-                if (uri?.host == host && WebPolicy.proofPage(url)) ready.complete(url) else reject(url)
+                if (accepted(uri?.host) && WebPolicy.proofPage(url)) ready.complete(url) else reject(url)
             }
         }
-        browser.loadUrl("https://$host/mine/")
-        val page = ready.await()
+        suspend fun navigate(target: String): String {
+            ready = kotlinx.coroutines.CompletableDeferred()
+            browser.loadUrl(target)
+            return ready.await()
+        }
+        var page = navigate("https://$host/mine/")
         suspend fun evaluate(code: String): String = suspendCancellableCoroutine { c ->
             if (browser.url != page) c.resume("""{"error":"site"}""")
             else browser.evaluateJavascript(code) { if (c.isActive) c.resume(it ?: "null") }
         }
-        evaluate("""
-          (function(){
-            $script
-            window.__doubeanReply = null;
-            accountRequest($args).then(r => { window.__doubeanReply = r })
-              .catch(() => { window.__doubeanReply = {error:'layout'} });
-          })()
-        """.trimIndent())
-        var result: String
-        do {
-            delay(160)
-            result = evaluate("window.__doubeanReply")
-        } while (result == "null" || result == "undefined")
-        org.json.JSONObject(result)
+        suspend fun extract(): org.json.JSONObject {
+            evaluate("""
+              (function(){
+                $script
+                window.__doubeanReply = null;
+                accountRequest($args).then(r => { window.__doubeanReply = r })
+                  .catch(() => { window.__doubeanReply = {error:'parse'} });
+              })()
+            """.trimIndent())
+            var result: String
+            do {
+                delay(120)
+                result = evaluate("window.__doubeanReply")
+            } while (result == "null" || result == "undefined")
+            return org.json.JSONObject(result)
+        }
+        if (!listing) return@withContext extract()
+        // Load the actual collection as a first-party document. Redirects, verification pages
+        // and HTML are handled as navigations rather than as opaque failures of fetch().
+        args.put("stage", "home")
+        var resolved = extract()
+        if (resolved.optString("error") == "profile" && WebPolicy.parse(page)?.host != home) {
+            page = navigate("https://$home/mine/")
+            resolved = extract()
+        }
+        if (resolved.has("error")) return@withContext resolved
+        val route = resolved.optString("route")
+        val target = WebPolicy.shelfUrl(site, route, args.optString("status"), args.optInt("start",-1))
+            ?: throw SessionProblem("profile")
+        args.put("stage","records").put("route",route)
+        page = navigate(target)
+        extract()
     } finally {
         browser.stopLoading()
         browser.webViewClient = WebViewClient()

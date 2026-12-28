@@ -45,7 +45,7 @@ private fun AccountHelp(error: SessionProblem, site: String, url: String, open: 
 @Composable
 internal fun PersonalShelf(
     section: Section, status: String, change: (String) -> Unit, back: () -> Unit,
-    open: (Page) -> Unit, select: (Title) -> Unit, visible: Boolean, verified: () -> Unit
+    open: (Page) -> Unit, select: (Title) -> Unit, visible: Boolean, checked: (SessionProblem?) -> Unit
 ) {
     val book = section == Section.BOOK
     val context = LocalContext.current
@@ -69,9 +69,13 @@ internal fun PersonalShelf(
             val result = AccountData.records(context, section, status, start)
             records = (if (start == 0) result.rows else records + result.rows).distinctBy { it.title.id }
             next = result.next
-            verified()
+            checked(null)
         } catch (cancel: CancellationException) { throw cancel }
-          catch (e: SessionProblem) { error = e }
+          catch (e: SessionProblem) {
+            if (e.code == "login") records = emptyList()
+            error = e
+            checked(e)
+        }
         finally { busy = false }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {

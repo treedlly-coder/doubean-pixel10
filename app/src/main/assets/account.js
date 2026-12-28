@@ -1,7 +1,103 @@
+// Resolve only account-owned links on the page reached from /mine/. Never use an arbitrary profile in a feed.
+function shelfPage(q, origin) {
+    const here = new URL(location.href)
+    const allowed = ['wish','do','collect']
+    if (!allowed.includes(q.status) || !Number.isSafeInteger(q.start) || q.start < 0) return {error:'request'}
+    const nav = document.querySelector('#db-global-nav,.global-nav')
+    if (nav?.querySelector('a[href*="/passport/login"],a[href*="/accounts/login"],a.nav-login') ||
+        document.querySelector('form[action*="/passport/login"],iframe[src*="/passport/login"]')) return {error:'login'}
+    if (document.querySelector('#captcha_image,form[action*="/captcha"],#captcha-form')) return {error:'site'}
+    const profile = /^[/]people[/]([A-Za-z0-9_.-]+)(?:[/](wish|do|collect))?[/]?$/
+    const me = here.pathname.match(profile)
+    const clean = id => id && id !== '.' && id !== '..' && id.length < 128
+    const linkURL = node => {
+        const href = node?.getAttribute('href')
+        if (!href) return null
+        try { return new URL(href,here) } catch { return null }
+    }
+    if (q.stage !== 'records') {
+        if (!me && !/^[/]mine[/]?$/.test(here.pathname) && here.pathname !== '/') return {error:'profile'}
+        const found = new Set()
+        function lookup(selector, onlyShelf) {
+            for (const anchor of document.querySelectorAll(selector)) {
+                const u = linkURL(anchor)
+                if (!u || ![origin,here.origin,'https://www.douban.com'].includes(u.origin)) continue
+                const match = u.pathname.match(profile)
+                if (!match || !clean(match[1]) || (onlyShelf && !match[2])) continue
+                found.add(match[1])
+            }
+        }
+        if (clean(me?.[1])) found.add(me[1])
+        if (!found.size) lookup('#db-usr-profile a[href], .nav-user-account a[href], .user-info .avatar a[href], #db-global-nav a[href*="/people/"]', false)
+        if (!found.size) lookup('.article h2 a[href],.article .hd a[href], .article .pl a[href], .user-info a[href], .user-profile a[href],.aside .user-info a[href], #db-nav-book a[href], #db-nav-movie a[href],#book h2 a[href],#movie h2 a[href]', true)
+        if (found.size !== 1) return {error:'profile'}
+        const uid = Array.from(found)[0]
+        return {route:'/people/' + uid + '/' + q.status}
+    }
+    if (here.origin !== origin || !me || me[2] !== q.status || here.pathname.replace(/[/]$/,'') !== q.route)
+        return {error:'destination'}
+    if (Number(here.searchParams.get('start') || 0) !== q.start) return {error:'paging'}
+    const primary = document.querySelector('.article, #content') || document
+    const roots = primary.querySelectorAll('.grid-view,.list-view,.subject-list,.interest-list,.item-list,#list')
+    const nodes = roots.length ? [...roots] : [primary]
+    const rows = []
+    const seen = new Set()
+    let candidates = 0
+    function subjectId(a) {
+        const u = linkURL(a)
+        if (!u || !['https:','http:'].includes(u.protocol) || u.host !== here.host) return null
+        return u.pathname.match(/^[/]subject[/]([0-9]{1,16})[/]?$/)?.[1]
+    }
+    const text = node => (node?.textContent || '').replace(/\s+/g,' ').trim()
+    for (const root of nodes) {
+        for (const a of root.querySelectorAll('a[href*="/subject/"]')) {
+            if (a.closest('.aside, .recommendations, #recommendations, .comments, .comment, .review, .tags')) continue
+            const id = subjectId(a)
+            if (!id || seen.has(id)) continue
+            const box = a.closest('.subject-item, .item, .interest-item, .subject-card, .list-item, li.subject, tr, .subject-list > li, .interest-list > li, .grid-view > li, .list-view > li') ||
+                a.closest('.info, .pic, li, h2, h3')?.parentElement
+            if (!box || box === document.body || box === primary && !roots.length) continue
+            candidates++
+            const links = [...box.querySelectorAll('a[href*="/subject/"]')].filter(n=>subjectId(n)===id)
+            // querySelector with comma-separated selectors returns the first node in document order.
+            // Look for the actual title before considering an empty poster link.
+            const named = links.find(n=>n.closest('h2,h3,.title,.name') && text(n)) || links.find(n=>text(n))
+            const img = links.find(n=>n.querySelector('img'))?.querySelector('img') || box.querySelector('img')
+            const title = (text(named?.querySelector('em')) || text(named) || links.find(n=>n.title?.trim())?.title ||
+                img?.alt || img?.title || '').trim().slice(0,150)
+            if (!title) continue
+            const meta = text(box.querySelector('.intro,.pub,.subject-abstract,.abstract')).slice(0,130)
+            const rank = box.querySelector('[class*="rating"][class*="-t"],[class*="allstar"]')
+            const stars = Number(rank?.className.match(/(?:rating([1-5])-t|allstar([1-5])0)/)?.slice(1).find(Boolean) || 0)
+            const image = (img?.getAttribute('data-original') || img?.getAttribute('data-src') || img?.getAttribute('src') || '').slice(0,500)
+            rows.push({id,title,meta,stars,image})
+            seen.add(id)
+            if (rows.length >= 50) break
+        }
+        if (rows.length >= 50) break
+    }
+    if (!rows.length) {
+        if (candidates) return {error:'titles'}
+        if (primary.querySelector('.subject-item,.item,.interest-item,.subject-card,.list-item')) return {error:'links'}
+        const empty = primary.querySelector('.empty,.no-item,.no-result,.empty-list') ||
+            /(?:暂无|还没有|尚未|没有找到|没有符合|目前没有|共\s*0\s*[部本]|[（(]\s*0\s*[)）])/.test(text(primary.querySelector('.pl2,.pl,.empty-tip,.no-data,h1')) + text(document.querySelector('h1'))) ||
+            (roots.length && [...roots].every(n=>!text(n) && !n.querySelector('a,img,script')))
+        if (!empty) return {error:'shelf'}
+    }
+    const more = document.querySelector('.paginator .next a, .next > a, a[rel="next"], link[rel="next"]')
+    const next = linkURL(more)
+    const offset = next && next.origin === origin && next.pathname.replace(/[/]$/,'') === q.route ? Number(next.searchParams.get('start')) : 0
+    return {rows, next: Number.isSafeInteger(offset) && offset > q.start ? offset : 0}
+}
+
 // Runs only on a first-party document opened from /mine/. Return structured rows or a rating, never form HTML.
 async function accountRequest(q) {
     const origin = 'https://' + q.site + '.douban.com'
-    if (!['movie','book'].includes(q.site) || location.origin !== origin) return {error:'site'}
+    if (!['movie','book'].includes(q.site)) return {error:'site'}
+    if (q.op === 'list' && (location.origin === origin || (q.stage === 'home' && location.origin === 'https://www.douban.com'))) {
+        return shelfPage(q, origin)
+    }
+    if (location.origin !== origin || q.op === 'list') return {error:'site'}
     const profile = /^[/]people[/]([a-zA-Z0-9_.-]+)[/]?$/
     const owner = location.pathname.match(profile)
     const nav = document.querySelector('#db-global-nav,.global-nav')
@@ -13,38 +109,6 @@ async function accountRequest(q) {
         const res = await fetch(path, {...opts, ...extra})
         if (!res.ok) throw Error('network')
         return res
-    }
-    if (q.op === 'list') {
-        if (!['wish','do','collect'].includes(q.status) || !Number.isSafeInteger(q.start) || q.start < 0) return {error:'site'}
-        const profileLink = nav?.querySelector('.nav-user-account a[href*="/people/"]')
-        const uid = owner?.[1] || (profileLink && new URL(profileLink.href).pathname.match(profile)?.[1])
-        if (!uid || uid === '.' || uid === '..') return {error:'layout'}
-        const path = '/people/' + uid + '/' + q.status
-        const res = await request(path + '?start=' + q.start + '&sort=time&mode=grid')
-        const doc = new DOMParser().parseFromString(await res.text(), 'text/html')
-        if (doc.querySelector('#db-global-nav a[href*="/passport/login"], iframe[src*="/passport/login"]')) return {error:'login'}
-        const entries = doc.querySelectorAll('.grid-view .item, .list-view .item, .subject-item, .article .item')
-        const rows = []
-        for (const box of entries) {
-            const link = box.querySelector('.title a[href*="/subject/"],h2 a[href*="/subject/"],.info a[href*="/subject/"],a[href*="/subject/"]')
-            if (!link) continue
-            const url = new URL(link.getAttribute('href'),origin)
-            const id = url.pathname.match(/^[/]subject[/]([0-9]{1,16})[/]?$/)?.[1]
-            if (url.origin !== origin || !id) continue
-            const img = box.querySelector('img')
-            const title = (link.querySelector('em')?.textContent || link.textContent.trim() || link.title || img?.alt || '').trim().slice(0,150)
-            if (!title) continue
-            const meta = (box.querySelector('.intro,.pub,.subject-abstract')?.textContent || '').trim().slice(0,130)
-            const tag = box.querySelector('[class*="rating"][class*="-t"],[class*="allstar"]')
-            const stars = Number(tag?.className.match(/(?:rating([1-5])-t|allstar([1-5])0)/)?.slice(1).find(Boolean) || 0)
-            rows.push({id, title, meta, stars, image:(img?.getAttribute('data-original') || img?.getAttribute('src') || '').slice(0,500)})
-            if (rows.length === 50) break
-        }
-        if (!rows.length && (entries.length || !doc.querySelector('.grid-view,.list-view,.subject-list,.article .pl2,.article .empty'))) return {error:'layout'}
-        const more = doc.querySelector('.paginator .next a,link[rel="next"]')
-        const next = more && new URL(more.getAttribute('href'),origin)
-        const start = next && next.origin === origin && next.pathname.replace(/[/]$/, '') === path ? Number(next.searchParams.get('start')) : 0
-        return {rows, next: Number.isSafeInteger(start) && start > q.start ? start : 0}
     }
     if (!/^[0-9]{1,16}$/.test(q.id)) return {error:'site'}
     const path = '/j/subject/' + q.id + '/interest'
