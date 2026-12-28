@@ -33,8 +33,30 @@ class MainActivity : ComponentActivity() {
                     if (ok) {
                         case++
                         Fixture.scenario = case
-                        if (case == 3) android.util.Log.i("ShelfTest","ALL_OK")
-                    } else case = 3
+
+                    } else case = 6
+                }
+            } else if (case == 3 || case == 4) {
+                val activity = this@MainActivity
+                LaunchedEffect(case) {
+                    val section = if (case == 3) Section.BOOK else Section.TV
+                    val item = com.github.bumblebee202111.doubean.data.Title("987","Test",null,"",section)
+                    Fixture.posts = 0
+                    Fixture.reads = 0
+                    try {
+                        val old = AccountData.read(activity,item)
+                        val fresh = AccountData.save(activity,item,old,4)
+                        val ok = old.stars == 0 && fresh.stars == 4 && fresh.status == "collect" &&
+                            Fixture.posts == 1 && Fixture.reads == 4
+                        android.util.Log.i("ShelfTest","rating=$case ok=$ok posts=${Fixture.posts} reads=${Fixture.reads}")
+                        if (ok) {
+                            case++
+                            Fixture.scenario = case
+                            if (case == 5) android.util.Log.i("ShelfTest","ALL_OK")
+                        }
+                    } catch (e:SessionProblem) {
+                        android.util.Log.i("ShelfTest","rating=$case ok=false issue=${e.code}")
+                    }
                 }
             }
         }
@@ -46,6 +68,10 @@ src = page.read_text()
 head, tail = src.split('internal fun ShelfReader(', 1)
 hook = "browser.webViewClient = object : WebViewClient() {"
 assert tail.count(hook) == 1
+# Intercept every rating request inside the disposable debug app. Never reach a real host.
+start = head.index("            override fun shouldInterceptRequest(view: WebView")
+end = head.index("            override fun onReceivedError",start)
+head = head[:start] + "            override fun shouldInterceptRequest(v:WebView,req:WebResourceRequest) = Fixture.response(req)\n" + head[end:]
 tail = tail.replace(hook,hook+"""
             override fun shouldInterceptRequest(v:WebView,req:WebResourceRequest) = Fixture.response(req)
 """)
@@ -57,11 +83,26 @@ import android.webkit.*
 internal object Fixture {
     @Volatile var scenario = 0
     var promptSeen = false
+    @Volatile var posts = 0
+    @Volatile var reads = 0
     fun response(req: WebResourceRequest): WebResourceResponse {
         val path = req.url.path
         val status = if (scenario == 2) 403 else 200
         val text = when {
             status == 403 -> "Access denied"
+            scenario >= 3 && path == "/subject/987/" -> "<html><body><div id='db-global-nav'>Profile</div></body></html>"
+            scenario >= 3 && path == "/j/subject/987/interest" && req.method == "POST" -> {
+                posts++
+                org.json.JSONObject().put("r",0).toString()
+            }
+            scenario >= 3 && path == "/j/subject/987/interest" -> {
+                reads++
+                val saved = posts == 1 && reads >= 4
+                val stars = if (saved) 4 else 0
+                val status = if (saved) "done" else ""
+                val html = "<form action='/j/subject/987/interest' method='post'><input type='radio' name='interest' value='collect'><span id='n_rating' rating='$stars'></span></form>"
+                org.json.JSONObject().put("html", html).put("interest_status",status).toString()
+            }
             req.method != "GET" -> "Unsupported"
             scenario == 0 && path == "/mine/" ->
                 \"\"\"<html><body><form id="captcha-form">Test challenge</form>

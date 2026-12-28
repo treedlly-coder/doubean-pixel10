@@ -22,6 +22,8 @@ internal class SessionProblem(val code: String) : IOException(code) {
         "mobile" -> "移动页没有返回有效记录（M1）。可在原页查看。"
         "redirect" -> "豆瓣跳转到了其他页面（N2），未确认记录。"
         "blocked" -> "已阻止跳转到非豆瓣站点（N3）。"
+        "refused" -> "豆瓣未接受评分。可在条目原页检查原因并完成评分。"
+        "unchanged" -> "豆瓣返回的评分还没更新。请先核对原页。"
         "unconfirmed" -> "未能确认提交结果。请先刷新查看，避免重复提交。"
         "profile" -> "未能从豆瓣个人页定位自己的列表（P1）。"
         "destination" -> "豆瓣跳转到了其他页面，没有读取列表（P2）。"

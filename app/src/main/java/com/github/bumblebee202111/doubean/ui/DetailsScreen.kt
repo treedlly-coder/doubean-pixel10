@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.pager.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.*
@@ -35,8 +36,16 @@ internal fun DetailsScreen(
     val view = LocalView.current
     val scale = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
+    val pager = rememberPagerState(pageCount = { 2 })
+    val comments = rememberCommentList(subject, visible && pager.currentPage == 1, result, { review = it }) {
+        open(Page("豆瓣短评", subject.page + "comments/"))
+    }
     val exit: () -> Unit = {
-        if (review != null) review = null else back()
+        when {
+            review != null -> review = null
+            pager.currentPage == 1 -> { scope.launch { pager.animateScrollToPage(0) } }
+            else -> back()
+        }
     }
     PredictiveBackHandler(enabled = visible && !zoom) { events ->
         try {
@@ -86,55 +95,57 @@ internal fun DetailsScreen(
             val article = review
             if (article != null) {
                 Article(subject, article)
-            } else LazyColumn(state = list, contentPadding = PaddingValues(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        cover(displayed, Modifier.fillMaxWidth(.35f).aspectRatio(.70f)
-                            .clickable(enabled = displayed.image != null, onClickLabel = "查看大图") { zoom = true })
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(subject.title, style = MaterialTheme.typography.headlineSmall)
-                            val line = subject.subtitle.ifBlank { subject.note.takeUnless { it.startsWith("★") }.orEmpty() }
-                            if (line.isNotBlank()) Text(line, maxLines = 5, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                        }
+            } else {
+                PrimaryTabRow(selectedTabIndex = pager.currentPage) {
+                    listOf("详情","评论").forEachIndexed { index, title ->
+                        Tab(selected = pager.currentPage == index, onClick = {
+                            scope.launch { pager.animateScrollToPage(index) }
+                        }, text = { Text(title) })
                     }
                 }
-                item(key = "ratings") { rating() }
-                val data = result
-                if (data == null) item {
-                    if (problem != null) {
-                        Text(problem.orEmpty())
-                        Row {
-                            TextButton(onClick = { retry++ }) { Text("重试") }
-                            TextButton(onClick = { open(Page(subject.title, subject.page)) }) { Text("打开原页") }
+                HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalAlignment = androidx.compose.ui.Alignment.Top) { index ->
+                    if (index == 1) {
+                        comments()
+                    } else {
+                        LazyColumn(state = list, contentPadding = PaddingValues(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            item {
+                                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                                    cover(displayed, Modifier.fillMaxWidth(.35f).aspectRatio(.70f)
+                                        .clickable(enabled = displayed.image != null, onClickLabel = "查看大图") { zoom = true })
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Text(subject.title, style = MaterialTheme.typography.headlineSmall)
+                                        val line = subject.subtitle.ifBlank { subject.note.takeUnless { it.startsWith("★") }.orEmpty() }
+                                        if (line.isNotBlank()) Text(line, maxLines = 5, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                            item(key = "ratings") { rating() }
+                            val data = result
+                            if (data == null) item {
+                                if (problem != null) {
+                                    Text(problem.orEmpty())
+                                    Row {
+                                        TextButton(onClick = { retry++ }) { Text("重试") }
+                                        TextButton(onClick = { open(Page(subject.title, subject.page)) }) { Text("打开原页") }
+                                    }
+                                } else LinearProgressIndicator(Modifier.fillMaxWidth())
+                            } else {
+                                if (data.description.isNotEmpty()) item {
+                                    Text("简介", style = MaterialTheme.typography.titleLarge)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(data.description, style = MaterialTheme.typography.bodyLarge)
+                                }
+                                if (data.facts.isNotEmpty()) item {
+                                    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
+                                        Text(data.facts.joinToString("\n"), Modifier.fillMaxWidth().padding(16.dp),
+                                            style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                            }
                         }
-                    } else LinearProgressIndicator(Modifier.fillMaxWidth())
-                } else {
-                    if (data.description.isNotEmpty()) item {
-                        Text("简介", style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.height(8.dp))
-                        Text(data.description, style = MaterialTheme.typography.bodyLarge)
-                    }
-                    if (data.facts.isNotEmpty()) item {
-                        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
-                            Text(data.facts.joinToString("\n"), Modifier.fillMaxWidth().padding(16.dp),
-                                style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                    if (data.comments.isEmpty() && data.reviews.isEmpty()) item {
-                        TextButton(onClick = { open(Page(subject.title, subject.page)) }) { Text("在豆瓣查看评论") }
-                    }
-                    if (data.comments.isNotEmpty()) item { Text("短评", style = MaterialTheme.typography.titleLarge) }
-                    items(data.comments) { note ->
-                        Text(note)
-                        HorizontalDivider(Modifier.padding(top = 12.dp))
-                    }
-                    if (data.reviews.isNotEmpty()) item { Text("长评", style = MaterialTheme.typography.titleLarge) }
-                    items(data.reviews, key = { it.id }) { row ->
-                        ListItem(headlineContent = { Text(row.heading) },
-                            supportingContent = { Text(row.author) },
-                            modifier = Modifier.clickable { review = row })
                     }
                 }
             }

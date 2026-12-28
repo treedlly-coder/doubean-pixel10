@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,7 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
-data class Page(val label: String, val url: String, val verify: Boolean = false)
+data class Page(val label: String, val url: String, val verify: Boolean = false, val rating: Boolean = false)
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -120,6 +123,11 @@ fun AccountPage(
                     busy = false
                     history = v.canGoBack()
                     if (failed) return
+                    if (page.rating && url == page.url) {
+                        // Reveal the official rating controls. Never click, fill or submit the page for the user.
+                        v.evaluateJavascript("document.querySelector('#interest_sectl, #interest, .interest-status')?.scrollIntoView({block:'center'})", null)
+                        notice = "请先核对已有评分。需要修改时，请在原页选择星级并保存，返回后会重新读取。"
+                    }
                     if (!WebPolicy.proofPage(url)) {
                         if (page.verify && host == "m.douban.com") alternate = true
                         if (page.verify && host == "sec.douban.com")
@@ -180,23 +188,28 @@ fun AccountPage(
         if (!page.verify && history && view.canGoBack()) view.goBack() else close()
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = close) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "关闭") }
             Column(Modifier.weight(1f)) {
                 Text(page.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                Text(host, maxLines = 1, style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Rounded.Lock, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text(host, maxLines = 1, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             IconButton(onClick = { view.stopLoading(); view.loadUrl(page.url) }) {
                 Icon(Icons.Rounded.Refresh, "重新打开")
             }
-            if (page.verify) {
-                TextButton(enabled = !busy, onClick = { view.loadUrl(WebPolicy.HOME) }) { Text("核验登录") }
+            if (page.verify && host != "sec.douban.com" && (alternate || notice != null || host == "accounts.douban.com")) {
+                FilledTonalButton(enabled = !busy, onClick = { view.loadUrl(WebPolicy.HOME) }) { Text("核验登录") }
+            } else if (page.rating) {
+                FilledTonalButton(onClick = close) { Text("返回核对") }
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         notice?.let { message ->
-            Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+            Surface(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                     if (page.verify && alternate) {
@@ -212,7 +225,7 @@ fun AccountPage(
         }
         AndroidView(
             factory = { view.apply { if (WebPolicy.parse(page.url) != null) loadUrl(page.url) } },
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)),
             onRelease = {
                 it.stopLoading()
                 it.webViewClient = WebViewClient()
@@ -233,7 +246,10 @@ internal suspend fun accountRequest(
     require(args.optString("op") in setOf("read","save"))
     var ready = kotlinx.coroutines.CompletableDeferred<String>()
     val browser = WebView(context)
-    val path = "/j/subject/" + args.optString("id","") + "/interest"
+    val id = args.getString("id")
+    require(id.matches(Regex("[0-9]{1,16}")))
+    val subjectPath = "/subject/$id"
+    val path = "/j$subjectPath/interest"
     val saving = args.optString("op") == "save"
     fun accepted(h: String?) = h == host
     try {
@@ -274,7 +290,7 @@ internal suspend fun accountRequest(
             override fun onPageFinished(v: WebView, url: String) {
                 if (v.url != url) return
                 val uri = WebPolicy.parse(url)
-                if (accepted(uri?.host) && WebPolicy.proofPage(url)) ready.complete(url) else reject(url)
+                if (accepted(uri?.host) && uri?.path?.trimEnd('/') == subjectPath) ready.complete(url) else reject(url)
             }
         }
         suspend fun navigate(target: String): String {
@@ -282,7 +298,7 @@ internal suspend fun accountRequest(
             browser.loadUrl(target)
             return ready.await()
         }
-        val page = navigate("https://$host/mine/")
+        val page = navigate("https://$host$subjectPath/")
         runAccountScript(browser,page,script,args)
     } finally {
         browser.stopLoading()

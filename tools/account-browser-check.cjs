@@ -26,7 +26,7 @@ async function main(){
      <div class="pic"><a href="/subject/321/"><img alt="" src="https://img1.doubanio.com/view/sample.jpg"></a></div>
      <div class="info"><h2><a href="/subject/321/">测试书名</a></h2><div class="pub">测试作者</div><span class="rating4-t"></span></div>
      </li></ul></div>`)
-   if (url.pathname==='/people/reader/') return body('<div id="db-global-nav"><div class="nav-user-account"><a href="/people/reader/">me</a></div></div>')
+   if (url.pathname==='/subject/321/' || url.pathname==='/people/reader/') return body('<div id="db-global-nav"><div class="nav-user-account"><a href="/people/reader/">me</a></div></div>')
    if (url.pathname==='/people/reader/collect') return body(`<div class="grid-view">
      <div class="item"><div class="pic"><img src="https://img1.doubanio.com/view/test.jpg"></div>
      <div class="info"><ul><li class="title"><a href="/subject/321/"><em>测试条目</em> / Test</a></li><li class="intro">测试资料</li>
@@ -50,7 +50,7 @@ async function main(){
      <input name="private" type="checkbox" checked>
      <input name="share-shuo" type="checkbox" checked>
      </form>`
-    return route.fulfill({json:{interest_status:interest,html:form}})
+    return route.fulfill({json:{interest_status:stars?'done':interest,html:form}})
    }
    return route.abort()
   })
@@ -60,7 +60,9 @@ async function main(){
     await page.waitForFunction(()=>window.__doubeanReply!==null)
     return await page.evaluate(()=>window.__doubeanReply)
   }
+  await page.goto(origin+'/subject/321/')
   assert.deepEqual(await execute({op:'read'}),{status:'wish',stars:0})
+  await page.goto(origin+'/people/reader/')
   async function load(status='collect',start=0) {
     const args={op:'list',status,start,stage:'home'}
     const resolved=await execute(args)
@@ -73,13 +75,14 @@ async function main(){
   assert.deepEqual(list.rows[0],{id:'321',title:'测试条目',meta:'测试资料',image:'https://img1.doubanio.com/view/test.jpg',stars:4})
   assert.equal(saved,0)
   await page.goto(origin+'/people/reader/')
+  await page.goto(origin+'/subject/321/')
   const q={op:'save',stars:4,previous:0,status:'wish'}
   assert.deepEqual(await execute(q),{stars:4,status:'collect'})
   assert.deepEqual(out[0],{rating:'4',interest:'collect',tags:'历史',comment:'保持原样',private:'on'})
   assert.equal((await execute(q)).error,'changed')
   assert.equal(saved,1)
   refused=true
-  assert.equal((await execute({...q,status:'collect',stars:5,previous:4})).error,'unconfirmed')
+  assert.equal((await execute({...q,status:'collect',stars:5,previous:4})).error,'unchanged')
   assert.equal(saved,2)
   await page.evaluate(()=>document.querySelector('#db-global-nav').innerHTML='<a class="nav-login" href="/passport/login">login</a>')
   assert.equal((await execute(q)).error,'login')

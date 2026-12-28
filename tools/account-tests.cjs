@@ -11,7 +11,8 @@ async function run(options = {}) {
     method:'post',
     getAttribute: () => options.action || route,
     querySelector(s) {
-      if (s.startsWith('#n_rating')) return {value:stars}
+      if (s.startsWith('#n_rating')) return {value:options.delay && reads === 2 ? 2 : stars}
+      if (!s.startsWith('input[name="interest"]')) return null
       return {value:'collect'}
     }
   }
@@ -24,8 +25,8 @@ async function run(options = {}) {
   }
   const env = {
     document:{querySelector:sel=>sel.startsWith('#db-global-nav') ? {querySelector:s=>options.login && s.includes('passport') ? {} : null} : null},
-    location:{href:'https://'+site+'.douban.com/people/reader/',origin:options.origin || origin,pathname:'/people/reader/'},
-    URL,URLSearchParams,
+    location:{href:'https://'+site+'.douban.com/people/reader/',origin:options.origin || origin,pathname:options.op==='list'?'/people/reader/':'/subject/123/'},
+    URL,URLSearchParams,setTimeout:fn=>fn(),
     FormData:class {
       constructor(f) {assert.equal(f,form)}
       *[Symbol.iterator]() { yield ['private','on'];yield ['comment','保留'];yield ['tags','书'];yield ['share-shuo','on'] }
@@ -52,8 +53,11 @@ async function run(options = {}) {
         assert.equal(config.body.get('tags'),'书')
         assert.equal(config.body.has('share-shuo'),false)
         assert.equal(config.body.get('interest'),'collect')
-        if (!options.refuse) stars = Number(config.body.get('rating'))
-        return {ok:!options.fail}
+        if (options.reject) return {ok:true,json:async()=>({r:1,msg:options.reject})}
+        if (options.statusCode) return {ok:false,status:options.statusCode}
+        if (!options.refuse && !options.fail) stars = Number(config.body.get('rating'))
+        if (options.drop) throw Error('lost')
+        return {ok:!options.fail,json:async()=>({r:0})}
       }
       reads++
       return {ok:true,json:async()=>({html:'form',interest_status:'collect'})}
@@ -73,11 +77,16 @@ async function run(options = {}) {
   assert.equal((await run({action:'https://elsewhere.example/'})).posts,0)
   assert.equal((await run({origin:'https://example.org'})).reads,0)
   assert.equal((await run({stars:6})).posts,0)
-  assert.equal((await run({refuse:true})).error,'unconfirmed')
+  assert.equal((await run({refuse:true})).error,'unchanged')
   assert.equal((await run({fail:true})).error,'unconfirmed')
+  assert.deepEqual(await run({delay:true}),{stars:4,status:'collect',posts:1,reads:3})
+  assert.deepEqual(await run({drop:true}),{stars:4,status:'collect',posts:1,reads:2})
+  for (const [options,code] of [[{reject:'无效操作'},'refused'],[{reject:'安全验证'},'site'],[{statusCode:403},'denied'],[{statusCode:429},'limited'],[{statusCode:401},'login']]) {
+    assert.deepEqual(await run(options),{error:code,posts:1,reads:1})
+  }
   const list=await run({op:'list'})
   assert.equal(list.route,'/people/reader/collect')
   assert.equal(list.reads,0)
   assert.equal(list.posts,0)
-  console.log('11 simulated account operations passed')
+  console.log('18 simulated account operations passed')
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -61,7 +61,7 @@ object Catalog {
     internal suspend fun get(url: String, referer: String): String =
         suspendCancellableCoroutine { result ->
             val call = client.newCall(Request.Builder().url(url).header("Referer", referer)
-                .header("User-Agent", "Doubean/0.20.4 (Android; public catalog)").build())
+                .header("User-Agent", "Doubean/0.20.5 (Android; public catalog)").build())
             result.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) { result.resumeWithException(e) }
@@ -127,7 +127,7 @@ object Catalog {
             val score = row.publicScore()
             val urls = artwork(row)
             val extra = listOf(row.field("card_subtitle"), row.field("info"), row.field("description"))
-                .filter(String::isNotEmpty).distinct().take(2).joinToString("\n")
+                .firstOrNull(String::isNotEmpty).orEmpty()
             val note = when {
                 score.isNotEmpty() -> "★ $score"
                 section == Section.BOOK -> extra.substringBefore('/').substringBefore('\n').trim().take(30)

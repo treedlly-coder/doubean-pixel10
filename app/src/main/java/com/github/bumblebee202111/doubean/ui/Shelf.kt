@@ -300,54 +300,88 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
                          checking: Boolean, open: (Page) -> Unit, show: (Section) -> Unit, onCleared: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     var clearing by remember { mutableStateOf(false) }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("我的", style = MaterialTheme.typography.headlineLarge)
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(when (account) {
-                    AccountState.UNKNOWN -> "豆瓣账号 · 待核验"
-                    AccountState.SIGNED_OUT -> "尚未登录"
-                    AccountState.ACTIVE -> if (sessionVerified) "豆瓣网页已登录" else "上次登录有效"
-                }, style = MaterialTheme.typography.titleLarge)
-                Text(when {
-                    checking -> "正在分别检查读书和影视记录…"
-                    recordState.isNotEmpty() -> "读书 · ${recordState[Section.BOOK] ?: "未检查"}　影视 · ${recordState[Section.MOVIE] ?: "未检查"}"
-                    else -> "核验时会分别检查读书和影视列表能否读取。"
-                }, style = MaterialTheme.typography.bodyMedium)
+    var settings by remember { mutableStateOf(false) }
+    val active = account == AccountState.ACTIVE
+    val enabled = !clearing && !checking
+    val colors = MaterialTheme.colorScheme
+    val login = { open(Page("登录豆瓣", WebPolicy.LOGIN, true)) }
+    val check = { open(Page("检查账号", WebPolicy.HOME, true)) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("我的", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
+            FilledTonalIconButton(onClick = { settings = true }) { Icon(Icons.Rounded.Settings, "设置") }
+        }
+        Surface(shape = RoundedCornerShape(28.dp), color = colors.surfaceContainerLow) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Surface(shape = androidx.compose.foundation.shape.CircleShape, color = colors.primaryContainer) {
+                        Icon(if (active && sessionVerified) Icons.Rounded.VerifiedUser else Icons.Rounded.Person, null,
+                            Modifier.size(60.dp).padding(15.dp), tint = colors.onPrimaryContainer)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(if (active) "豆瓣账号" else "登录豆瓣", style = MaterialTheme.typography.titleLarge)
+                        Text(when {
+                            clearing -> "正在退出…"
+                            checking -> "正在检查个人记录…"
+                            active && sessionVerified -> "已登录"
+                            active -> "已保留上次登录"
+                            else -> "登录后查看片单、书架和个人评分"
+                        }, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    }
+                    if (active) IconButton(enabled = enabled, onClick = check) {
+                        Icon(Icons.Rounded.Refresh, "检查登录", tint = colors.primary)
+                    }
+                }
                 if (checking) LinearProgressIndicator(Modifier.fillMaxWidth())
-                else if (recordState.values.any { it == "需要验证" || it == "需要登录" })
-                    Text("请直接点下方对应的个人记录，在列表里完成操作。",style = MaterialTheme.typography.bodySmall)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = !clearing && !checking, onClick = { open(Page("登录豆瓣", WebPolicy.LOGIN, true)) }) { Text("去登录") }
-                    FilledTonalButton(enabled = !clearing && !checking, onClick = { open(Page("核验登录", WebPolicy.HOME, true)) }) { Text("检查登录") }
+                if (!active) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(enabled = enabled, onClick = login, modifier = Modifier.weight(1f)) { Text("去登录") }
+                    OutlinedButton(enabled = enabled, onClick = check, modifier = Modifier.weight(1f)) { Text("检查登录") }
                 }
             }
         }
-        Text("个人记录", style = MaterialTheme.typography.titleMedium)
-        listOf(Section.MOVIE, Section.BOOK).forEach { type ->
-            val book = type == Section.BOOK
-            Surface(onClick = { if (!clearing) show(type) }, shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer) {
-                Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (book) Icons.Rounded.MenuBook else Icons.Rounded.Movie, null,
-                        tint = MaterialTheme.colorScheme.primary)
-                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                        Text(if (book) "我的读书" else "我的影视",style = MaterialTheme.typography.titleMedium)
-                        Text(if (book) "想读 · 在读 · 读过" else "想看 · 在看 · 看过",
-                            style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("个人记录", style = MaterialTheme.typography.titleMedium, color = colors.primary)
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            listOf(Section.MOVIE, Section.BOOK).forEach { type ->
+                val book = type == Section.BOOK
+                val state = recordState[type]
+                val top = if (book) 6.dp else 24.dp
+                val bottom = if (book) 24.dp else 6.dp
+                Surface(onClick = { show(type) }, enabled = !clearing,
+                    shape = RoundedCornerShape(top, top, bottom, bottom), color = colors.surfaceContainer) {
+                    Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (book) Icons.Rounded.MenuBook else Icons.Rounded.Movie, null, tint = colors.primary)
+                        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                            Text(if (book) "我的读书" else "我的影视", style = MaterialTheme.typography.titleMedium)
+                            Text(if (book) "想读 · 在读 · 读过" else "想看 · 在看 · 看过",
+                                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                        }
+                        if (state == "已读取") Icon(Icons.Rounded.Check, "已读取", tint = colors.primary)
+                        else if (state != null) Text(state, style = MaterialTheme.typography.labelSmall, color = colors.error)
+                        Icon(Icons.Rounded.ChevronRight, null)
                     }
-                    Icon(Icons.Rounded.ChevronRight,null)
                 }
             }
         }
         TextButton(enabled = !clearing, onClick = { open(Page("我的豆列","https://www.douban.com/mine/doulists")) }) {
-            Text("我的豆列 · 网页")
+            Icon(Icons.Rounded.OpenInNew, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("我的豆列")
         }
-        TextButton(enabled = !clearing && !checking, onClick = { confirm = true }) { Text("清除本机网页登录状态") }
-        DisplayInfo()
-        Text("Doubean  0.20.4", style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (settings) ModalBottomSheet(onDismissRequest = { settings = false }) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("账号与设置", style = MaterialTheme.typography.headlineSmall)
+            TextButton(enabled = enabled, onClick = { settings = false; login() }) { Text(if (active) "重新登录" else "登录豆瓣") }
+            TextButton(enabled = enabled, onClick = { settings = false; confirm = true }) {
+                Text("清除本机登录状态", color = colors.error)
+            }
+            HorizontalDivider()
+            DisplayInfo()
+            Text("Doubean  0.20.5", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant)
+        }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
         title = { Text("退出本机账号？") },

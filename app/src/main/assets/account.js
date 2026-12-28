@@ -171,7 +171,7 @@ function shelfPage(q, origin) {
     return {rows, next: Number.isSafeInteger(offset) && offset > q.start ? offset : 0}
 }
 
-// Runs only on a first-party document opened from /mine/. Return structured rows or a rating, never form HTML.
+// Runs only on an approved first-party document. Return structured rows or a rating, never form HTML.
 async function accountRequest(q) {
     const origin = 'https://' + q.site + '.douban.com'
     if (!['movie','book'].includes(q.site)) return {error:'site'}
@@ -184,51 +184,100 @@ async function accountRequest(q) {
         return shelfPage(q, origin)
     }
     if (location.origin !== origin || q.op === 'list') return {error:'site'}
-    const profile = /^[/]people[/]([a-zA-Z0-9_.-]+)[/]?$/
-    const owner = location.pathname.match(profile)
-    const nav = document.querySelector('#db-global-nav,.global-nav')
-    if (nav?.querySelector('a[href*="/passport/login"], a.nav-login')) return {error:'login'}
-    if (!owner && !/^[/]mine[/]?$/.test(location.pathname)) return {error:'site'}
-    if (!owner && !nav?.querySelector('.nav-user-account,a[href*="/accounts/logout"]')) return {error:'login'}
-    const opts = {mode:'same-origin', credentials:'same-origin', cache:'no-store', redirect:'error'}
-    async function request(path, extra) {
-        const res = await fetch(path, {...opts, ...extra})
-        if (!res.ok) throw Error('network')
-        return res
-    }
     if (!/^[0-9]{1,16}$/.test(q.id)) return {error:'site'}
-    const path = '/j/subject/' + q.id + '/interest'
-    const headers = {'X-Requested-With':'XMLHttpRequest', Accept:'application/json'}
-    async function read() {
-        const response = await request(path, {headers})
-        const data = await response.json()
-        if (!data.html) throw Error('layout')
-        const doc = new DOMParser().parseFromString(data.html,'text/html')
-        const form = doc.querySelector('form')
-        if (!form || !form.querySelector('input[name="interest"][value="collect"]')) throw Error('layout')
-        const selected = form.querySelector('input[name="interest"]:checked')?.value
-        const status = (Object.hasOwn(data,'interest_status') ? data.interest_status : selected) || ''
-        const control = form.querySelector('#n_rating,input[name="rating"]')
-        const value = Number(control?.value || control?.getAttribute('rating') || 0)
-        const stars = Number.isInteger(value) && value >= 1 && value <= 5 ? value : 0
-        return {form, stars, status:['wish','do','collect'].includes(status) ? status : ''}
+    const subject = '/subject/' + q.id
+    if (location.pathname.replace(/[/]$/,'') !== subject) return {error:'destination'}
+    const issue = documentIssue()
+    if (issue) return {error:issue}
+    if (document.querySelector('#captcha_image,form[action*="/captcha"],#captcha-form')) return {error:'site'}
+    const nav = document.querySelector('#db-global-nav,.global-nav')
+    if (nav?.querySelector('a[href*="/passport/login"], a.nav-login') ||
+        document.querySelector('form[action*="/passport/login"]')) return {error:'login'}
+    const path = '/j' + subject + '/interest'
+    const headers = {'X-Requested-With':'XMLHttpRequest', Accept:'application/json, text/javascript, */*; q=0.01'}
+    const opts = {mode:'same-origin',credentials:'same-origin',cache:'no-store',redirect:'manual',headers}
+    const fail = code => { throw Error(code) }
+    function check(res) {
+        if (res.type === 'opaqueredirect') fail('site')
+        if (!res.ok) fail(({401:'login',403:'denied',429:'limited'})[res.status] || 'network')
     }
-    const {form, stars, status} = await read()
+    function problem(data) {
+        const msg = [data?.msg,data?.message,data?.error,data?.errormsg].filter(x=>typeof x==='string').join(' ')
+        if (/登录|login/i.test(msg)) return 'login'
+        if (/频繁|稍后再试/.test(msg)) return 'limited'
+        if (data?.captcha || /验证|captcha|安全检查/i.test(msg)) return 'site'
+        if (data?.ok===false || data?.success===false || data?.error ||
+            Number(data?.r)>0 || Number(data?.code)>=400) return 'refused'
+    }
+    const known = ['login','site','limited','denied','refused','layout','network']
+    const errorOf = (e, fallback) => known.includes(e?.message) ? e.message : fallback
+    async function read() {
+        const response = await fetch(path,opts)
+        check(response)
+        const data = await response.json()
+        const issue = problem(data)
+        if (issue) fail(issue)
+        if (!data?.html) fail('layout')
+        const doc = new DOMParser().parseFromString(data.html,'text/html')
+        if (doc.querySelector('form[action*="/passport/login"]')) fail('login')
+        if (doc.querySelector('#captcha-form,input[name="captcha-solution"]')) fail('site')
+        const form = doc.querySelector('form.a_interest_form') || doc.querySelector('form')
+        if (!form || !form.querySelector('input[name="interest"][value="collect"]')) fail('layout')
+        const selected = form.querySelector('input[name="interest"]:checked')?.value
+        const states = {wish:'wish',mark:'wish',do:'do',doing:'do',collect:'collect',done:'collect'}
+        const status = [data.interest_status, selected].map(s=>Object.hasOwn(states,s) ? states[s] : '').find(Boolean) || ''
+        const field = form.querySelector('input[name="rating"]:checked') || form.querySelector('input[name="rating"]:not([type=radio])')
+        const marker = form.querySelector('#n_rating')
+        const stars = [field?.value, marker?.getAttribute?.('rating'), marker?.dataset?.rating, marker?.value,
+            data.interest?.rating?.value, data.interest?.rating].map(Number).find(n=>Number.isInteger(n) && n>=1 && n<=5) || 0
+        return {form, stars, status}
+    }
+    let before
+    try { before = await read() } catch (e) { return {error:errorOf(e,'layout')} }
+    const {form, stars, status} = before
     if (q.op === 'read') return {stars, status}
     if (q.op !== 'save' || !Number.isInteger(q.stars) || q.stars < 1 || q.stars > 5) return {error:'request'}
     if (q.previous !== stars || q.status !== status) return {error:'changed'}
     if (stars === q.stars && status === 'collect') return {stars,status}
-    const target = new URL(form.getAttribute('action') || '', origin)
-    if (target.origin !== origin || target.pathname !== path || form.method.toLowerCase() !== 'post') return {error:'layout'}
-    // Preserve the current form (including visibility, tags and comment). Never opt into sharing.
+    const target = new URL(form.getAttribute('action') || '', location.href)
+    if (target.origin !== origin || target.pathname !== path || target.username || target.password ||
+        form.method.toLowerCase() !== 'post') return {error:'layout'}
+    // Preserve the first-party form, including visibility, tags and comment. Never opt into sharing.
     const body = new URLSearchParams(new FormData(form))
     for (const key of [...body.keys()]) if (/^(share|broadcast|sync)/i.test(key)) body.delete(key)
+    const submit = form.querySelector('input[type=submit][name=save],button[type=submit][name=save]')
+    if (submit) body.set('save',submit.value || '保存')
+    if (!body.get('ck')) {
+        const control = document.querySelector('form input[type=hidden][name=ck]')
+        if (control?.value) body.set('ck',control.value)
+    }
     body.set('interest','collect')
     body.set('rating',String(q.stars))
+    // One write only. A dropped connection or a successful response alone proves nothing.
+    let uncertain = false
     try {
-        await request(path,{method:'POST',headers,body})
-        const confirmed = await read()
-        if (confirmed.stars === q.stars && confirmed.status === 'collect') return {stars:q.stars, status:'collect'}
-    } catch (_) {}
-    return {error:'unconfirmed'}
+        const reply = await fetch(path + target.search,{...opts,method:'POST',body})
+        check(reply)
+        const data = await reply.json()
+        const reason = problem(data)
+        if (reason) return {error:reason}
+    } catch (e) {
+        const code = errorOf(e,'network')
+        if (code !== 'network') return {error:code}
+        uncertain = true
+    }
+    for (const wait of [0,500,1200]) {
+        if (wait) await new Promise(resolve=>setTimeout(resolve,wait))
+        try {
+            const after = await read()
+            if (after.stars === q.stars && after.status === 'collect') return {stars:q.stars,status:'collect'}
+            if (after.stars !== stars && after.stars !== q.stars) return {error:'changed'}
+        } catch (e) {
+            const code = errorOf(e,'unconfirmed')
+            if (['site','login','limited','denied'].includes(code)) return {error:code}
+            uncertain = true
+            break
+        }
+    }
+    return {error:uncertain?'unconfirmed':'unchanged'}
 }

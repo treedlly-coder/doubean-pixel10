@@ -143,6 +143,7 @@ internal fun rememberRatingPanel(
     var error by remember(subject) { mutableStateOf<SessionProblem?>(null) }
     LaunchedEffect(subject,attempt,visible) {
         if (!visible) {
+            proposed = 0
             current = null
             saved = false
             confirm = false
@@ -152,10 +153,15 @@ internal fun rememberRatingPanel(
         error = null
         loading = true
         try {
-            current = AccountData.read(context,subject)
+            val fresh = AccountData.read(context,subject)
+            current = fresh
+            if (fresh.stars == proposed && proposed > 0 && fresh.status == "collect") {
+                proposed = 0
+                saved = true
+            }
             verified()
         } catch (cancel: CancellationException) { throw cancel }
-          catch (e: SessionProblem) { error = e; current = null }
+          catch (e: SessionProblem) { error = e; current = null; proposed = 0 }
         finally { loading = false }
     }
     val value = data?.score?.takeIf { it.isNotBlank() } ?: subject.score
@@ -177,13 +183,15 @@ internal fun rememberRatingPanel(
                     saving -> "正在提交并核对结果…"
                     loading -> "正在读取我的评分…"
                     saved -> "已同步到豆瓣 · ${existing?.stars} 星"
+                    error != null -> "待核对"
+                    proposed > 0 -> "已选 $proposed 星 · 尚未提交"
                     existing != null -> label(book,existing.status) + if (existing.stars > 0) " · ${existing.stars} 星" else " · 未评分"
                     else -> "点选星级"
                 }
                 Text("我的评分    $info", style = MaterialTheme.typography.titleSmall)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     (1..5).forEach { star ->
-                        IconButton(enabled = !saving, onClick = {
+                        IconButton(enabled = !saving && !loading, onClick = {
                             view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
                             saved = false
                             proposed = star
@@ -196,7 +204,18 @@ internal fun rememberRatingPanel(
                     }
                 }
                 error?.let { problem ->
-                    AccountHelp(problem,subject.section.site,subject.page,open) { saved = false; attempt++ }
+                    Text(if (problem.code == "site") "请在豆瓣条目页完成安全验证，再返回核对评分。" else problem.hint,
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { saved = false; proposed = 0; attempt++ }) { Text("核对评分") }
+                        if (problem.code == "login") {
+                            FilledTonalButton(onClick = { open(Page("登录豆瓣",WebPolicy.LOGIN,true)) }) { Text("登录豆瓣") }
+                        } else {
+                            FilledTonalButton(onClick = {
+                                open(Page(if (book) "豆瓣读书评分" else "豆瓣影视评分", subject.page, rating = true))
+                            }) { Text("在豆瓣评分") }
+                        }
+                    }
                 }
                 if (proposed > 0 && existing != null) {
                     Button(onClick = { confirm = true },enabled = !saving && !loading && error == null,
@@ -223,7 +242,7 @@ internal fun rememberRatingPanel(
                             verified()
                             view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                         } catch (cancel: CancellationException) { throw cancel }
-                          catch (e: SessionProblem) { error = e; current = null }
+                          catch (e: SessionProblem) { error = e; current = null; proposed = 0 }
                         finally { saving = false }
                     }
                 }
