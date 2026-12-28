@@ -6,6 +6,15 @@
 - 记录版本号、受审提交、实际使用的模型及配置、审核结论和问题处理结果。重点核对登录验证、个人记录隔离、标记与评分、界面回归和覆盖升级。
 - 无法接入 Gemini 或无法确认指定配置时，标记为「未提交」，并准备可交给 Gemini 的审核包。已发送但未收到结论时标记为「待反馈」。自查、构建成功和自动化测试不能替代 Gemini 的审核结论。
 
+## 0.23.0 验证范围
+
+- [构建提交](https://github.com/treedlly-coder/doubean-pixel10/commit/3f78f0699d1b615e01bddbe360289a4c752431b0) 的 [单元测试、R8、签名和 16 KiB 对齐](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52290363669) 均通过。包名、签名证书与 0.22.0 一致，版本代码 230000，目标 API 37。APK SHA-256 为 `75edeeba02fbb3b4da1b6186ddefe7d72bf6f6c54b959d5324a701816037a7b4`。
+- [公开搜索实测](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52290363743) 通过。正式 Kotlin 客户端查询「三体」两页得到 30 条图书和 29 条影视记录。ISBN、英文剧名、作者、演员、备用接口和书影剧五星分布均通过。
+- [Compose 模拟器](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52290363850) 通过 44 个界面检查点。包含电视剧筛选、第二页模拟超时及重试、原生详情、返回保留第二页、海报下滑关闭、个人网格和侧滑查看评论。
+- [Android 账号模拟](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52290363752) 通过。检查桌面记录归属、验证和评分回读。此前的 [Chromium 测试](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52287421848) 与本版使用同一组账号 JS。另有 26 个本地模拟异常场景通过。未操作真实账号。
+- 2026-12-28，三轮自审后提交 Gemini 网页版 Neon 高。初审提出桌面站分页混入其他账号的风险，修订版通过账号归属和验证重置解决。翻页重试移至列表末尾，「全部」搜索错开请求。Neon 高补丁复审允许个人自用，无 P0 或 P1 阻断。两次均为静态审阅，修订后的自动化结果另行复核。
+- 已知限制包括个人列表续页验证后可能需要点「刷新」，桌面详情失败时可能暂不显示相关推荐。未做 Pixel 10 真机覆盖安装、真实评分、120 Hz 帧率和预测性返回中途取消测试。
+
 ## 0.22.0 验证范围
 
 - [构建提交 3853f29](https://github.com/treedlly-coder/doubean-pixel10/commit/3853f29cfe67fb61789d0b54cb3fdf4972a88b32) 的 [单元测试、R8、签名与对齐检查](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52280222213) 通过。核对签名证书与 0.21.0 一致，包名不变，versionCode 为 220000，应用标签为豆浆，目标 API 37。APK SHA-256 为 `0cb31c6eda19412966d2f41e4100b67dee99d66d47f0605451dfc638ef3ce4e6`。
