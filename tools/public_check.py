@@ -6,7 +6,7 @@ import re
 blocked=set()
 def get(label, url, referer):
     if parse.urlsplit(url).hostname in blocked: return b""
-    req = request.Request(url, headers={"Referer": referer, "User-Agent": "Doubean/0.24.0 (Android; public catalog)"})
+    req = request.Request(url, headers={"Referer": referer, "User-Agent": "Doubean/0.25.0 (Android; public catalog)"})
     try:
         with request.urlopen(req, timeout=10) as res:
             body = res.read(1800000)
@@ -25,16 +25,18 @@ def obj(body):
 
 import time
 base = "https://m.douban.com/rexxar/api/v2/"
-seen = set()
-for kind,q,start,expect in [('book','三体',0,'book'),('book','三体',15,'book'),('movie','三体',0,'tv'),('movie','三体',15,None),('book','9787536692930',0,'book'),('movie','Breaking Bad',0,'tv')]:
+for kind,id in (('book','2567698'),('book','35955251'),('movie','1292052'),('tv','1393859')):
     time.sleep(1)
-    raw = get(kind+" "+str(start),base+'search/subjects?type='+kind+'&q='+parse.quote(q)+'&start='+str(start)+'&count=15','https://m.douban.com/search/')
-    assert raw and not blocked, 'Public data unavailable or restricted'
-    rows = obj(raw)['subjects']
-    assert rows.get('start',start)==start
-    items=rows['items']
-    found={(x.get('target_type'),str(x.get('target',{}).get('id'))) for x in items if x.get('layout')=='subject'}
-    assert found and (not expect or any(k==expect for k,_ in found))
-    if start: assert found - seen
-    seen.update(found)
-    print('SEARCH OK',kind,start,len(found),rows.get('total'),sorted({str(k) for k,_ in found}))
+    ref='https://m.douban.com/'+kind+'/subject/'+id+'/'
+    prefix=base+kind+'/'+id
+    data=obj(get(kind,prefix,ref))
+    print('DATA',kind,list(data.keys())[:110])
+    if kind=='book':
+        print('FIELDS',[(k,str(data.get(k))[:145]) for k in ['author','binding','press','pubdate','pages','translator','isbn','isbn13','other_version','other_versions_count','works','work_id','catalog','author_intro','url']])
+    else: print('FIELDS',[(k,str(data.get(k))[:120]) for k in ['directors','photos','cover_url','pic','header_bg_image','cover','poster','trailer']])
+    if id=='35955251': continue
+    for order in ['hot','time']:
+        time.sleep(1)
+        l=obj(get(order,prefix+'/interests?start=0&count=20&order_by='+order,ref))
+        items=l.get('interests',[])
+        print('DATA',kind,order,len(items),list(items[0].keys()) if items else [],[i.get('create_time') for i in items[:3]],l.get('total'))
