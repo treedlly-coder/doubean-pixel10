@@ -10,7 +10,7 @@ def screen(name):
     Path('screens').mkdir(exist_ok=True)
     Path('screens', name+'.png').write_bytes(adb('exec-out','screencap','-p'))
 
-def find(label, tap=False):
+def find(label, tap=False, seek_row=None):
     root=ET.Element('hierarchy')
     for _ in range(8):
         time.sleep(.53)
@@ -33,6 +33,10 @@ def find(label, tap=False):
             continue
         for node in root.iter('node'):
             if label in [(node.get(k) or '').strip() for k in ('text','content-desc')]:
+                if seek_row is not None:
+                    x,y,r,b=map(int,re.findall('[0-9]+',node.get('bounds')))
+                    if r-x<46 or r>=770:
+                        break
                 if tap=='position':
                     x,y,r,b=map(int,re.findall('[0-9]+',node.get('bounds')))
                     return (y+b)//2
@@ -43,6 +47,10 @@ def find(label, tap=False):
                     else: adb('shell','input','tap',*mid)
                 print('UI OK',label,flush=True)
                 return
+        # A single swipe covers different distances depending on emulator load.
+        # Scroll only while searching for the far chip, never on the position assertions.
+        if seek_row is not None:
+            adb('shell','input','swipe',685,seek_row,218,seek_row,430)
     screen('failure')
     print([node.get('text') for node in root.iter('node')],flush=True)
     print(adb('logcat','-d','-s','AndroidRuntime:E').decode()[-3000:])
@@ -152,8 +160,7 @@ screen('shows')
 find('图书',True)
 find('新书速递')
 chip_y=find('新书速递','position')
-adb('shell','input','swipe',715,chip_y,68,chip_y,160)
-find('文学',True)
+find('文学',True,seek_row=chip_y)
 find('探索条目1')
 find('文学')
 screen('chip-position')
