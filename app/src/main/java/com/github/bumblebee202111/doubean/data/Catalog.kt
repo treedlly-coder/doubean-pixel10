@@ -35,7 +35,8 @@ enum class Section(val title: String, val label: String, val site: String, val l
 
 private fun encode(q: String): String = URLEncoder.encode(q, "UTF-8")
 data class Title(val id: String, val title: String, val image: String?, val note: String, val section: Section,
-                 val subtitle: String = "", val alternatives: List<String> = emptyList()) {
+                 val subtitle: String = "", val alternatives: List<String> = emptyList(),
+                 val score: String = "", val votes: Int = 0) {
     val posters get() = (listOfNotNull(image) + alternatives).distinct()
     val page get() = "https://${section.site}.douban.com/subject/$id/"
 }
@@ -45,6 +46,13 @@ internal class SiteCheck : IOException("Verification required")
 
 internal fun JSONObject.field(key: String): String = (opt(key) as? String)?.trim().orEmpty()
 
+internal fun JSONObject.publicScore(): String {
+    val value = optJSONObject("rating")?.optDouble("value",0.0) ?: 0.0
+    return if (value > 0 && value <= 10) value.toString() else ""
+}
+
+internal fun JSONObject.votes() = optJSONObject("rating")?.optInt("count",0)?.coerceAtLeast(0) ?: 0
+
 object Catalog {
     private val client by lazy {
         OkHttpClient.Builder().callTimeout(13, TimeUnit.SECONDS).build()
@@ -53,7 +61,7 @@ object Catalog {
     internal suspend fun get(url: String, referer: String): String =
         suspendCancellableCoroutine { result ->
             val call = client.newCall(Request.Builder().url(url).header("Referer", referer)
-                .header("User-Agent", "Doubean/0.20.1 (Android; public catalog)").build())
+                .header("User-Agent", "Doubean/0.20.2 (Android; public catalog)").build())
             result.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) { result.resumeWithException(e) }
@@ -116,16 +124,16 @@ object Catalog {
             val id = row.optString("id")
             val name = row.optString("title")
             if (!validId(id) || name.isBlank()) continue
-            val score = row.optJSONObject("rating")?.optDouble("value", 0.0) ?: 0.0
+            val score = row.publicScore()
             val urls = artwork(row)
             val extra = listOf(row.field("card_subtitle"), row.field("info"), row.field("description"))
                 .filter(String::isNotEmpty).distinct().take(2).joinToString("\n")
             val note = when {
-                score > 0 -> "★ $score"
+                score.isNotEmpty() -> "★ $score"
                 section == Section.BOOK -> extra.substringBefore('/').substringBefore('\n').trim().take(30)
                 else -> row.optString("year").takeUnless { it == "null" }.orEmpty()
             }
-            add(Title(id, name, urls.firstOrNull(), note, section, extra, urls.drop(1)))
+            add(Title(id, name, urls.firstOrNull(), note, section, extra, urls.drop(1), score, row.votes()))
         }
     }
 

@@ -36,6 +36,7 @@ def main():
     code = (LOGIN / 'WebPolicy.java').read_text(encoding='utf-8')
     proof = re.search(r'PROOF = """(.*?)""";', code, flags=re.S).group(1).strip()
     subprocess.run(['node', str(ROOT / 'tools/markers.cjs')], input=proof, text=True, check=True)
+    subprocess.run(["node", str(ROOT / "tools/account-tests.cjs")], cwd=ROOT, check=True)
 
 
 if __name__ == '__main__':

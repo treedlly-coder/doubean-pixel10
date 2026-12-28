@@ -218,3 +218,85 @@ fun AccountPage(
         )
     }
 }
+
+// A short-lived client for the current first-party session. No native cookie copy or JS bridge.
+@SuppressLint("SetJavaScriptEnabled")
+internal suspend fun accountRequest(
+    context: android.content.Context, site: String, script: String, args: org.json.JSONObject
+): org.json.JSONObject = withContext(Dispatchers.Main.immediate) {
+    require(site == "movie" || site == "book")
+    val host = "$site.douban.com"
+    val ready = kotlinx.coroutines.CompletableDeferred<String>()
+    val browser = WebView(context)
+    val path = "/j/subject/" + args.optString("id","") + "/interest"
+    val saving = args.optString("op") == "save"
+    val listPath = Regex("/people/[a-zA-Z0-9_.-]+/(collect|do|wish)/?")
+    try {
+        browser.settings.apply {
+            javaScriptEnabled = true
+            blockNetworkImage = true
+            allowFileAccess = false
+            allowContentAccess = false
+            javaScriptCanOpenWindowsAutomatically = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            cacheMode = WebSettings.LOAD_NO_CACHE
+        }
+        CookieManager.getInstance().setAcceptThirdPartyCookies(browser, false)
+        browser.webViewClient = object : WebViewClient() {
+            private fun reject(url: String?) {
+                val reason = if (WebPolicy.parse(url)?.host == "accounts.douban.com") "login" else "site"
+                ready.completeExceptionally(SessionProblem(reason))
+            }
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
+                if (!req.isForMainFrame) return true
+                if (WebPolicy.parse(req.url.toString())?.host == host) return false
+                reject(req.url.toString())
+                return true
+            }
+            override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
+                val uri = WebPolicy.parse(req.url.toString())
+                if (uri?.host == host) {
+                    if (req.isForMainFrame && req.method == "GET") return null
+                    if (uri.path == path && (req.method == "GET" || (saving && req.method == "POST"))) return null
+                    if (req.method == "GET" && listPath.matches(uri.path)) return null
+                }
+                return WebResourceResponse("text/plain", "UTF-8", java.io.ByteArrayInputStream(byteArrayOf()))
+            }
+            override fun onReceivedError(v: WebView, req: WebResourceRequest, err: WebResourceError) {
+                if (req.isForMainFrame) ready.completeExceptionally(SessionProblem("network"))
+            }
+            override fun onReceivedHttpError(v: WebView, req: WebResourceRequest, res: WebResourceResponse) {
+                if (req.isForMainFrame) ready.completeExceptionally(SessionProblem(if (res.statusCode == 401) "login" else "site"))
+            }
+            override fun onPageFinished(v: WebView, url: String) {
+                if (v.url != url) return
+                val uri = WebPolicy.parse(url)
+                if (uri?.host == host && WebPolicy.proofPage(url)) ready.complete(url) else reject(url)
+            }
+        }
+        browser.loadUrl("https://$host/mine/")
+        val page = ready.await()
+        suspend fun evaluate(code: String): String = suspendCancellableCoroutine { c ->
+            if (browser.url != page) c.resume("""{"error":"site"}""")
+            else browser.evaluateJavascript(code) { if (c.isActive) c.resume(it ?: "null") }
+        }
+        evaluate("""
+          (function(){
+            $script
+            window.__doubeanReply = null;
+            accountRequest($args).then(r => { window.__doubeanReply = r })
+              .catch(() => { window.__doubeanReply = {error:'layout'} });
+          })()
+        """.trimIndent())
+        var result: String
+        do {
+            delay(160)
+            result = evaluate("window.__doubeanReply")
+        } while (result == "null" || result == "undefined")
+        org.json.JSONObject(result)
+    } finally {
+        browser.stopLoading()
+        browser.webViewClient = WebViewClient()
+        browser.destroy()
+    }
+}

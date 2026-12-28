@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun DetailsScreen(
     subject: Title, details: MutableMap<String, Details>, visible: Boolean,
+    active: Boolean, verified: () -> Unit,
     open: (Page) -> Unit, back: () -> Unit, cover: @Composable (Title, Modifier) -> Unit
 ) {
     var zoom by remember(subject) { mutableStateOf(false) }
@@ -70,6 +71,7 @@ internal fun DetailsScreen(
         val urls = (result?.artwork.orEmpty() + subject.posters).distinct()
         subject.copy(image = urls.firstOrNull(), alternatives = urls.drop(1))
     }
+    val rating = rememberRatingPanel(subject, result, active, visible, open, verified)
     Surface(Modifier.fillMaxSize().graphicsLayer { scaleX = scale.value; scaleY = scale.value }) {
         Column(Modifier.safeDrawingPadding()) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -78,8 +80,8 @@ internal fun DetailsScreen(
                     style = MaterialTheme.typography.titleMedium)
                 TextButton(onClick = {
                     view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                    open(Page("在豆瓣标记与评分", subject.page))
-                }) { Text("标记与评分") }
+                    open(Page(subject.title, subject.page))
+                }) { Text("豆瓣原页") }
             }
             val article = review
             if (article != null) {
@@ -92,19 +94,15 @@ internal fun DetailsScreen(
                             .clickable(enabled = displayed.image != null, onClickLabel = "查看大图") { zoom = true })
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(subject.title, style = MaterialTheme.typography.headlineSmall)
-                            val score = result?.score.orEmpty()
-                            val line = if (score.isBlank()) subject.note else "★ $score"
-                            if (line.isNotBlank()) Text(line, color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.titleMedium)
+                            val line = subject.subtitle.ifBlank { subject.note.takeUnless { it.startsWith("★") }.orEmpty() }
+                            if (line.isNotBlank()) Text(line, maxLines = 5, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
+                item(key = "ratings") { rating() }
                 val data = result
                 if (data == null) item {
-                    if (subject.subtitle.isNotBlank()) {
-                        Text(subject.subtitle, style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.height(14.dp))
-                    }
                     if (problem != null) {
                         Text(problem.orEmpty())
                         Row {

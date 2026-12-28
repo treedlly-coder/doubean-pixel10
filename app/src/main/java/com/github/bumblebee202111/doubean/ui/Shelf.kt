@@ -46,6 +46,8 @@ fun Shelf() {
     var section by rememberSaveable { mutableStateOf(Section.MOVIE) }
     var terms by rememberSaveable { mutableStateOf("") }
     var selected by remember { mutableStateOf<Title?>(null) }
+    var library by rememberSaveable { mutableStateOf<Section?>(null) }
+    var status by rememberSaveable { mutableStateOf("collect") }
     val details = remember { linkedMapOf<String, Details>() }
     var page by remember { mutableStateOf<Page?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -71,7 +73,7 @@ fun Shelf() {
     val labels = listOf("发现", "搜索", "我的")
     val icons = listOf(Icons.Rounded.Explore, Icons.Rounded.Search, Icons.Rounded.Person)
     val focus = LocalFocusManager.current
-    BackHandler(enabled = page == null && selected == null && tab != 0) { tab = 0 }
+    BackHandler(enabled = page == null && selected == null && tab != 0) { if (library != null) library = null else tab = 0 }
     Surface(Modifier.fillMaxSize()) {
         SharedTransitionLayout {
             val shared = this
@@ -87,7 +89,8 @@ fun Shelf() {
                     }
                 }
                 if (item != null) {
-                    DetailsScreen(item, details, page == null && selected == item, open,
+                    DetailsScreen(item, details, page == null && selected == item,
+                        account == AccountState.ACTIVE, { updateAccount(AccountState.ACTIVE) }, open,
                         back = { selected = null }, cover = cover)
                 } else {
                     Scaffold(bottomBar = {
@@ -97,6 +100,7 @@ fun Shelf() {
                                     if (i != tab) {
                                         view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
                                         focus.clearFocus()
+                                        library = null
                                         tab = i
                                     }
                                 }, icon = { Icon(icons[i], title) })
@@ -104,8 +108,12 @@ fun Shelf() {
                         }
                     }) { padding ->
                         Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
-                            if (tab == 2) {
-                                AccountPanel(account, open) { updateAccount(AccountState.SIGNED_OUT) }
+                            val currentShelf = library
+                            if (tab == 2 && currentShelf != null) {
+                                PersonalShelf(currentShelf, status, { status = it }, { library = null }, open,
+                                    { selected = it }, page == null && selected == null) { updateAccount(AccountState.ACTIVE) }
+                            } else if (tab == 2) {
+                                AccountPanel(account, open, { status = "collect"; library = it }) { updateAccount(AccountState.SIGNED_OUT) }
                             } else {
                                 val search = tab == 1
                                 if (search) {
@@ -163,7 +171,7 @@ fun Shelf() {
 }
 
 @Composable
-private fun Poster(row: Title, modifier: Modifier) {
+internal fun Poster(row: Title, modifier: Modifier) {
     Box(modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center) {
         Icon(if (row.section == Section.BOOK) Icons.Rounded.MenuBook else Icons.Rounded.Movie, null,
@@ -244,7 +252,7 @@ private fun Browse(
 }
 
 @Composable
-private fun AccountPanel(account: AccountState, open: (Page) -> Unit, onCleared: () -> Unit) {
+private fun AccountPanel(account: AccountState, open: (Page) -> Unit, show: (Section) -> Unit, onCleared: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     var clearing by remember { mutableStateOf(false) }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
@@ -257,7 +265,7 @@ private fun AccountPanel(account: AccountState, open: (Page) -> Unit, onCleared:
                     AccountState.SIGNED_OUT -> "尚未登录"
                     AccountState.ACTIVE -> "上次核验已登录"
                 }, style = MaterialTheme.typography.titleLarge)
-                Text("已完成验证？点「核验登录」或直接打开「我的影视」。上次结果仅供参考，以豆瓣当前页面为准。", style = MaterialTheme.typography.bodyMedium)
+                Text("登录后可读取豆瓣书影音记录。选星后需要确认才会提交评分。", style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(enabled = !clearing, onClick = { open(Page("登录豆瓣", WebPolicy.LOGIN, true)) }) { Text("去登录") }
                     FilledTonalButton(enabled = !clearing, onClick = { open(Page("核验登录", WebPolicy.HOME, true)) }) { Text("核验登录") }
@@ -265,20 +273,28 @@ private fun AccountPanel(account: AccountState, open: (Page) -> Unit, onCleared:
             }
         }
         Text("个人记录", style = MaterialTheme.typography.titleMedium)
-        listOf(Page("我的影视", "https://movie.douban.com/mine/"),
-            Page("我的读书", "https://book.douban.com/mine/"),
-            Page("我的豆列", "https://www.douban.com/mine/doulists")).forEach { p ->
-            Surface(onClick = { if (!clearing) open(p) }, shape = RoundedCornerShape(18.dp),
+        listOf(Section.MOVIE, Section.BOOK).forEach { type ->
+            val book = type == Section.BOOK
+            Surface(onClick = { if (!clearing) show(type) }, shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer) {
-                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(p.label, Modifier.weight(1f))
-                    Icon(Icons.Rounded.OpenInNew, null)
+                Row(Modifier.fillMaxWidth().padding(18.dp),verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (book) Icons.Rounded.MenuBook else Icons.Rounded.Movie, null,
+                        tint = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                        Text(if (book) "我的读书" else "我的影视",style = MaterialTheme.typography.titleMedium)
+                        Text(if (book) "想读 · 在读 · 读过" else "想看 · 在看 · 看过",
+                            style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.Rounded.ChevronRight,null)
                 }
             }
         }
+        TextButton(enabled = !clearing, onClick = { open(Page("我的豆列","https://www.douban.com/mine/doulists")) }) {
+            Text("我的豆列 · 网页")
+        }
         TextButton(enabled = !clearing, onClick = { confirm = true }) { Text("清除本机网页登录状态") }
         DisplayInfo()
-        Text("Doubean  0.20.1", style = MaterialTheme.typography.labelMedium,
+        Text("Doubean  0.20.2", style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },

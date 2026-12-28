@@ -12,7 +12,7 @@ import java.io.IOException
 data class Review(val id: String, val heading: String, val author: String)
 data class Details(
     val score: String, val description: String, val facts: List<String>,
-    val comments: List<String>, val reviews: List<Review>, val artwork: List<String> = emptyList()
+    val comments: List<String>, val reviews: List<Review>, val artwork: List<String> = emptyList(), val votes: Int = 0
 )
 
 internal object DetailsSource {
@@ -44,7 +44,7 @@ internal object DetailsSource {
             score = mobile.score.ifBlank { web.score },
             description = mobile.description.ifBlank { web.description },
             facts = mobile.facts.ifEmpty { web.facts },
-            comments = web.comments, reviews = web.reviews
+            comments = web.comments, reviews = web.reviews, votes = mobile.votes.takeIf { it > 0 } ?: web.votes
         ) ?: web
     }
 
@@ -64,7 +64,7 @@ internal object DetailsSource {
             return row.field(key)
         }
         val description = row.field("intro").ifBlank { row.field("summary") }
-        val score = row.optJSONObject("rating")?.optDouble("value", 0.0)?.takeIf { it > 0 }?.toString().orEmpty()
+        val score = row.publicScore()
         val facts = buildList {
             fun line(label: String, vararg keys: String) {
                 keys.firstNotNullOfOrNull { value(it).takeIf(String::isNotBlank) }?.let { add("$label  $it") }
@@ -89,7 +89,7 @@ internal object DetailsSource {
             if (isEmpty()) line("资料", "card_subtitle")
         }
         if (description.isBlank() && facts.isEmpty()) throw IOException("Incomplete subject")
-        return Details(score, description, facts, emptyList(), emptyList(), Catalog.artwork(row))
+        return Details(score, description, facts, emptyList(), emptyList(), Catalog.artwork(row), row.votes())
     }
 
     fun parse(html: String, item: Title): Details {
@@ -105,6 +105,7 @@ internal object DetailsSource {
             ?.filter { it.isNotEmpty() }?.joinToString("\n").orEmpty()
         val score = doc.selectFirst("strong.rating_num, strong[property=v:average]")?.text().orEmpty()
         if (facts.isEmpty() && description.isEmpty() && score.isBlank()) throw IOException("No subject")
+        val votes = doc.selectFirst("[property=v:votes], .rating_people span")?.text()?.filter { it.isDigit() }?.toIntOrNull() ?: 0
         val comments = doc.select(".comment-item .short, .comment-item .comment-content")
             .map { it.text().trim() }.filter { it.isNotEmpty() }.distinct().take(8)
         val reviewPath = Regex("""^https://${item.section.site}\.douban\.com/review/(\d{1,16})/?""")
@@ -113,7 +114,7 @@ internal object DetailsSource {
             val id = reviewPath.find(link.absUrl("href"))?.groupValues?.get(1) ?: return@mapNotNull null
             Review(id, link.text(), box.selectFirst(".name")?.text().orEmpty())
         }.distinctBy { it.id }.take(10)
-        return Details(score, description, facts, comments, reviews)
+        return Details(score, description, facts, comments, reviews, votes = votes)
     }
 
     suspend fun read(item: Title, review: Review): List<String> = withContext(Dispatchers.IO) {

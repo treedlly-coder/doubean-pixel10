@@ -1,0 +1,83 @@
+package com.github.bumblebee202111.doubean.feature.login
+
+import android.content.Context
+import com.github.bumblebee202111.doubean.data.*
+import org.json.JSONObject
+import java.io.IOException
+import kotlinx.coroutines.*
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+
+internal data class PersonalRating(val stars: Int, val status: String)
+internal data class Record(val title: Title, val stars: Int)
+internal data class RecordPage(val rows: List<Record>, val next: Int)
+internal class SessionProblem(val code: String) : IOException(code) {
+    val hint get() = when (code) {
+        "login" -> "豆瓣要求登录，请在应用内登录后重试。"
+        "changed" -> "豆瓣记录已变化，请刷新后再评分。"
+        "site" -> "豆瓣要求进一步核验，请先打开验证页面。"
+        "unconfirmed" -> "未能确认提交结果。请先刷新查看，避免重复提交。"
+        "layout" -> "豆瓣未返回可识别的记录，可重试或查看原页。"
+        else -> "暂时连不上豆瓣，请稍后重试。"
+    }
+}
+internal object AccountData {
+    private suspend fun call(context: Context, section: Section, args: JSONObject): JSONObject {
+        val js = withContext(Dispatchers.IO) {
+            context.assets.open("account.js").bufferedReader().use { it.readText() }
+        }
+        val saving = args.optString("op") == "save"
+        val response = try {
+            withTimeoutOrNull(20000L) {
+                accountRequest(context, section.site, js, args.put("site", section.site))
+            } ?: throw SessionProblem(if (saving) "unconfirmed" else "network")
+        } catch (e: CancellationException) { throw e }
+          catch (e: SessionProblem) { throw e }
+          catch (_: Exception) { throw SessionProblem(if (saving) "unconfirmed" else "network") }
+        if (response.has("error")) throw SessionProblem(response.optString("error"))
+        return response
+    }
+
+    suspend fun records(context: Context, section: Section, status: String, start: Int): RecordPage {
+        require(status in setOf("wish","do","collect") && start >= 0)
+        val json = call(context, section, JSONObject().put("op","list").put("status",status).put("start",start))
+        return rows(json, section, start)
+    }
+
+    internal fun rows(json: JSONObject, section: Section, start: Int): RecordPage {
+        val array = json.optJSONArray("rows") ?: throw SessionProblem("layout")
+        val items = buildList {
+            for (i in 0 until minOf(50, array.length())) {
+                val box = array.optJSONObject(i) ?: continue
+                val name = box.field("title").take(150)
+                val id = box.field("id")
+                if (name.isBlank() || !id.matches(Regex("[0-9]{1,16}"))) continue
+                val meta = box.field("meta").take(130)
+                val image = Catalog.artwork(JSONObject().put("img",box.field("image"))).firstOrNull()?.takeIf {
+                    val host = it.toHttpUrlOrNull()?.host.orEmpty()
+                    host.endsWith(".doubanio.com") || host.endsWith(".douban.com")
+                }
+                val type = if (section != Section.BOOK && Regex("电视剧|剧集|第.{1,5}季|共[0-9]+集").containsMatchIn(name+meta)) Section.TV else section
+                add(Record(Title(id, name, image, "", type, meta), box.optInt("stars",0).takeIf { it in 1..5 } ?: 0))
+            }
+        }.distinctBy { it.title.id }
+        if (array.length() > 0 && items.isEmpty()) throw SessionProblem("layout")
+        return RecordPage(items, json.optInt("next",0).takeIf { it > start && items.isNotEmpty() } ?: 0)
+    }
+
+    suspend fun read(context: Context, item: Title) = decode(call(context, item.section,
+        JSONObject().put("op","read").put("id",item.id)))
+
+    suspend fun save(context: Context, item: Title, before: PersonalRating, stars: Int): PersonalRating {
+        require(stars in 1..5)
+        return decode(call(context, item.section, JSONObject().put("op","save").put("id",item.id)
+            .put("previous",before.stars).put("status",before.status).put("stars",stars)),stars)
+    }
+
+    internal fun decode(json: JSONObject, expected: Int? = null): PersonalRating {
+        val value = json.optInt("stars",-1)
+        val status = json.optString("status","?")
+        if (expected != null && (value != expected || status != "collect")) throw SessionProblem("unconfirmed")
+        if (value !in 0..5 || status !in setOf("","wish","do","collect")) throw SessionProblem("layout")
+        return PersonalRating(value,status)
+    }
+}
