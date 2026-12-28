@@ -1,8 +1,8 @@
-# 0.20.3 验证记录
+# 0.20.4 验证记录
 
 ## 本地已执行
 
-- JDK 21 编译并运行正式工程中的 WebPolicy 和 AccountState，53 个断言通过。覆盖指定站点、异常 URL、错误端口、受限制内容、假成功地址、缺少标记及明确登录状态。
+- JDK 21 编译并运行正式工程中的 WebPolicy 和 AccountState，66 个断言通过。覆盖指定站点、异常 URL、错误端口、受限制内容、假成功地址、缺少标记及明确登录状态。
 - Node 执行正式代码中的网页核验脚本，14 个模拟页面场景及 7 个同源跳转场景通过。覆盖正反标记、标记冲突、错误页面、未知来源。模拟对象没有访问真实豆瓣账号。
 - 解析资源 XML、SDK 版本目录和工作流 YAML，检查工作流中的 Bash 语法、Wrapper JAR 完整性及 WebView 创建位置。
 
@@ -11,6 +11,12 @@
 ```sh
 python tools/offline_checks.py
 ```
+
+## 0.20.4 登录和记录恢复
+
+- [发布构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52246170843)采用正式应用源代码。只有读到符合当前条件的列表或明确空列表，才报告已读取。账号菜单只用于页面登录判断。
+- [Chrome 回归用例](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52246170836)模拟两个站点的三种状态、手机号登录页、安全验证、分页、错误账号、访问被拒绝和限流。使用拦截的响应，未发起真实评分。
+- [匿名页面检查](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52245571201)发现构建机匿名请求电影站和读书站的个人入口时均返回 HTTP 403，移动站跳转到登录页。该结果不代表手机收到同样的响应。
 
 ## 读书与影视列表回归测试
 
