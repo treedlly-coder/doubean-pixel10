@@ -41,7 +41,8 @@ internal class SearchSession(val query:String, filter:Int) {
                 if (offset == null) return@LaunchedEffect
                 val current = feeds[books] ?: SearchFeed()
                 try {
-                    if (offset == 0 && current.failure == null) delay(380)
+                    if (offset == 0 && current.failure == null) delay(500)
+                    if (!books && category == 0 && current.failure == null) delay(150)
                     val data = SubjectSearch.page(books,query,offset)
                     ensureActive()
                     feeds[books] = current.append(data)
@@ -70,9 +71,9 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
     }
     val books = feeds[true]?.rows.orEmpty()
     val films = feeds[false]?.rows.orEmpty()
-    val rows = remember(tab,books,films) {
+    val rows = remember(tab,books,films,query) {
         when (tab) {
-            0 -> SubjectSearch.ranked(query,books,films)
+            0 -> SubjectSearch.ranked(feeds[true]?.term ?: feeds[false]?.term ?: query,books,films)
             1 -> books
             else -> films.filter { it.section == Section.entries[tab-1] }
         }
@@ -90,14 +91,6 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
     LazyColumn(state = state, modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal=16.dp,vertical=8.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        for (group in failures) item(key="error$group") {
-            val prefix = if (group) "图书" else "影视"
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Text(prefix + " · " + feeds[group]?.failure.orEmpty(), Modifier.weight(1f),
-                    color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)
-                TextButton(onClick={ request(group) }) { Text("重试") }
-            }
-        }
         if (limited) item { Text("仅获取到部分结果，试试完整名称或原名",style=MaterialTheme.typography.bodyMedium) }
         items(rows,key={ it.page },contentType={ "title" }) { row ->
             Surface(onClick={ pick(row) },shape=MaterialTheme.shapes.large,
@@ -123,6 +116,14 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
                             color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=3,overflow=TextOverflow.Ellipsis)
                     }
                 }
+            }
+        }
+        for (group in failures) item(key="error$group") {
+            val prefix = if (group) "图书" else "影视"
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text(prefix + " · " + feeds[group]?.failure.orEmpty(), Modifier.weight(1f),
+                    color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)
+                TextButton(onClick={ request(group) }) { Text("重试") }
             }
         }
         item(key="tail") {

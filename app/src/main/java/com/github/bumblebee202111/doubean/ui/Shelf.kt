@@ -230,7 +230,12 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                     val recordKey = currentShelf to status
                                     val personal = overview.personal.getOrPut(recordKey) { PersonalState() }
                                     PersonalShelf(personal,cover,currentShelf, status, { status = it }, { library = null }, open,
-                                        { selected = it }, page == null && selected == null) { result, issue ->
+                                        { selected = it }, page == null && selected == null, identityCheck = {
+                                            recordState.clear()
+                                            sessionVerified = false
+                                            overview.clear()
+                                            overview.personal[recordKey] = personal
+                                        }) { result, issue ->
                                         result?.let { overview.accept(currentShelf, it) }
                                         recordResult(currentShelf,issue)
                                         // Keep the completed reader even if anonymous data or a sign-in
@@ -572,6 +577,10 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
             clearing = true
             WebStorage.getInstance().deleteAllData()
             CookieManager.getInstance().removeAllCookies {
+                val manager = CookieManager.getInstance()
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    manager.flush()
+                }
                 clearing = false
                 onCleared()
             }

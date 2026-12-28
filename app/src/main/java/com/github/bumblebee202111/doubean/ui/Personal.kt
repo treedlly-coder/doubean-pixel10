@@ -71,7 +71,7 @@ internal class PersonalState {
 @Composable
 internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier)->Unit,
     section: Section, status: String, change: (String) -> Unit, back: () -> Unit,
-    open: (Page) -> Unit, select: (Title) -> Unit, visible: Boolean, checked: (RecordPage?, SessionProblem?) -> Unit
+    open: (Page) -> Unit, select: (Title) -> Unit, visible: Boolean, identityCheck: () -> Unit, checked: (RecordPage?, SessionProblem?) -> Unit
 ) {
     val book = section == Section.BOOK
     var desktop by state.desktop
@@ -117,8 +117,13 @@ internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier
         if (busy && visible) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             key(section,status,start,refresh) {
-                ShelfReader(section,status,start,true,desktop) { page,issue ->
-                    val changed = page != null && start != 0 && owner != page.owner
+                ShelfReader(section,status,start,true,desktop,identityCheck={
+                    records = emptyList()
+                    owner = ""
+                    next = 0
+                    identityCheck()
+                }) { page,issue ->
+                    val changed = page != null && start != 0 && !AccountData.canAppend(owner,page.owner)
                     val fresh = page?.takeUnless { changed }?.let { result ->
                         result.copy(rows = result.rows.map { it.copy(status = status) })
                     }
@@ -126,8 +131,12 @@ internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier
                         owner = fresh.owner
                         val old = if (start == 0) emptyList() else records
                         records = (old + fresh.rows).distinctBy { it.title.page }
-                        next = if (records.size > old.size && fresh.next > start) fresh.next else 0
-                    } else if (changed || issue?.code == "login") records = emptyList()
+                        next = if (owner.isNotBlank() && records.size > old.size && fresh.next > start) fresh.next else 0
+                    } else if (changed || issue?.code == "login") {
+                        records = emptyList()
+                        owner = ""
+                        next = 0
+                    }
                     error = if (changed) SessionProblem("login") else issue
                     busy = false
                     checked(fresh,error)

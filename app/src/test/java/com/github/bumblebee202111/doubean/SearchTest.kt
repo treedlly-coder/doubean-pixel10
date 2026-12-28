@@ -3,6 +3,8 @@ package com.github.bumblebee202111.doubean
 import com.github.bumblebee202111.doubean.data.*
 import com.github.bumblebee202111.doubean.feature.login.PersonalRating
 import com.github.bumblebee202111.doubean.ui.Overview
+import com.github.bumblebee202111.doubean.feature.login.AccountData
+import com.github.bumblebee202111.doubean.feature.login.SessionProblem
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -56,5 +58,23 @@ class SearchTest {
         assertEquals(4,summary.marks[book.page]?.stars)
         summary.observed(book,PersonalRating(0,""))
         assertTrue(summary.marks.isEmpty())
+    }
+
+    @Test fun onlyAppendKnownSameOwner() {
+        val a = AccountData.desktopOwner("book","/people/reader-1/collect","collect",0)
+        val b = AccountData.desktopOwner("book","/people/reader-2/collect","collect",15)
+        assertTrue(AccountData.canAppend(a,AccountData.desktopOwner("book","/people/reader-1/collect","collect",15)))
+        assertFalse(AccountData.canAppend(a,b))
+        assertFalse(AccountData.canAppend("",""))
+        assertFalse(AccountData.canAppend(a,""))
+        assertFalse(AccountData.canAppend("123","uid:123"))
+        assertThrows(SessionProblem::class.java) { AccountData.desktopOwner("movie","/people/../collect","collect",0) }
+    }
+    @Test fun normalizedQuerySurvivesPaging() {
+        val tv = book.copy(section=Section.TV,title="三体")
+        val first = SearchFeed().append(SearchBatch(listOf(tv),15,term="三体"))
+        val second = first.append(SearchBatch(emptyList()))
+        assertEquals("三体",second.term)
+        assertEquals(tv,SubjectSearch.ranked(requireNotNull(second.term),listOf(book.copy(title="三体全集")),second.rows).first())
     }
 }

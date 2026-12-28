@@ -13,7 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.Role
@@ -41,11 +41,11 @@ internal fun Segments(labels: List<String>, selected: Int, modifier: Modifier = 
             Row(Modifier.weight(weight).heightIn(min = 48.dp).clip(shape).background(bg).selectable(active, role = Role.Tab, onClick = { choose(i) })
                 .padding(horizontal = 4.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                if (active && androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.35f) {
+                if (active && androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.15f) {
                     Icon(Icons.Rounded.Check, null, Modifier.size(17.dp), tint = ink)
                     Spacer(Modifier.width(4.dp))
                 }
-                Text(label, color = ink, style = MaterialTheme.typography.labelLarge,
+                Text(label, maxLines=1, overflow=TextOverflow.Ellipsis, color = ink, style = MaterialTheme.typography.labelLarge,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
             }
         }
@@ -55,19 +55,19 @@ internal fun Segments(labels: List<String>, selected: Int, modifier: Modifier = 
 // One continuous silhouette, with a quiet edge so the number remains the focal point.
 @Composable
 internal fun Rosette(color: Color, size: Dp, content: @Composable BoxScope.() -> Unit) {
-    val flower = remember { Path() }
-    Box(Modifier.size(size).drawBehind {
+    Box(Modifier.size(size).drawWithCache {
+        val flower = Path()
         val r = this.size.minDimension / 2
-        flower.reset()
+        val middle = androidx.compose.ui.geometry.Offset(this.size.width/2f,this.size.height/2f)
         for (i in 0..240) {
             val a = i * PI / 120
             val radius = r * (0.953 + 0.047 * cos(a * 12))
-            val x = center.x + (cos(a) * radius).toFloat()
-            val y = center.y + (sin(a) * radius).toFloat()
+            val x = middle.x + (cos(a) * radius).toFloat()
+            val y = middle.y + (sin(a) * radius).toFloat()
             if (i == 0) flower.moveTo(x,y) else flower.lineTo(x,y)
         }
         flower.close()
-        drawPath(flower, color)
+        onDrawBehind { drawPath(flower, color) }
     }, contentAlignment = Alignment.Center, content = content)
 }
 

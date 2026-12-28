@@ -8,14 +8,14 @@ import java.io.IOException
 import java.net.URLEncoder
 import java.text.Normalizer
 
-internal data class SearchBatch(val rows: List<Title>, val next: Int? = null, val limited: Boolean = false)
+internal data class SearchBatch(val rows: List<Title>, val next: Int? = null, val limited: Boolean = false, val term:String? = null)
 internal data class SearchFeed(val rows: List<Title> = emptyList(), val next: Int? = 0,
-    val failure: String? = null, val limited: Boolean = false, val repeats: Int = 0) {
+    val failure: String? = null, val limited: Boolean = false, val repeats: Int = 0, val term:String? = null) {
     fun append(batch: SearchBatch): SearchFeed {
         val combined = (rows + batch.rows).distinctBy { it.page }
         val stalled = if (combined.size == rows.size && batch.next != null) repeats + 1 else 0
         return SearchFeed(combined, batch.next?.takeIf { it > (next ?: -1) && stalled < 2 },
-            limited = batch.limited || stalled >= 2, repeats = stalled)
+            limited = batch.limited || stalled >= 2, repeats = stalled, term = batch.term ?: term)
     }
 }
 internal fun Exception.readMessage() = when (this) {
@@ -95,7 +95,7 @@ internal object SubjectSearch {
             traditional?.let { synchronized(it) { it.transliterate(query) } } ?: query
         } else query
         try {
-            parse(books,Catalog.get(url(books,raw,start),"https://m.douban.com/search/"),start)
+            parse(books,Catalog.get(url(books,raw,start),"https://m.douban.com/search/"),start).copy(term=raw)
         } catch (e: Exception) {
             if (start > 0 || e !is CatalogHttp || e.status !in 500..599) throw e
             // Only a read-only, native fallback for an unavailable first page.
@@ -104,7 +104,7 @@ internal object SubjectSearch {
                 "https://m.douban.com/search/")
             val fallback = parse(books,source,0)
             if (fallback.rows.isEmpty()) throw e
-            SearchBatch(fallback.rows, limited = true)
+            SearchBatch(fallback.rows, limited = true, term=raw)
         }
     }
 

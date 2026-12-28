@@ -41,7 +41,9 @@ patch(base/'feature/login/AccountPage.kt','    val respond by rememberUpdatedSta
     val respond by rememberUpdatedState(result)''')
 patch(base/'ui/Shelf.kt','prefs.getBoolean("verified", false)','true')
 
-patch(base/'data/SubjectSearch.kt','        val raw = if (query.any', '''        val section = if (books) Section.BOOK else Section.TV
+patch(base/'data/SubjectSearch.kt','internal object SubjectSearch {','internal object SubjectSearch {\n    private val failNext = java.util.concurrent.atomic.AtomicBoolean(true)')
+patch(base/'data/SubjectSearch.kt','        val raw = if (query.any', '''        if (!books && start > 0 && failNext.getAndSet(false)) throw java.net.SocketTimeoutException()
+        val section = if (books) Section.BOOK else Section.TV
         val rows = Catalog.samples(section)
         val items = JSONArray()
         val kind = section.name.lowercase()

@@ -63,6 +63,13 @@ internal class SessionProblem(val code: String) : IOException(code) {
     }
 }
 internal object AccountData {
+    // Desktop account aliases and mobile numeric identifiers are different namespaces.
+    fun desktopOwner(site:String, route:String?, status:String, offset:Int):String {
+        if (route == null || WebPolicy.shelfUrl(site,route,status,offset) == null) throw SessionProblem("profile")
+        return "uid:" + route.removePrefix("/people/").substringBefore('/')
+    }
+    fun canAppend(previous:String, current:String) = previous.isNotBlank() && previous == current
+
     private suspend fun call(context: Context, section: Section, args: JSONObject): JSONObject {
         val writing = args.optString("op") == "commit"
         val js = withContext(Dispatchers.IO) {

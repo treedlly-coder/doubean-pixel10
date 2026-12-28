@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
                 ShelfReader(section,"collect",0,true,desktopFirst = case == 1) { records, error ->
                     val ok = when (expected) {
                         0 -> records?.rows?.singleOrNull()?.title?.title == "Film" && Fixture.promptSeen
-                        1 -> records?.rows?.singleOrNull()?.title?.title == "Book"
+                        1 -> records?.rows?.singleOrNull()?.title?.title == "Book" && records?.owner == "uid:123" && !com.github.bumblebee202111.doubean.feature.login.AccountData.canAppend("uid:another",records.owner)
                         else -> error?.code == "denied"
                     }
                     android.util.Log.i("ShelfTest","case=$expected ok=$ok issue=${error?.code}")

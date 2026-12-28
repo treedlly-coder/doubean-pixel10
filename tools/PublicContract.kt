@@ -35,6 +35,12 @@ class PublicContract {
         checkSearch("Breaking Bad",false,Section.TV)
         checkSearch("鲁迅",true,Section.BOOK)
         checkSearch("张曼玉",false,Section.MOVIE)
+        val backup = Catalog.get("https://m.douban.com/rexxar/api/v2/search?q=%E4%B8%89%E4%BD%93&count=15",
+            "https://m.douban.com/search/")
+        check(SubjectSearch.parse(true,backup,0).rows.isNotEmpty())
+        check(SubjectSearch.parse(false,backup,0).rows.isNotEmpty())
+        println("LIVE OK native fallback both sources")
+        delay(1000)
         for ((kind,id) in listOf("book" to "1007305","movie" to "1292052","tv" to "1393859")) {
             val raw=Catalog.get("https://m.douban.com/rexxar/api/v2/$kind/$id/rating",
                 "https://m.douban.com/$kind/subject/$id/")

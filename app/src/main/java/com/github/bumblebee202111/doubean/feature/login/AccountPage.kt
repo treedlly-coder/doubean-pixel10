@@ -356,9 +356,10 @@ private data class Loaded(val url: String, val status: Int = 200, val generation
 @Composable
 internal fun ShelfReader(
     section: Section, status: String, start: Int, interactive: Boolean, desktopFirst: Boolean = false, summary: Boolean = false,
-    result: (RecordPage?, SessionProblem?) -> Unit
+    identityCheck: () -> Unit = {}, result: (RecordPage?, SessionProblem?) -> Unit
 ) {
     val context = LocalContext.current
+    val resetIdentity by rememberUpdatedState(identityCheck)
     val respond by rememberUpdatedState(result)
     val events = remember { Channel<Loaded>(Channel.CONFLATED) }
     var prompt by remember { mutableStateOf<SessionProblem?>(null) }
@@ -468,6 +469,10 @@ internal fun ShelfReader(
         fun show(reason: String) {
             val problem = SessionProblem(reason)
             if (!interactive) throw problem
+            if (reason == "login" || reason == "site") {
+                resetIdentity()
+                if (route != null) target = desktop
+            }
             prompt = problem
             pending = false
         }
@@ -504,12 +509,16 @@ internal fun ShelfReader(
                     else -> Unit
                 }
                 if (page.url != browser.url) continue
-                if (route != null && step == ShelfFlow.Step.HOME) {
-                    if (prompt == null) throw SessionProblem("destination")
+                if (route != null && prompt != null) {
+                    // A challenge can switch the signed-in account. Resolve /mine/ again,
+                    // even when the browser redirects back to the previous profile.
+                    route = null
+                    args.remove("route")
                     prompt = null
-                    navigate(target)
+                    navigate(desktop)
                     continue
                 }
+                if (route != null && step == ShelfFlow.Step.HOME) throw SessionProblem("destination")
                 val stage = when (step) {
                     ShelfFlow.Step.MOBILE -> "mobile"
                     ShelfFlow.Step.LIST -> "records"
@@ -545,7 +554,10 @@ internal fun ShelfReader(
                     continue
                 }
                 val records = AccountData.rows(data,section,start)
-                respond(records,null)
+                val bound = if (stage == "records") records.copy(
+                    owner = AccountData.desktopOwner(site,route,status,start)
+                ) else records
+                respond(bound,null)
                 break
             }
         } catch (cancel: CancellationException) { throw cancel }
