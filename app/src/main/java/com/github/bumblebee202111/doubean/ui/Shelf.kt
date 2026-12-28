@@ -72,6 +72,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var section by rememberSaveable { mutableStateOf(Section.BOOK) }
     var searching by rememberSaveable { mutableStateOf(false) }
+    var searchFilter by rememberSaveable { mutableIntStateOf(0) }
     var focusOnEntry by remember { mutableStateOf(false) }
     val parents = model.parents
     var terms by rememberSaveable { mutableStateOf("") }
@@ -150,7 +151,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
     val grids = Section.entries.map { rememberLazyGridState() }
     val query = remember(terms) { SubjectSearch.normalize(terms) }
     val session = remember(query) {
-        if (query.isBlank()) null else model.session?.takeIf { it.query == query } ?: SearchSession(query)
+        if (query.isBlank()) null else model.session?.takeIf { it.query == query } ?: SearchSession(query,searchFilter)
     }
     SideEffect { model.session = session }
     if (session != null) key(session) { session.Load() }
@@ -160,6 +161,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
     fun exitSearch() {
         focus.clearFocus()
         searching = false
+        searchFilter = 0
         focusOnEntry = false
         terms = ""
 
@@ -187,103 +189,112 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                 }
                 val cover: @Composable (Title, Modifier) -> Unit = { row, m -> Poster(row,transform(row.page,m)) }
                 CompositionLocalProvider(LocalTransition provides transform) {
-                if (item != null) {
-                    DetailsScreen(item, details, page == null && selected == item,
-                        account == AccountState.ACTIVE, { updateAccount(AccountState.ACTIVE) },
-                        { overview.saved(item,it); recordState.clear() },
-                        { next ->
-                            if (selected == item && item.page != next.page) {
-                                if (parents.size >= 12) parents.removeAt(0)
-                                parents.add(item)
-                                selected = next
-                            }
-                        }, open, back = {
-                            selected = if (parents.isEmpty()) null else parents.removeAt(parents.lastIndex)
-                        }, cover = cover, overview = overview, seek = { progress ->
-                            if (progress == null) {
-                                scope.launch { if (selected == item) seek.animateTo(item) }
-                            } else if (selected == item && seek.currentState == item) {
-                                seek.seekTo(progress.coerceIn(0f,.999f),parents.lastOrNull())
-                            }
-                        })
-                } else {
-                    Scaffold(bottomBar = {
-                        if (!searching) NavigationBar(containerColor = lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primaryContainer, .33f)) {
-                            labels.forEachIndexed { i, title ->
-                                NavigationBarItem(selected = tab == i, onClick = {
-                                    if (i != tab) {
-                                        view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
-                                        focus.clearFocus()
-                                        library = null
-                                        tab = i
-                                    }
-                                }, icon = { NavSymbol(icons[i],title,tab == i) },
-                                    colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.secondaryContainer))
-                            }
-                        }
-                    }) { padding ->
-                        Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
-                            val currentShelf = library
-                            if (tab == 1 && currentShelf != null) {
-                                PersonalShelf(overview.personal.getOrPut(currentShelf to status) { PersonalState() },cover,currentShelf, status, { status = it }, { library = null }, open,
-                                    { selected = it }, page == null && selected == null) { result, issue ->
-                                    result?.let { overview.accept(currentShelf, it) }
-                                    recordResult(currentShelf,issue)
+                    if (item != null) {
+                        DetailsScreen(item, details, page == null && selected == item,
+                            account == AccountState.ACTIVE, { updateAccount(AccountState.ACTIVE) },
+                            { overview.saved(item,it); recordState.clear() },
+                            { next ->
+                                if (selected == item && item.page != next.page) {
+                                    if (parents.size >= 12) parents.removeAt(0)
+                                    parents.add(item)
+                                    selected = next
                                 }
-                            } else if (tab == 1) {
-                                AccountPanel(account, sessionVerified, recordState, verifyRecords, open,
-                                    { type, code -> status = code; library = type }, overview,
-                                    { selected = it }, cover, dynamic, palette,
-                                    { overview.clear(); overview.requested = true; recordState.clear()
-                                        checkType = Section.BOOK; verifyRecords = true }) {
-                                    history.value.replace(emptyList())
-                                    updateAccount(AccountState.SIGNED_OUT)
+                            }, open, back = {
+                                selected = if (parents.isEmpty()) null else parents.removeAt(parents.lastIndex)
+                            }, cover = cover, overview = overview, seek = { progress ->
+                                if (progress == null) {
+                                    scope.launch { if (selected == item) seek.animateTo(item) }
+                                } else if (selected == item && seek.currentState == item) {
+                                    seek.seekTo(progress.coerceIn(0f,.999f),parents.lastOrNull())
                                 }
-                            } else {
-                                FindBar(searching, terms, { terms = it }, focusOnEntry, { focusOnEntry = false },
-                                    { if (searching) exitSearch() else { searching = true; focusOnEntry = true } },
-                                    { history.value.store(terms) })
-                                if (!searching) LaunchedEffect(sections) {
-                                    sections.scrollToPage(section.ordinal)
-                                    snapshotFlow { sections.currentPage }.collect { section = Section.entries[it] }
-                                }
-                                if (!searching) Segments(Section.entries.map { it.title }, sections.currentPage,
-                                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { i ->
-                                    if (section.ordinal != i) {
-                                        view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
-                                        scope.launch { sections.animateScrollToPage(i) }
-                                    }
-                                }
-                                val pick: (Title) -> Unit = { row ->
-                                    if (searching) history.value.store(terms)
-                                    focus.clearFocus()
-                                    selected = row
-                                }
-                                if (searching) {
-                                    if (session == null) HistoryList(history.value) {
-                                        terms = it
-                                        focus.clearFocus()
-                                        history.value.store(it)
-                                    } else SearchResults(session,pick,overview,cover)
-                                } else HorizontalPager(sections, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { index ->
-                                    val type = Section.entries[index]
-                                    val channels = remember(type) { type.channels }
-                                    val lane = lanes[index].intValue
-                                    Column {
-                                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            items(channels.size) { n ->
-                                                FilterChip(selected = n == lane, onClick = {
-                                                    if (n != lane) {
-                                                        grids[index].requestScrollToItem(0)
-                                                        lanes[index].intValue = n
-                                                        view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
-                                                    }
-                                                }, label = { Text(channels[n].title) })
-                                            }
+                            })
+                    } else {
+                        Scaffold(bottomBar = {
+                            if (!searching) NavigationBar(containerColor = lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primaryContainer, .33f)) {
+                                labels.forEachIndexed { i, title ->
+                                    NavigationBarItem(selected = tab == i, onClick = {
+                                        if (i != tab) {
+                                            view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+                                            focus.clearFocus()
+                                            library = null
+                                            tab = i
                                         }
-                                        Browse(ListKey(type,lane), grids[index], cache, model.offsets, open, pick, cover, overview,
-                                            if (lane == 0) slides[index] else null)
+                                    }, icon = { NavSymbol(icons[i],title,tab == i) },
+                                        colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.secondaryContainer))
+                                }
+                            }
+                        }) { padding ->
+                            Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
+                                val currentShelf = library
+                                if (tab == 1 && currentShelf != null) {
+                                    val recordKey = currentShelf to status
+                                    val personal = overview.personal.getOrPut(recordKey) { PersonalState() }
+                                    PersonalShelf(personal,cover,currentShelf, status, { status = it }, { library = null }, open,
+                                        { selected = it }, page == null && selected == null) { result, issue ->
+                                        result?.let { overview.accept(currentShelf, it) }
+                                        recordResult(currentShelf,issue)
+                                        // Keep the completed reader even if anonymous data or a sign-in
+                                        // failure invalidated older sessions. Never restart it in a loop.
+                                        if (issue?.code == "login") personal.records.value = emptyList()
+                                        if (page == null && selected == null && recordKey == (library to status)) {
+                                            overview.personal[recordKey] = personal
+                                        }
+                                    }
+                                } else if (tab == 1) {
+                                    AccountPanel(account, sessionVerified, recordState, verifyRecords, open,
+                                        { type, code -> status = code; library = type }, overview,
+                                        { selected = it }, cover, dynamic, palette,
+                                        { overview.clear(); overview.requested = true; recordState.clear()
+                                            checkType = Section.BOOK; verifyRecords = true }) {
+                                        history.value.replace(emptyList())
+                                        updateAccount(AccountState.SIGNED_OUT)
+                                    }
+                                } else {
+                                    FindBar(searching, terms, { terms = it }, focusOnEntry, { focusOnEntry = false },
+                                        { if (searching) exitSearch() else { searching = true; focusOnEntry = true } },
+                                        { history.value.store(terms) })
+                                    if (!searching) LaunchedEffect(sections) {
+                                        sections.scrollToPage(section.ordinal)
+                                        snapshotFlow { sections.currentPage }.collect { section = Section.entries[it] }
+                                    }
+                                    if (!searching) Segments(Section.entries.map { it.title }, sections.currentPage,
+                                        Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { i ->
+                                        if (section.ordinal != i) {
+                                            view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+                                            scope.launch { sections.animateScrollToPage(i) }
+                                        }
+                                    }
+                                    val pick: (Title) -> Unit = { row ->
+                                        if (searching) history.value.store(terms)
+                                        focus.clearFocus()
+                                        selected = row
+                                    }
+                                    if (searching) {
+                                        if (session == null) HistoryList(history.value) {
+                                            terms = it
+                                            focus.clearFocus()
+                                            history.value.store(it)
+                                        } else SearchResults(session,pick,overview,cover) { searchFilter = it }
+                                    } else HorizontalPager(sections, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { index ->
+                                        val type = Section.entries[index]
+                                        val channels = remember(type) { type.channels }
+                                        val lane = lanes[index].intValue
+                                        Column {
+                                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                items(channels.size) { n ->
+                                                    FilterChip(selected = n == lane, onClick = {
+                                                        if (n != lane) {
+                                                            grids[index].requestScrollToItem(0)
+                                                            lanes[index].intValue = n
+                                                            view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+                                                        }
+                                                    }, label = { Text(channels[n].title) })
+                                                }
+                                            }
+                                            Browse(ListKey(type,lane), grids[index], cache, model.offsets, open, pick, cover, overview,
+                                                if (lane == 0) slides[index] else null)
+                                        }
                                     }
                                 }
                             }
@@ -291,7 +302,6 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                     }
                 }
             }
-        }
         }
         if (verifyRecords && page == null && selected == null && tab == 1 && library == null) {
             val checking = checkType

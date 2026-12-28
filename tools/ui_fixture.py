@@ -42,6 +42,16 @@ patch(base/'feature/login/AccountPage.kt','    val respond by rememberUpdatedSta
 patch(base/'ui/Shelf.kt','prefs.getBoolean("verified", false)','true')
 
 patch(base/'data/SubjectSearch.kt','        val raw = if (query.any', '''        val section = if (books) Section.BOOK else Section.TV
-        val rows = Catalog.samples(section).map { it.copy(title = query + it.title) }
-        return@withContext if (start == 0) SearchBatch(rows.take(2),2) else SearchBatch(rows.drop(2))
+        val rows = Catalog.samples(section)
+        val items = JSONArray()
+        val kind = section.name.lowercase()
+        for (row in rows.drop(start).take(if (start==0) 2 else 16)) {
+            val target = JSONObject().put("title",query+row.title).put("id",row.id)
+                .put("uri","douban://douban.com/$kind/${row.id}").put("card_subtitle",row.subtitle)
+                .put("rating",JSONObject().put("value",8.6).put("count",625042))
+            items.put(JSONObject().put("target",target).put("layout","subject").put("target_type",kind))
+        }
+        val subjects = JSONObject().put("start",start).put("total",rows.size).put("items",items)
+        val parsed = parse(books,JSONObject().put("subjects",subjects).toString(),start)
+        return@withContext parsed.copy(rows=parsed.rows.map { it.copy(image=rows.first().image) })
         val raw = if (query.any''')

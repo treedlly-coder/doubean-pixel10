@@ -15,18 +15,19 @@ import androidx.compose.ui.unit.dp
 import com.github.bumblebee202111.doubean.data.*
 import kotlinx.coroutines.*
 
-internal class SearchSession(val query:String) {
+internal class SearchSession(val query:String, filter:Int) {
     val feeds = mutableStateMapOf<Boolean,SearchFeed>()
     val tasks = mutableStateMapOf<Boolean,Int>()
     val positions = List(4) { LazyListState() }
-    var category by mutableIntStateOf(if (SubjectSearch.isIsbn(query)) 1 else 0)
+    var category by mutableIntStateOf(if (SubjectSearch.isIsbn(query)) 1 else filter)
     val sources get() = when(category) {
         0 -> listOf(true,false)
         1 -> listOf(true)
         else -> listOf(false)
     }
     fun request(book:Boolean) {
-        if (feeds[book]?.next != null && book !in tasks.keys) tasks[book] = feeds.getValue(book).next!!
+        val offset = feeds[book]?.next ?: return
+        if (book !in tasks.keys) tasks[book] = offset
     }
 
     @Composable
@@ -54,7 +55,7 @@ internal class SearchSession(val query:String) {
 
 @Composable
 internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:Overview,
-    cover:@Composable (Title,Modifier)->Unit) = with(session) {
+    cover:@Composable (Title,Modifier)->Unit, selected:(Int)->Unit) = with(session) {
     val labels = listOf("全部","图书","电影","电视剧")
     val view = LocalView.current
     val focus = LocalFocusManager.current
@@ -64,6 +65,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
             focus.clearFocus()
             view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
             category = i
+            selected(i)
         }
     }
     val books = feeds[true]?.rows.orEmpty()

@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,7 +20,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.github.bumblebee202111.doubean.data.Section
 import org.json.JSONArray
 
 internal class SearchHistory(context: Context) {
@@ -82,7 +80,10 @@ internal fun HistoryList(history: SearchHistory, pick: (String)->Unit) {
                 if (history.terms.isNotEmpty()) TextButton(onClick = { history.replace(emptyList()) }) { Text("清空历史") }
             }
         }
-        if (history.terms.isEmpty()) item { Text("暂无记录", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (history.terms.isEmpty()) item {
+            Text("搜书名、片名，也可以试试作者、导演或演员。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("输入 ISBN 可直接找对应版本。", Modifier.padding(top=6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         items(history.terms, key = { it }) { term ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(term, Modifier.weight(1f).clickable { pick(term) }.padding(vertical = 14.dp),

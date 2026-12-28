@@ -219,8 +219,8 @@ internal fun DetailsScreen(
                                             style = MaterialTheme.typography.bodyMedium)
                                     }
                                 }
-                                if (finished && data.retryAfter == 0L && visible) item(key = "more") {
-                                    RelatedTitles(subject, data, details, related)
+                                if (finished && data.retryAfter == 0L) item(key = "more") {
+                                    RelatedTitles(subject, data, details, visible, related)
                                 }
                             }
                         }
@@ -266,9 +266,10 @@ private fun ExtraText(heading: String, body: String) {
 }
 
 @Composable
-private fun RelatedTitles(subject: Title, data: Details, cache: MutableMap<String,Details>, select: (Title) -> Unit) {
+private fun RelatedTitles(subject: Title, data: Details, cache: MutableMap<String,Details>, visible:Boolean, select: (Title) -> Unit) {
     var rows by remember(subject) { mutableStateOf(data.related) }
-    LaunchedEffect(subject, data) {
+    LaunchedEffect(subject, data, visible) {
+        if (!visible) return@LaunchedEffect
         if (data.related.isNotEmpty()) { rows = data.related; return@LaunchedEffect }
         if (rows.isNotEmpty() || cache[subject.page] == null) return@LaunchedEffect
         try {

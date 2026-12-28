@@ -27,20 +27,20 @@ internal class Overview {
     val marks = mutableStateMapOf<String,PersonalRating>()
     val personal = mutableStateMapOf<Pair<Section,String>,PersonalState>()
     val pending = mutableMapOf<String,MarkDraft>()
+    private fun invalidate(title:Title) {
+        val kind = if (title.section == Section.BOOK) Section.BOOK else Section.MOVIE
+        personal.filterKeys { it.first == kind }.values.forEach { it.invalidate() }
+        shelves.remove(kind)
+        requested = false
+    }
     fun observed(title:Title, fresh:PersonalRating) {
         val old = marks[title.page]
         if (fresh.status in states) marks[title.page] = fresh else marks.remove(title.page)
-        if (old != null && old != fresh) {
-            personal.clear()
-            shelves.remove(if (title.section == Section.BOOK) Section.BOOK else Section.MOVIE)
-            requested = false
-        }
+        if (old != null && old != fresh) invalidate(title)
     }
     fun saved(title: Title, fresh: PersonalRating) {
-        personal.clear()
         marks[title.page] = fresh
-        shelves.remove(if (title.section == Section.BOOK) Section.BOOK else Section.MOVIE)
-        requested = false
+        invalidate(title)
     }
     var requested by mutableStateOf(false)
 
@@ -58,8 +58,8 @@ internal class Overview {
         if (page.owner.isEmpty() || (owner != null && owner != page.owner)) {
             shelves.clear()
             marks.clear()
-        personal.clear()
-        pending.clear()
+            personal.clear()
+            pending.clear()
         }
         owner = page.owner
         page.rows.filter { it.status in states }.forEach { record ->

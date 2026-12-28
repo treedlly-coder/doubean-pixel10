@@ -58,6 +58,14 @@ internal class PersonalState {
     val compact = mutableStateOf(false)
     val filtering = mutableStateOf(false)
     val terms = mutableStateOf("")
+    fun invalidate() {
+        start.intValue = 0
+        next.intValue = 0
+        refresh.intValue++
+        records.value = emptyList()
+        error.value = null
+        busy.value = true
+    }
 }
 
 @Composable
