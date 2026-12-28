@@ -15,7 +15,10 @@ def find(label, tap=False):
         time.sleep(.85)
         adb("shell","uiautomator","dump","/data/local/tmp/window.xml")
         root=ET.fromstring(adb('exec-out','cat','/data/local/tmp/window.xml'))
-        if any(n.get('text') == "Pixel Launcher isn't responding" for n in root.iter('node')):
+        # Cold boot on a small runner can briefly stall Android's launcher or
+        # system process. Never dismiss a Doubean failure.
+        if any(n.get('text') in {"Pixel Launcher isn't responding", "System UI isn't responding",
+                                 "Process system isn't responding"} for n in root.iter('node')):
             wait = next(n for n in root.iter('node') if n.get('text') == 'Wait')
             x,y,r,b=map(int,re.findall('[0-9]+',wait.get('bounds')))
             adb('shell','input','tap',(x+r)//2,(y+b)//2)
