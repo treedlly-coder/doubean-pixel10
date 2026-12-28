@@ -3,7 +3,6 @@ package com.github.bumblebee202111.doubean.data
 import android.icu.text.Transliterator
 import kotlinx.coroutines.*
 import org.json.JSONObject
-import org.json.JSONArray
 import java.io.IOException
 import java.net.URLEncoder
 import java.text.Normalizer
@@ -77,8 +76,7 @@ internal object SubjectSearch {
             if (uri != null && uri.groupValues[2] != id) continue
             if (row.field("title").isBlank()) continue
             row.put("id",id)
-            val single = JSONObject().put("subject_collection_items",JSONArray().put(row))
-            val title = Catalog.collection(type,single.toString()).firstOrNull() ?: continue
+            val title = Catalog.collectionTitle(type,row) ?: continue
             val info = title.subtitle.ifBlank { row.field("abstract") }
             val desc = if (title.year.isBlank() || title.year in info) info else
                 listOf(title.year,info).filter { it.isNotBlank() }.joinToString(" / ")

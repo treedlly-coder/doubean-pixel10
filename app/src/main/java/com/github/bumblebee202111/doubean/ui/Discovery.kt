@@ -31,7 +31,11 @@ internal class Discovery(val kind:Section) {
     val list=LazyListState()
     var raw by mutableStateOf(SearchFeed())
     var loading by mutableStateOf(false)
+    var revision by mutableIntStateOf(0)
+        private set
+
     fun begin(input:Facets) {
+        revision++
         grid.requestScrollToItem(0)
         options=input
         raw=SearchFeed()
@@ -96,7 +100,7 @@ internal fun PosterTile(row:Title,overview:Overview,select:(Title)->Unit,cover:@
 
 @Composable
 internal fun ExploreGrid(state:Discovery, overview:Overview,select:(Title)->Unit,cover:@Composable (Title,Modifier)->Unit) = with(state) {
-    LaunchedEffect(options,loading) {
+    LaunchedEffect(revision,loading) {
         if (!loading) return@LaunchedEffect
         val current=raw
         val start=current.next ?: run { loading=false;return@LaunchedEffect }

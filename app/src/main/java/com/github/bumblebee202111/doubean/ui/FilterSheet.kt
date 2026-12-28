@@ -53,7 +53,7 @@ internal fun FilterSheet(section:Section?,before:Facets,close:()->Unit,apply:(Fa
                         if (section==Section.BOOK) subjects else genres, options.topic) { options=options.copy(topic=it) }
                     Choices(if (section==Section.BOOK) "地区标签" else "地区",areas,options.region) { options=options.copy(region=it) }
                 }
-                Choices("年份与年代",periods,options.period) { options=options.copy(period=it) }
+                Choices("年份与年代",if (local) periods else periods.takeWhile { it!="1960年代" },options.period) { options=options.copy(period=it) }
                 Text("豆瓣评分    ${options.floor} – ${options.max}",style=MaterialTheme.typography.titleSmall)
                 RangeSlider(value=options.floor..options.max, onValueChange={
                     val low=if (options.rare) maxOf(8f,it.start) else it.start

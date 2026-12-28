@@ -106,25 +106,31 @@ object Catalog {
             pic?.field("small"), row.field("pic")).mapNotNull(::image).distinct()
     }
 
-    internal fun collection(section: Section, raw: String): List<Title> = buildList {
-        val array = JSONObject(raw).getJSONArray("subject_collection_items")
+    internal fun collection(section: Section, raw: String): List<Title> =
+        collection(section, JSONObject(raw).getJSONArray("subject_collection_items"))
+
+    internal fun collection(section: Section, array: JSONArray): List<Title> = buildList {
         for (i in 0 until array.length()) {
             val row = array.optJSONObject(i) ?: continue
-            val id = row.optString("id")
-            val name = row.optString("title")
-            if (!validId(id) || name.isBlank()) continue
-            val score = row.publicScore()
-            val urls = artwork(row)
-            val extra = listOf(row.field("card_subtitle"), row.field("info"), row.field("description"))
-                .firstOrNull(String::isNotEmpty).orEmpty()
-            val note = when {
-                score.isNotEmpty() -> "★ $score"
-                section == Section.BOOK -> extra.substringBefore('/').substringBefore('\n').trim().take(30)
-                else -> row.optString("year").takeUnless { it == "null" }.orEmpty()
-            }
-            add(Title(id, name, urls.firstOrNull(), note, section, extra, urls.drop(1), score, row.votes(),
-                row.optString("year").takeIf { it.length == 4 && it.toIntOrNull() in 1900..2099 }.orEmpty()))
+            collectionTitle(section,row)?.let { add(it) }
         }
+    }
+
+    internal fun collectionTitle(section: Section, row: JSONObject): Title? {
+        val id = row.optString("id")
+        val name = row.optString("title")
+        if (!validId(id) || name.isBlank()) return null
+        val score = row.publicScore()
+        val urls = artwork(row)
+        val extra = listOf(row.field("card_subtitle"), row.field("info"), row.field("description"))
+            .firstOrNull(String::isNotEmpty).orEmpty()
+        val note = when {
+            score.isNotEmpty() -> "★ $score"
+            section == Section.BOOK -> extra.substringBefore('/').substringBefore('\n').trim().take(30)
+            else -> row.optString("year").takeUnless { it == "null" }.orEmpty()
+        }
+        return Title(id, name, urls.firstOrNull(), note, section, extra, urls.drop(1), score, row.votes(),
+            row.optString("year").takeIf { it.length == 4 && it.toIntOrNull() in 1900..2099 }.orEmpty())
     }
 
     internal fun searchResults(section: Section, raw: String): List<Title> =

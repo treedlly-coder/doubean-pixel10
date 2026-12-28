@@ -35,7 +35,8 @@ internal suspend fun Catalog.channel(section: Section, lane: Channel, offset: In
     val url = "https://m.douban.com/rexxar/api/v2/subject_collection/${lane.shelf}/items?start=$offset&count=${minOf(36,250-offset)}"
     val (rows,n) = withContext(Dispatchers.IO) {
         val raw = get(url,"https://m.douban.com/${section.name.lowercase()}/")
-        collection(section,raw).distinctBy { it.id } to JSONObject(raw).getJSONArray("subject_collection_items").length()
+        val array = JSONObject(raw).getJSONArray("subject_collection_items")
+        collection(section,array).distinctBy { it.id } to array.length()
     }
     if (rows.isNotEmpty()) advance((offset+n).coerceAtMost(250))
     return rows
@@ -53,7 +54,6 @@ internal fun Catalog.parseRelated(subject: Title, rows: JSONArray): List<Title> 
         val obj = rows.optJSONObject(i) ?: continue
         val section = Section.entries.find { it.name.equals(obj.field("type"),true) } ?: continue
         if (section.site != subject.section.site || obj.optString("id") == subject.id) continue
-        val one = JSONObject().put("subject_collection_items",JSONArray().put(obj))
-        addAll(collection(section,one.toString()))
+        collectionTitle(section,obj)?.let { add(it) }
     }
 }.distinctBy { it.page }

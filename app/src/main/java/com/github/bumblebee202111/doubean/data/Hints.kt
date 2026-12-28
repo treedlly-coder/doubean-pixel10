@@ -8,7 +8,8 @@ import java.net.URLEncoder
 internal data class Hint(val label:String,val alias:String,val person:Boolean,val book:Boolean,val id:String)
 
 internal object Hints {
-    private fun normalized(s:String)=SubjectSearch.normalize(s).lowercase().replace(Regex("[\\s·•:：.\\-—_]+"),"")
+    private val punctuation=Regex("[\\s·•:：.\\-—_]+")
+    private fun normalized(s:String)=SubjectSearch.normalize(s).lowercase().replace(punctuation,"")
     fun parse(book:Boolean,body:String):List<Hint> {
         val raw=JSONArray(body)
         val host=if (book) "book" else "movie"

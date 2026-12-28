@@ -16,6 +16,7 @@ class PublicContract {
         }
         for ((type,f) in listOf(Section.BOOK to Facets(topic="历史",order=Order.SCORE),
             Section.BOOK to Facets(topic="考古",min=8.5f,order=Order.POPULAR),
+            Section.BOOK to Facets(period="1990年代",order=Order.POPULAR),
             Section.MOVIE to Facets("剧情","美国","1990年代",8.5f,order=Order.POPULAR),
             Section.TV to Facets("剧情","英国",order=Order.SCORE))) {
             val page=Explore.page(type,f,0)

@@ -11,7 +11,8 @@ class ExploreTest {
     @Test fun topicRange() {
         val options=Facets("历史","日本","1990年代",8.5f,9.5f,Order.NEWEST)
         val url=URLDecoder.decode(Explore.url(Section.BOOK,options,24),"UTF-8")
-        assertTrue(url.contains("start=24&count=24&tags=历史,日本,1990年代&sort=R&score_range=8,10"))
+        assertTrue(url.contains("start=24&count=24&tags=历史,日本,90年代&sort=R&score_range=8,10"))
+        assertTrue(URLDecoder.decode(Explore.url(Section.TV,options.copy(period="2010年代"),0),"UTF-8").contains("2010年代"))
         assertTrue(options.accepts(book))
         assertFalse(options.accepts(book.copy(score="8.4")))
         assertFalse(options.accepts(book.copy(year="2000")))

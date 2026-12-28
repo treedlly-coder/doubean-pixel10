@@ -123,6 +123,8 @@ internal fun PosterViewer(item: Title, close: () -> Unit) {
     }
 }
 
+private val posterAccents = android.util.LruCache<String,Color>(32)
+
 internal val LocalPosterTint = compositionLocalOf<MutableState<Color?>?> { null }
 
 @Composable
@@ -134,13 +136,15 @@ internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifie
         val tint = LocalPosterTint.current
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
+        val cached = remember(url,tint) { if (tint != null) posterAccents.get(url) else null }
         val model: Any = remember(url, tint) {
-            if (tint == null) url else ImageRequest.Builder(context).data(url).allowHardware(false).build()
+            if (tint == null || cached != null) url else ImageRequest.Builder(context).data(url).allowHardware(false).build()
         }
         AsyncImage(model = model, contentDescription = contentDescription, modifier = modifier,
             onSuccess = { loaded ->
                 val bitmap = (loaded.result.image as? BitmapImage)?.bitmap
-                if (tint != null && bitmap != null && bitmap.config != android.graphics.Bitmap.Config.HARDWARE) {
+                if (tint != null && cached != null) tint.value = cached
+                else if (tint != null && bitmap != null && bitmap.config != android.graphics.Bitmap.Config.HARDWARE) {
                     scope.launch {
                         tint.value = withContext(Dispatchers.Default) {
                             var best = 0f
@@ -152,7 +156,7 @@ internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifie
                                 val weight = hsv[1] * hsv[2]
                                 if (weight > best) { best = weight; accent = Color(px) }
                             }
-                            accent
+                            accent?.also { posterAccents.put(url,it) }
                         }
                     }
                 }

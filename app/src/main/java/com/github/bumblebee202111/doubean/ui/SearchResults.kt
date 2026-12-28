@@ -45,7 +45,7 @@ internal class SearchSession(val query:String, filter:Int) {
             sources.forEach { if (it !in feeds.keys) tasks[it] = 0 }
         }
         for (books in listOf(true,false)) key(books) {
-            val wantHints = !SubjectSearch.isIsbn(query) && query.length>=2 &&
+            val wantHints = !SubjectSearch.isIsbn(query) && (people || query.length>=2) &&
                 (if (people) true else books == (category==1 || category==0 && query.first().code in 0x3400..0x9fff))
             LaunchedEffect(wantHints) {
                 if (!wantHints || hints.containsKey(books)) return@LaunchedEffect

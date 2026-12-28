@@ -24,16 +24,17 @@ def obj(body):
     except Exception: return {}
 
 import time
-
-def read(name,path,ref='https://movie.douban.com/explore'):
+base = "https://m.douban.com/rexxar/api/v2/"
+seen = set()
+for kind,q,start,expect in [('book','三体',0,'book'),('book','三体',15,'book'),('movie','三体',0,'tv'),('movie','三体',15,None),('book','9787536692930',0,'book'),('movie','Breaking Bad',0,'tv')]:
     time.sleep(1)
-    return get(name,path if path.startswith('https') else 'https://m.douban.com/rexxar/api/v2/'+path,ref)
-
-for tags in ['2000年代','00年代','2010年代','10年代','2020年代','20年代','30年代','tv:90年代','tv:剧情,英国','book:1990年代','book:90年代']:
-    k,_,t=tags.partition(':')
-    if not t: k,t='movie',k
-    u=k+'/recommend?refresh=0&start=0&count=24&tags='+parse.quote(t,safe='')+'&sort=S&score_range=0%2C10'
-    v=obj(read(k,u,'https://m.douban.com/'+k+'/'))
-    print('DATA',tags,v.get('total'),[(t.get('card_subtitle','')[:26]) for t in v.get('items',[])[:2]])
-    if tags in ['2000年代','tv:90年代','book:1990年代']: print('TAG',str(v.get('filters'))[:810],str(v.get("sorts"))[:170])
-
+    raw = get(kind+" "+str(start),base+'search/subjects?type='+kind+'&q='+parse.quote(q)+'&start='+str(start)+'&count=15','https://m.douban.com/search/')
+    assert raw and not blocked, 'Public data unavailable or restricted'
+    rows = obj(raw)['subjects']
+    assert rows.get('start',start)==start
+    items=rows['items']
+    found={(x.get('target_type'),str(x.get('target',{}).get('id'))) for x in items if x.get('layout')=='subject'}
+    assert found and (not expect or any(k==expect for k,_ in found))
+    if start: assert found - seen
+    seen.update(found)
+    print('SEARCH OK',kind,start,len(found),rows.get('total'),sorted({str(k) for k,_ in found}))

@@ -45,7 +45,7 @@ patch(base/'data/SubjectSearch.kt','internal object SubjectSearch {','internal o
 patch(base/'data/SubjectSearch.kt','        val raw = if (query.any', '''        if (!books && start > 0 && failNext.getAndSet(false)) throw java.net.SocketTimeoutException()
         val section = if (books) Section.BOOK else Section.TV
         val rows = Catalog.samples(section)
-        val items = JSONArray()
+        val items = org.json.JSONArray()
         val kind = section.name.lowercase()
         for (row in rows.drop(start).take(if (start==0) 2 else 16)) {
             val target = JSONObject().put("title",query+row.title).put("id",row.id)

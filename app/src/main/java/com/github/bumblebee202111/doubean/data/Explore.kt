@@ -48,7 +48,8 @@ internal data class Facets(val topic:String="", val region:String="", val period
 internal object Explore {
     private const val count=24
     fun url(section:Section,filters:Facets,start:Int):String {
-        val tags=listOf(filters.topic,filters.region,filters.period).filter { it.isNotEmpty() }.joinToString(",")
+        val period=filters.period.let { if (it.startsWith("19") && it.endsWith("年代")) it.drop(2) else it }
+        val tags=listOf(filters.topic,filters.region,period).filter { it.isNotEmpty() }.joinToString(",")
         // The film service expects integers. Request the enclosing interval,
         // then apply exact half-point limits on the client.
         val range = "${filters.floor.toInt()},${kotlin.math.ceil(filters.max).toInt()}"
@@ -59,7 +60,10 @@ internal object Explore {
 
     fun parse(section:Section,raw:String,start:Int):SearchBatch {
         val root=JSONObject(raw)
-        if (root.optInt("start",start)!=start) throw IOException("Unexpected page")
+        val code=root.optInt("code",0)
+        if (code==403 || code==429) throw CatalogHttp(code)
+        if (root.optBoolean("banned",false)) throw SiteCheck()
+        if (code!=0 || root.optInt("start",start)!=start) throw IOException("Unexpected page")
         val items=root.getJSONArray("items")
         val entries=JSONArray()
         for (i in 0 until items.length()) {
@@ -67,7 +71,7 @@ internal object Explore {
             if (!row.field("type").equals(section.name,true)) continue
             entries.put(row)
         }
-        val titles=Catalog.collection(section,JSONObject().put("subject_collection_items",entries).toString())
+        val titles=Catalog.collection(section,entries)
         // Book pages include extra promotional charts, excluded from the server cursor.
         val stride=root.optInt("count",count).coerceIn(1,count)
         val total=root.optInt("total",-1)
