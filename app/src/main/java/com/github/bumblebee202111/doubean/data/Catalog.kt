@@ -21,7 +21,7 @@ import kotlin.coroutines.resumeWithException
 enum class Section(val title: String, val label: String, val site: String, val listId: String) {
     MOVIE("电影", "正在热映", "movie", "movie_showing"),
     TV("电视剧", "热门剧集", "movie", "tv_hot"),
-    BOOK("图书", "新书速递", "book", "");
+    BOOK("图书", "新书速递", "book", "book_latest");
     val browse get() = when (this) {
         MOVIE -> "https://movie.douban.com/explore"
         TV -> "https://movie.douban.com/tv/"
@@ -76,11 +76,17 @@ object Catalog {
         val host = "https://${section.site}.douban.com"
         when {
             query.isNotEmpty() -> suggestions(section, get("$host/j/subject_suggest?q=" + encode(query), "$host/"))
-            section == Section.BOOK -> books(get(section.browse, "$host/"))
             else -> {
-                val path = if (section == Section.TV) "tv" else "movie"
+                val path = section.name.lowercase()
                 val url = "https://m.douban.com/rexxar/api/v2/subject_collection/${section.listId}/items?start=0&count=36"
-                films(section, get(url, "https://m.douban.com/$path/"))
+                val titles = try {
+                    collection(section, get(url, "https://m.douban.com/$path/"))
+                } catch (e: Exception) {
+                    if (section != Section.BOOK || e is kotlinx.coroutines.CancellationException ||
+                        e is SiteCheck || (e is CatalogHttp && e.status in setOf(403, 429))) throw e
+                    emptyList()
+                }
+                if (section == Section.BOOK && titles.isEmpty()) books(get(section.browse, "$host/")) else titles
             }
         }.distinctBy { it.id }
     }
@@ -103,7 +109,7 @@ object Catalog {
             pic?.field("small"), row.field("pic")).mapNotNull(::image).distinct()
     }
 
-    internal fun films(section: Section, raw: String): List<Title> = buildList {
+    internal fun collection(section: Section, raw: String): List<Title> = buildList {
         val array = JSONObject(raw).getJSONArray("subject_collection_items")
         for (i in 0 until array.length()) {
             val row = array.optJSONObject(i) ?: continue
@@ -114,9 +120,12 @@ object Catalog {
             val urls = artwork(row)
             val extra = listOf(row.field("card_subtitle"), row.field("info"), row.field("description"))
                 .filter(String::isNotEmpty).distinct().take(2).joinToString("\n")
-            add(Title(id, name, urls.firstOrNull(),
-                if (score > 0) "★ $score" else row.optString("year").takeUnless { it == "null" }.orEmpty(),
-                section, extra, urls.drop(1)))
+            val note = when {
+                score > 0 -> "★ $score"
+                section == Section.BOOK -> extra.substringBefore('/').substringBefore('\n').trim().take(30)
+                else -> row.optString("year").takeUnless { it == "null" }.orEmpty()
+            }
+            add(Title(id, name, urls.firstOrNull(), note, section, extra, urls.drop(1)))
         }
     }
 

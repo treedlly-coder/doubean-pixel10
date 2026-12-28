@@ -8,6 +8,7 @@ import java.util.Set;
 public final class WebPolicy {
     private WebPolicy() {}
     public static final String HOME = "https://movie.douban.com/mine/";
+    public static final String BOOK_HOME = "https://book.douban.com/mine/";
     public static final String LOGIN = "https://accounts.douban.com/passport/login?source=movie&redir=https%3A%2F%2Fmovie.douban.com%2Fmine%2F";
     private static final Set<String> SITES = Set.of("douban.com", "www.douban.com", "movie.douban.com",
         "book.douban.com", "m.douban.com", "accounts.douban.com", "search.douban.com", "sec.douban.com");
@@ -60,7 +61,7 @@ public final class WebPolicy {
           // Fallback only for an explicit check, in this site's own web session.
           // Read only whether /mine/ resolved to a profile on the same origin.
           function checkMine() {
-            if (!check || location.origin !== 'https://movie.douban.com') return -1;
+            if (!check || !['https://movie.douban.com','https://book.douban.com'].includes(location.origin)) return -1;
             if (window.__doubeanResult === undefined) {
               window.__doubeanResult = -1;
               fetch('/mine/', {mode:'same-origin', credentials:'same-origin', cache:'no-store'})

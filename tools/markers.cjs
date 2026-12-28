@@ -33,7 +33,8 @@ async function checkRedirects() {
   const {readFileSync} = require('node:fs')
   const file = readFileSync('app/src/main/java/com/github/bumblebee202111/doubean/feature/login/WebPolicy.java', 'utf8')
   const verify = new vm.Script(file.split('PROOF = """')[1].split('"""')[0].replace('})(false)', '})(true)'))
-  for (const [url, redirected, ok, expected] of [
+  for (const [url, redirected, ok, expected, origin = 'https://movie.douban.com'] of [
+    ['https://book.douban.com/people/abc_1/', true, true, 1, 'https://book.douban.com'],
     ['https://movie.douban.com/people/abc_1/', true, true, 1],
     ['https://movie.douban.com/people/abc_1/', false, true, -1],
     ['https://movie.douban.com/people/abc_1/', true, false, -1],
@@ -42,7 +43,7 @@ async function checkRedirects() {
     ['https://movie.douban.com/', true, true, -1],
   ]) {
     let calls = 0
-    const ctx = vm.createContext({URL, location:{origin:'https://movie.douban.com',pathname:'/'}, window:{},
+    const ctx = vm.createContext({URL, location:{origin,pathname:'/'}, window:{},
       document:{querySelector:()=>null}, fetch:async (path, options)=>{
         strictEqual(path, '/mine/')
         strictEqual(options.mode, 'same-origin')
@@ -56,6 +57,6 @@ async function checkRedirects() {
     strictEqual(verify.runInContext(ctx), expected)
     strictEqual(calls, 1)
   }
-  console.log('6 simulated session redirect checks passed')
+  console.log('7 simulated session redirect checks passed')
 }
 checkRedirects().catch(err=>{console.error(err);process.exitCode=1})

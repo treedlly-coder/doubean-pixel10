@@ -38,6 +38,7 @@ fun AccountPage(
     val context = LocalContext.current
     var host by remember { mutableStateOf(WebPolicy.parse(page.url)?.host.orEmpty()) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var alternate by remember(page) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(true) }
     var history by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -88,6 +89,7 @@ fun AccountPage(
                     host = destination.host
                     busy = true
                     notice = null
+                    alternate = false
                     val step = generation
                     v.postDelayed({
                         if (step == generation && busy && v.isAttachedToWindow) {
@@ -115,6 +117,7 @@ fun AccountPage(
                     history = v.canGoBack()
                     if (failed) return
                     if (!WebPolicy.proofPage(url)) {
+                        if (page.verify && host == "m.douban.com") alternate = true
                         if (page.verify && host == "sec.douban.com")
                             notice = "请先完成豆瓣安全验证，返回后再核验登录。"
                         else if (page.verify && host == "m.douban.com")
@@ -161,7 +164,8 @@ fun AccountPage(
                             currentResult(AccountState.SIGNED_OUT)
                             if (page.verify) notice = "豆瓣仍显示登录入口，请在本应用内完成登录。"
                         } else if (page.verify) {
-                            notice = "未能确认账号状态。可直接查看「我的影视」，无需重复输入验证码。"
+                            alternate = true
+                            notice = "此页未能确认登录。可以换个站点核验，或直接查看个人记录。"
                         }
                     }
                 }
@@ -191,7 +195,14 @@ fun AccountPage(
             Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                    if (page.verify) TextButton(onClick = { view.loadUrl(WebPolicy.LOGIN) }) { Text("去登录") }
+                    if (page.verify && alternate) {
+                        val useBook = host != "book.douban.com"
+                        TextButton(onClick = { view.loadUrl(if (useBook) WebPolicy.BOOK_HOME else WebPolicy.HOME) }) {
+                            Text(if (useBook) "读书核验" else "影视核验")
+                        }
+                    } else if (page.verify && host != "sec.douban.com") {
+                        TextButton(onClick = { view.loadUrl(WebPolicy.LOGIN) }) { Text("去登录") }
+                    }
                 }
             }
         }

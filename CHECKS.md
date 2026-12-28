@@ -1,9 +1,9 @@
-# 0.20.0 验证记录
+# 0.20.1 验证记录
 
 ## 本地已执行
 
-- JDK 21 编译并运行正式工程中的 WebPolicy 和 AccountState，41 个断言通过。覆盖指定站点、异常 URL、错误端口、受限制内容、假成功地址、缺少标记及明确登录状态。
-- Node 执行正式代码中的网页核验脚本，9 个模拟场景通过。覆盖正反标记、标记冲突、错误页面、未知来源。模拟对象没有访问真实豆瓣账号。
+- JDK 21 编译并运行正式工程中的 WebPolicy 和 AccountState，45 个断言通过。覆盖指定站点、异常 URL、错误端口、受限制内容、假成功地址、缺少标记及明确登录状态。
+- Node 执行正式代码中的网页核验脚本，14 个模拟页面场景及 7 个同源跳转场景通过。覆盖正反标记、标记冲突、错误页面、未知来源。模拟对象没有访问真实豆瓣账号。
 - 解析资源 XML、SDK 版本目录和工作流 YAML，检查工作流中的 Bash 语法、Wrapper JAR 完整性及 WebView 创建位置。
 
 复现前两组检查需要 Python 3.11+、JDK 21、Node.js 20+。
@@ -12,9 +12,13 @@
 python tools/offline_checks.py
 ```
 
-## 尚未执行
+## 公开数据检查
 
-当前构建机缺少 Android SDK，Gradle Wrapper 获取 9.3.1 时报 Network is unreachable。以下结果均待有 Android 构建环境或真机后填写。
+[匿名请求记录](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52236623801)显示，电影、电视剧、新书集合及各一条移动端详情可取到 JSON 和简介。带电影站来源的电影海报请求返回 JPEG。相同电影的网页请求最终跳转到安全验证站点，响应没有详情字段。该检查仅反映当时构建机的网络结果，没有使用个人账号。脚本报告响应类型和字段，运行成功本身不能证明所有请求成功。
+
+## 构建与真机检查表
+
+Android 编译、单元测试和签名结果以 [对应提交的构建记录](https://github.com/treedlly-coder/doubean-pixel10/actions/workflows/pixel.yml) 为准。模拟页面覆盖登录标记、冲突、公开资料页、站外跳转与同源个人页验证。以下真机行为还需在 Pixel 10 上确认。
 
 | 项目 | 通过条件 |
 | --- | --- |

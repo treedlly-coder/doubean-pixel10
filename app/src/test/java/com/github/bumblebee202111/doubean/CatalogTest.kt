@@ -16,7 +16,7 @@ class CatalogTest {
     }
     @Test fun movieWithoutRating() {
         val json = """{"subject_collection_items":[{"id":"5","title":"甲","rating":null,"cover":{"url":"https://example.org/m.jpg"}},{"id":"x","title":"乙"}]}"""
-        val one = Catalog.films(Section.MOVIE, json).single()
+        val one = Catalog.collection(Section.MOVIE, json).single()
         assertEquals("https://movie.douban.com/subject/5/", one.page)
         assertEquals("https://example.org/m.jpg", one.image)
         assertFalse(one.note.contains("NaN"))
@@ -60,13 +60,20 @@ class CatalogTest {
     }
 
     @Test fun posterAndSubtitleSurvivePartialFeed() {
-        val subject = Catalog.films(Section.MOVIE, """{"subject_collection_items":[{
+        val subject = Catalog.collection(Section.MOVIE, """{"subject_collection_items":[{
             "id":"101","title":"甲","card_subtitle":"2026 / 科幻",
             "cover":{"url":"http://img9.doubanio.com/view/photo/a.jpg"},
             "pic":{"normal":"//img9.doubanio.com/view/photo/a.jpg","large":"https://img2.doubanio.com/b.jpg"}
         }]}""").single()
         assertEquals("2026 / 科幻", subject.subtitle)
         assertEquals(listOf("https://img9.doubanio.com/view/photo/a.jpg", "https://img2.doubanio.com/b.jpg"), subject.posters)
+    }
+    @Test fun newBookCollection() {
+        val row = Catalog.collection(Section.BOOK, """{"subject_collection_items":[{"id":"421","title":"书",
+            "card_subtitle":"某作者 / 出版社","cover":{"url":"https://img2.doubanio.com/view/book/a.jpg"}}]}""").single()
+        assertEquals("https://book.douban.com/subject/421/", row.page)
+        assertEquals("某作者", row.note)
+        assertEquals("book_latest", row.section.listId)
     }
     @Test fun movieFromMobile() {
         val data = DetailsSource.structured("""{"id":"7","rating":{"value":5.7},"intro":"简介",
