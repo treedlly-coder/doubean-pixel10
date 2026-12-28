@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.github.bumblebee202111.doubean.data.*
 import com.github.bumblebee202111.doubean.feature.login.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 private fun label(book: Boolean, status: String) = when (status) {
     "wish" -> if (book) "想读" else "想看"
@@ -133,19 +134,21 @@ internal fun rememberRatingPanel(
     val view = LocalView.current
     var current by remember(subject) { mutableStateOf<PersonalRating?>(null) }
     var draft by remember(subject) { mutableStateOf<MarkDraft?>(null) }
-    var returning by remember(subject) { mutableStateOf<MarkDraft?>(null) }
+    val scope = rememberCoroutineScope()
     var attempt by remember(subject) { mutableIntStateOf(0) }
     var loading by remember(subject) { mutableStateOf(false) }
+    var saving by remember(subject) { mutableStateOf(false) }
+    var confirm by remember(subject) { mutableStateOf(false) }
     var feedback by remember(subject) { mutableStateOf<String?>(null) }
     var error by remember(subject) { mutableStateOf<SessionProblem?>(null) }
     LaunchedEffect(subject,attempt,visible) {
         if (!visible) {
             current = null
             feedback = null
+            confirm = false
             return@LaunchedEffect
         }
-        val expected = returning
-        if (!active && attempt == 0 && expected == null) return@LaunchedEffect
+        if (!active && attempt == 0) return@LaunchedEffect
         error = null
         feedback = null
         loading = true
@@ -153,22 +156,12 @@ internal fun rememberRatingPanel(
             val fresh = AccountData.read(context,subject)
             current = fresh
             verified()
-            if (expected != null) {
-                if (expected.matches(fresh)) {
-                    feedback = "已与豆瓣同步"
-                    view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                } else {
-                    feedback = "豆瓣记录与选择不同，当前显示的是豆瓣返回的结果。"
-                }
+            if (draft?.matches(fresh) == true) {
                 draft = null
-                returning = null
+                feedback = "豆瓣已有相同记录"
             }
         } catch (cancel: CancellationException) { throw cancel }
-          catch (e: SessionProblem) {
-              error = e
-              current = null
-              if (expected != null) draft = null
-          }
+          catch (e: SessionProblem) { error = e; current = null }
         finally { loading = false }
     }
     val value = data?.score?.takeIf { it.isNotBlank() } ?: subject.score
@@ -181,8 +174,50 @@ internal fun rememberRatingPanel(
     fun select(next: MarkDraft?) {
         view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
         draft = next
-        returning = null
+        if (next != null && current == null && !loading && error == null) attempt++
         feedback = null
+    }
+    if (visible && pending != null && existing != null && (confirm || saving)) {
+        AlertDialog(
+            onDismissRequest = { if (!saving) confirm = false },
+            title = { Text(if (saving) "正在保存并核对…" else "保存到豆瓣？") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("《${subject.title}》",style = MaterialTheme.typography.titleMedium)
+                    Text(pending.describe(book),style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.primary)
+                    if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else Text(if (existing.stars > 0 && pending.status != existing.status)
+                        "变更标记可能影响原有评分，保存结果可能公开。"
+                        else "将更新你的豆瓣记录。标记和评分可能公开。")
+                }
+            },
+            dismissButton = { if (!saving) TextButton(onClick = { confirm = false }) { Text("取消") } },
+            confirmButton = {
+                if (!saving) Button(onClick = {
+                    if (!saving && confirm) {
+                        saving = true
+                        confirm = false
+                        error = null
+                        feedback = null
+                        scope.launch {
+                            try {
+                                current = AccountData.commit(context,subject,existing,pending)
+                                draft = null
+                                feedback = "已同步到豆瓣"
+                                verified()
+                                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                            } catch (cancel: CancellationException) { throw cancel }
+                              catch (e: SessionProblem) {
+                                  current = null
+                                  error = e
+                              }
+                            finally { saving = false }
+                        }
+                    }
+                }) { Text("确认保存") }
+            }
+        )
     }
     return {
         Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -198,7 +233,9 @@ internal fun rememberRatingPanel(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("我的标记", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                     Text(when {
+                        saving -> "正在保存…"
                         loading -> "正在核对…"
+                        error != null && pending != null -> "待核对 · ${pending.describe(book)}"
                         pending != null -> "待确认 · ${pending.describe(book)}"
                         existing != null -> label(book,existing.status) + if (existing.stars > 0) " · ${existing.stars} 星" else ""
                         error != null -> "未能核对"
@@ -224,15 +261,20 @@ internal fun rememberRatingPanel(
                     }
                 }
                 if (pending != null) {
-                    Text(if (existing != null && existing.stars > 0 && pending.status != existing.status)
-                        "变更标记可能影响已有评分，请在豆瓣确认。" else "可只标记，不打星。请在豆瓣表单中核对后保存。",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val same = existing != null && pending.matches(existing)
+                    Text(when {
+                        same -> "豆瓣已有相同记录，无需再次保存。"
+                        error != null -> "保留了你的选择，重新核对后才能保存。"
+                        else -> "仅更改标记可以不选星。"
+                    },style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp),verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { select(null) }) { Text("取消") }
-                        Button(enabled = !loading && visible, modifier = Modifier.weight(1f), onClick = {
-                            returning = pending
-                            open(Page("确认" + pending.describe(book),subject.page,mark = pending))
-                        }) { Text("前往豆瓣确认") }
+                        TextButton(enabled = !saving, onClick = { select(null) }) { Text("取消") }
+                        if (!same && error == null) {
+                            Button(enabled = !loading && visible && !saving && existing != null,
+                                modifier = Modifier.weight(1f), onClick = { confirm = true }) {
+                                Text(if (pending.stars > 0) "保存评分" else "保存标记")
+                            }
+                        }
                     }
                 }
                 feedback?.let { Text(it,style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.primary) }
@@ -246,8 +288,10 @@ internal fun rememberRatingPanel(
                         TextButton(onClick = { attempt++ }) { Text("重新核对") }
                         if (problem.code == "login") {
                             TextButton(onClick = { open(Page("登录豆瓣",WebPolicy.LOGIN,true)) }) { Text("登录豆瓣") }
-                        } else {
-                            TextButton(onClick = { open(Page(subject.title,subject.page)) }) { Text("查看原页") }
+                        } else if (problem.code == "site") {
+                            TextButton(onClick = { open(Page("豆瓣安全验证",subject.page)) }) { Text("前往验证") }
+                        } else if (problem.code == "form-expired") {
+                            TextButton(onClick = { open(Page("检查登录",WebPolicy.HOME,true)) }) { Text("检查登录") }
                         }
                     }
                 }

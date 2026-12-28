@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
 
                     } else case = 12
                 }
-            } else if (case in 3..7) {
+            } else if (case in 3..10) {
                 val activity = this@MainActivity
                 LaunchedEffect(case) {
                     val section = when (case) {
@@ -50,29 +50,30 @@ class MainActivity : ComponentActivity() {
                     Fixture.homes = 0
                     try {
                         val read = AccountData.read(activity,item)
-                        val ok = read.stars == 4 && read.status == "collect" &&
-                            Fixture.posts == 0 && Fixture.reads == 1 && Fixture.homes == (if (case >= 5) 1 else 0)
+                        val target = when(case) {
+                            8 -> MarkDraft("do")
+                            9 -> MarkDraft("collect")
+                            else -> MarkDraft("collect",4)
+                        }
+                        check(Fixture.posts == 0 && read.status == "wish" && read.stars == 0)
+                        val verified = try {
+                            val after = AccountData.commit(activity,item,read,target)
+                            case != 10 && target.matches(after)
+                        } catch (e:SessionProblem) {
+                            if (case != 10 || e.code != "write-denied") throw e
+                            true
+                        }
+                        val ok = verified && Fixture.posts == 1 && Fixture.reads == (if (case == 10) 2 else 3) &&
+                            Fixture.homes == (if (case in 5..7) 2 else 0)
                         android.util.Log.i("ShelfTest","rating=$case ok=$ok posts=${Fixture.posts} reads=${Fixture.reads} homes=${Fixture.homes}")
                         if (ok) {
                             case++
                             Fixture.scenario = case
+                            if (case == 11) android.util.Log.i("ShelfTest","ALL_OK")
                         }
                     } catch (e:SessionProblem) {
                         android.util.Log.i("ShelfTest","rating=$case ok=false issue=${e.code}")
                     }
-                }
-            } else if (case in 8..10) key(case) {
-                val draft = when (case) {
-                    8 -> MarkDraft("wish")
-                    9 -> MarkDraft("do")
-                    else -> MarkDraft("collect",4)
-                }
-                val site = if (case == 9) "book" else "movie"
-                AccountPage(Page("Test","https://$site.douban.com/subject/987/",mark=draft),{}) {
-                    android.util.Log.i("ShelfTest","editor=$case ok=${Fixture.posts == 0} posts=${Fixture.posts}")
-                    case++
-                    Fixture.scenario = case
-                    if (case == 11 && Fixture.posts == 0) android.util.Log.i("ShelfTest","ALL_OK")
                 }
             }
         }
@@ -84,21 +85,11 @@ src = page.read_text()
 head, tail = src.split('internal fun ShelfReader(', 1)
 hook = "browser.webViewClient = object : WebViewClient() {"
 assert tail.count(hook) == 1
-# Keep the production URL and read-only guards. Fulfill only permitted requests with fixtures.
+# Keep the production URL and one-shot guards. Fulfill only permitted requests with fixtures.
 start = head.index("                override fun shouldInterceptRequest(view: WebView")
 end = head.index("                override fun onReceivedError",start)
 assert head[start:end].count("return null") == 2
 head = head[:start] + head[start:end].replace("return null", "return Fixture.response(req)") + head[end:]
-# Exercise the actual visible form preparation in a local-only WebView.
-head = head.replace("            webViewClient = object : WebViewClient() {", """            webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(v:WebView,req:WebResourceRequest) = Fixture.response(req)
-""",1)
-head = head.replace('                                    "ready" -> {', """                                    "ready" -> {
-                                        v.evaluateJavascript("document.forms[0].elements.interest.value + '-' + document.forms[0].elements.rating.value") {
-                                            if (it.trim('"') == "${draft.status}-${draft.stars}") currentClose()
-                                            else android.util.Log.i("ShelfTest","editor ok=false")
-                                        }
-""",1)
 tail = tail.replace(hook,hook+"""
             override fun shouldInterceptRequest(v:WebView,req:WebResourceRequest) = Fixture.response(req)
 """)
@@ -115,35 +106,36 @@ internal object Fixture {
     @Volatile var homes = 0
     fun response(req: WebResourceRequest): WebResourceResponse {
         val path = req.url.path
-        val status = if (scenario == 2) 403 else 200
+        val status = if (scenario == 2 || (scenario == 10 && req.method == "POST")) 403 else 200
+        if (req.method == "POST") {
+            check(req.url.getQueryParameter("ck") == "fixture")
+            posts++
+        }
         val text = when {
             status == 403 -> "Access denied"
-            scenario >= 8 && path == "/subject/987/" -> {
-                "<html><body><form method='post' action='/j/subject/987/interest'>" +
-                "<input name='interest' type='radio' value='wish'><input name='interest' type='radio' value='do'>" +
-                "<input name='interest' type='radio' value='collect'><input name='rating' type='hidden' value='0'>" +
-                "<span id='n_rating_star'><a id='star4' href='#' onclick='document.forms[0].elements.rating.value=4'>4</a></span>" +
-                "<button type='submit'>Save</button></form></body></html>"
-            }
-            scenario >= 5 && path == "/subject/987/" -> {
+            scenario == 4 && path == "/subject/987/" ->
+                "<html><body><script>document.cookie='ck=fixture; Path=/; Secure; SameSite=Lax'</script>Fixture</body></html>"
+            scenario in 5..7 && path == "/subject/987/" -> {
                 val kind = when (scenario) { 5 -> "book"; 6 -> "movie"; else -> "tv" }
                 "<html><head><script>location.replace('https://m.douban.com/$kind/subject/987/?source=test')</script></head></html>"
             }
-            scenario >= 5 && path == "/mine/" -> {
+            scenario in 5..7 && path == "/mine/" -> {
                 homes++
                 "<html><body><div id='db-global-nav'><div class='nav-user-account'>Profile</div></div></body></html>"
             }
             scenario >= 3 && path == "/subject/987/" -> "<html><body><div id='db-global-nav'>Profile</div></body></html>"
             scenario >= 3 && path == "/j/subject/987/interest" && req.method == "POST" -> {
-                posts++
                 org.json.JSONObject().put("r",0).toString()
             }
             scenario >= 3 && path == "/j/subject/987/interest" -> {
                 reads++
-                val saved = true
-                val stars = if (saved) 4 else 0
-                val status = if (saved) "done" else ""
-                val html = "<form action='/j/subject/987/interest' method='post'><input type='radio' name='interest' value='collect'><span id='n_rating' rating='$stars'></span></form>"
+                val saved = posts == 1
+                val stars = if (saved && scenario !in 8..9) 4 else 0
+                val status = if (!saved) "wish" else if (scenario == 8) "doing" else "done"
+                val token = if (scenario == 4) "" else "<input type='hidden' name='ck' value='fixture'>"
+                val html = "<form method='post' action='/j/subject/987/interest'>$token" +
+                    "<input name='interest' type='radio' value='wish'><input name='interest' type='radio' value='do'>" +
+                    "<input name='interest' type='radio' value='collect'><span id='n_rating' rating='$stars'></span></form>"
                 org.json.JSONObject().put("html", html).put("interest_status",status).toString()
             }
             req.method != "GET" -> "Unsupported"

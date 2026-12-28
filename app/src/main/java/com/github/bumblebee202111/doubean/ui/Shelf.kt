@@ -379,7 +379,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
             }
             HorizontalDivider()
             DisplayInfo()
-            Text("Doubean  0.20.7", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
+            Text("Doubean  0.20.8", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceVariant)
         }
     }

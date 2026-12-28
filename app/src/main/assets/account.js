@@ -184,7 +184,7 @@ async function accountRequest(q) {
         return shelfPage(q, origin)
     }
     if (location.origin !== origin) return {error:'site'}
-    if (q.op !== 'read') return {error:'request'}
+    if (q.op !== 'read' && (q.op !== 'commit' || typeof commitMark !== 'function')) return {error:'request'}
     if (!/^[0-9]{1,16}$/.test(q.id)) return {error:'site'}
     const subject = '/subject/' + q.id
     const here = location.pathname.replace(/[/]$/,'')
@@ -237,10 +237,11 @@ async function accountRequest(q) {
         const marker = form.querySelector('#n_rating')
         const stars = [field?.value, marker?.getAttribute?.('rating'), marker?.dataset?.rating, marker?.value,
             data.interest?.rating?.value, data.interest?.rating].map(Number).find(n=>Number.isInteger(n) && n>=1 && n<=5) || 0
-        return {stars:unmarked ? 0 : stars, status}
+        return {form, stars:unmarked ? 0 : stars, status}
     }
     try {
-        const {stars,status} = await read()
-        return {stars,status}
+        const before = await read()
+        if (q.op === 'commit') return await commitMark(q,before,path,opts,read,check,problem,errorOf)
+        return {stars:before.stars,status:before.status}
     } catch (e) { return {error:errorOf(e,'layout')} }
 }

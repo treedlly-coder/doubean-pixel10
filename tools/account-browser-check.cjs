@@ -2,8 +2,9 @@ const { chromium } = require('playwright-core')
 const { strict: assert } = require('node:assert')
 const fs = require('node:fs')
 const account = fs.readFileSync('app/src/main/assets/account.js', 'utf8')
+const mark = fs.readFileSync('app/src/main/assets/mark.js','utf8')
 const script = fs.readFileSync('app/src/main/java/com/github/bumblebee202111/doubean/feature/login/AccountPage.kt','utf8')
-    .split('evaluate("""')[1].split('""".trimIndent')[0].replace('$script',()=>account)
+    .split('evaluate("""')[1].split('""".trimIndent')[0]
 async function main(){
  const browser = await chromium.launch({channel:'chrome',headless:true,args:['--disable-background-networking']})
  try {
@@ -11,7 +12,7 @@ async function main(){
   const page = await browser.newPage()
   const origin='https://'+site+'.douban.com'
   let variant="original"
-  let saved=0, stars=0, status="wish", refused=false
+  let saved=0, stars=0, status='wish', refused=false, stale=false, checkDenied=false, source='missing', wrong=false
   const out=[]
   await page.route('**/*',async route=>{
    const req=route.request()
@@ -35,15 +36,21 @@ async function main(){
    if (url.pathname==='/j/subject/321/interest') {
     if (req.method()==='POST') {
       saved++
+      assert.equal(url.search,'?ck=fixture')
+      assert.equal(req.headers().origin,origin)
       const form=new URLSearchParams(req.postData())
       out.push(Object.fromEntries(form.entries()))
       if (refused) return route.fulfill({status:403,body:'denied'})
+      if(stale) return route.fulfill({json:{r:0}})
       status=form.get('interest')
       stars=Number(form.get('rating'))
       return route.fulfill({json:{ok:true}})
     }
+    if (checkDenied && status==='do') return route.fulfill({status:403,body:'denied'})
     const interest=status
-    const form=`<form action="/j/subject/321/interest" method="POST" class="a_interest_form">
+    const form=`<form action="${wrong?'https://other.example':''}/j/subject/321/interest${source==='query'?'?ck=fixture':''}" method="POST" class="a_interest_form">
+     ${source==='form'?'<input type="hidden" name="ck" value="fixture">':''}
+     <input type="radio" name="interest" value="do" />
      <input type="radio" name="interest" value="wish" ${stars?'':'checked'} />
      <input type="radio" name="interest" value="collect" ${stars?'checked':''} />
      <input type="hidden" name="rating" id="n_rating" value="${stars||''}" />
@@ -58,7 +65,8 @@ async function main(){
   })
   await page.goto(origin+'/people/reader/')
   async function execute(args) {
-    await page.evaluate(script.replace('$args',JSON.stringify({site,id:'321',...args})))
+    await page.evaluate(script.replace('$script',()=>account+(args.op==='commit'?'\n'+mark:''))
+      .replace('$args',()=>JSON.stringify({site,id:'321',...args})))
     await page.waitForFunction(()=>window.__doubeanReply!==null)
     return await page.evaluate(()=>window.__doubeanReply)
   }
@@ -85,68 +93,52 @@ async function main(){
   assert.equal((await execute({op:'save',viaMine:true,stars:4,previous:0,status:'wish'})).error,'request')
   assert.equal(saved,0)
   await page.goto(origin+'/subject/321/')
-  const editor = fs.readFileSync('app/src/main/assets/mark.js','utf8')
-  const prepare = (status,stars,id='321')=>page.evaluate(editor+'; prepareMark('+JSON.stringify({site,id,status,stars,locate:true,open:true})+')')
-  const form = `<form method="post" action="/j/subject/321/interest">
-    <input type="radio" name="interest" value="wish" checked>
-    <input type="radio" name="interest" value="do">
-    <input type="radio" name="interest" value="collect">
-    <input name="rating" type="hidden" id="n_rating" value="">
-    <span id="n_rating_star"><a href="#" id="star4" onclick="document.getElementById('n_rating').value=4">4</a></span>
-    <input name="tags" value="历史">
-    <textarea name="comment">保留</textarea>
-    <input type="checkbox" name="private" checked>
-    <input type="checkbox" name="share-shuo" checked>
-    <button id="save" type="submit">保存</button>
-  </form>`
-  async function mount() {
-    await page.setContent('<div id="interest_sectl"><a href="/j/subject/321/interest">修改</a></div>')
-    await page.evaluate(html=>{
-      document.querySelector('a').onclick = e=>{
-        e.preventDefault()
-        document.querySelector('#interest_sectl').innerHTML=html
-        document.forms[0].onsubmit=async e=>{
-          e.preventDefault()
-          const response=await fetch(e.target.action,{method:'POST',body:new URLSearchParams(new FormData(e.target))})
-          document.title=String(response.status)
-        }
-      }
-    },form)
-  }
-  await mount()
-  assert.equal(await prepare('do',0),'opening')
-  assert.equal(await prepare('do',0),'ready')
-  await page.goto(origin+'/subject/321/')
-  assert.deepEqual(await execute({op:'read'}),{status:'wish',stars:0})
+  const commit=(desired,score=0,from=status,previous=stars,viaMine=false)=>
+    execute({op:'commit',desired,score,from,previous,viaMine})
+  // No target, invalid request, no CSRF field or an unexpected action: never write.
+  assert.equal((await commit('collect',4)).error,'form-expired')
+  assert.equal((await commit('collect',4,'do')).error,'changed')
+  assert.equal((await commit('wish',4)).error,'request')
+  assert.equal((await commit('collect',6)).error,'request')
+  wrong=true
+  assert.equal((await commit('collect',4)).error,'layout')
+  wrong=false
   assert.equal(saved,0)
-  for (const [choice,score] of [['wish',0],['do',0],['collect',0],['collect',4]]) {
-    const before=saved
-    await mount()
-    assert.equal(await prepare(choice,score,'322'),'stop')
-    assert.equal(await prepare(choice,score),'opening')
-    assert.equal(await prepare(choice,score),'ready')
-    assert.equal(saved,before)
-    assert.equal(await page.locator('input[name=interest]:checked').inputValue(),choice)
-    assert.equal(await page.locator('[name=rating]').inputValue(),score?String(score):'')
-    await page.click('#save')
-    await page.waitForFunction(()=>document.title==='200')
-    assert.equal(saved,before+1)
-    assert.deepEqual(out.at(-1),{interest:choice,rating:score?String(score):'',tags:'历史',comment:'保留',private:'on'})
-    assert.deepEqual(await execute({op:'read'}),{status:choice,stars:score})
-  }
-  refused=true
-  await mount()
-  assert.equal(await prepare('do',0),'opening')
-  assert.equal(await prepare('do',0),'ready')
-  await page.click('#save')
-  await page.waitForFunction(()=>document.title==='403')
-  assert.equal(saved,5)
+  // Model a logged-in first-party document with a synthetic anti-CSRF value.
+  await page.context().addCookies([{name:'ck',value:'fixture',url:origin,secure:true}])
+  assert.deepEqual(await commit('collect',4),{status:'collect',stars:4})
+  assert.equal(saved,1)
+  assert.deepEqual(out[0],{interest:'collect',rating:'4',tags:'历史',comment:'保持原样',private:'on'})
+  assert.deepEqual(await commit('collect',4),{status:'collect',stars:4})
+  assert.equal(saved,1)
   assert.deepEqual(await execute({op:'read'}),{status:'collect',stars:4})
-  await page.setContent(form.replace('/j/subject/321/interest','https://elsewhere.example/j/subject/321/interest'))
-  assert.equal(await prepare('do',0),'wait')
-  await page.setContent('<div class="nav-login">login</div>'+form)
-  assert.equal(await prepare('do',0),'stop')
-  console.log(site,'visible mark editor, user save, HTTP 403, unchanged records passed')
+  await page.context().clearCookies()
+  source='form'
+  assert.deepEqual(await commit('do'),{status:'do',stars:0})
+  assert.equal(saved,2)
+  assert.equal(out.at(-1).rating,undefined)
+  source='query'
+  assert.deepEqual(await commit('wish'),{status:'wish',stars:0})
+  assert.equal(saved,3)
+  await page.goto(origin+'/mine/')
+  assert.deepEqual(await commit('collect',0,'wish',0,true),{status:'collect',stars:0})
+  assert.equal(saved,4)
+  await page.goto(origin+'/subject/321/')
+  refused=true
+  assert.equal((await commit('collect',3)).error,'write-denied')
+  assert.equal(saved,5)
+  refused=false
+  stale=true
+  assert.equal((await commit('collect',3)).error,'unchanged')
+  assert.equal(saved,6)
+  stale=false
+  checkDenied=true
+  assert.equal((await commit('do')).error,'check-denied')
+  assert.equal(saved,7)
+  checkDenied=false
+  assert.deepEqual(await execute({op:'read'}),{status:'do',stars:0})
+  assert.equal(saved,7)
+  console.log(site,'wish to rated, status-only, matching records, changed records, missing form protection and two HTTP 403 stages passed')
   await page.goto(origin+'/people/reader/')
   variant='picture'
   const req={op:'list',status:'collect',start:0}
@@ -181,7 +173,7 @@ async function main(){
   await page.goto(origin+'/mine/')
   await page.setContent('<div class="article"><div class="comment"><a href="/people/unrelated/">another user</a></div></div>')
   assert.equal((await execute({...req,stage:'home'})).error,'profile')
-  assert.equal(saved,5)
+  assert.equal(saved,7)
   let mobileStatus=200, wrongOwner=false, empty=false
   const mobile='https://m.douban.com'
   await page.route(mobile+'/**',async route=>{

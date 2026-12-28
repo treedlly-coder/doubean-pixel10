@@ -41,6 +41,10 @@ internal class SessionProblem(val code: String) : IOException(code) {
         "mobile" -> "移动页没有返回有效记录（M1）。可在原页查看。"
         "redirect" -> "豆瓣跳转到了其他页面（N2），未确认记录。"
         "blocked" -> "已阻止跳转到非豆瓣站点（N3）。"
+        "write-denied" -> "豆瓣拒绝保存（HTTP 403）。已停止提交，请稍后再核对。"
+        "check-denied" -> "保存后核对受限（HTTP 403）。请稍后核对，勿重复提交。"
+        "form-expired" -> "没有取得有效的豆瓣表单校验信息（R2），未发送。请检查登录。"
+        "unsupported" -> "豆瓣没有提供这项标记（R3），未发送。"
         "refused" -> "豆瓣未接受评分。可在条目原页检查原因并完成评分。"
         "unchanged" -> "豆瓣返回的评分还没更新。请先核对原页。"
         "unconfirmed" -> "未能确认提交结果。请先刷新查看，避免重复提交。"
@@ -58,16 +62,18 @@ internal class SessionProblem(val code: String) : IOException(code) {
 }
 internal object AccountData {
     private suspend fun call(context: Context, section: Section, args: JSONObject): JSONObject {
+        val writing = args.optString("op") == "commit"
         val js = withContext(Dispatchers.IO) {
-            context.assets.open("account.js").bufferedReader().use { it.readText() }
+            fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
+            asset("account.js") + if (writing) "\n" + asset("mark.js") else ""
         }
         val response = try {
-            withTimeoutOrNull(20000L) {
+            withTimeoutOrNull(if (writing) 30000L else 20000L) {
                 accountRequest(context, section.site, js, args.put("site", section.site))
-            } ?: throw SessionProblem("network")
+            } ?: throw SessionProblem(if (writing) "unconfirmed" else "network")
         } catch (e: CancellationException) { throw e }
           catch (e: SessionProblem) { throw e }
-          catch (_: Exception) { throw SessionProblem("network") }
+          catch (_: Exception) { throw SessionProblem(if (writing) "unconfirmed" else "network") }
         if (response.has("error")) throw SessionProblem(response.optString("error"))
         return response
     }
@@ -95,6 +101,15 @@ internal object AccountData {
 
     suspend fun read(context: Context, item: Title) = decode(call(context, item.section,
         JSONObject().put("op","read").put("id",item.id)))
+
+    suspend fun commit(context: Context, item: Title, before: PersonalRating, next: MarkDraft): PersonalRating {
+        val response = call(context, item.section, JSONObject().put("op","commit").put("id",item.id)
+            .put("from",before.status).put("previous",before.stars)
+            .put("desired",next.status).put("score",next.stars))
+        val fresh = decode(response)
+        if (!next.matches(fresh)) throw SessionProblem("unconfirmed")
+        return fresh
+    }
 
     internal fun decode(json: JSONObject, expected: Int? = null): PersonalRating {
         val value = json.optInt("stars",-1)

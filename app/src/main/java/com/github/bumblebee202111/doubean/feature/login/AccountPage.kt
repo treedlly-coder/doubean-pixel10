@@ -33,9 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
-data class Page(val label: String, val url: String, val verify: Boolean = false, val mark: MarkDraft? = null) {
-    val rating get() = mark != null
-}
+data class Page(val label: String, val url: String, val verify: Boolean = false)
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -50,15 +48,12 @@ fun AccountPage(
     var alternate by remember(page) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(true) }
     var history by remember { mutableStateOf(false) }
-    var prepared by remember(page) { mutableStateOf(false) }
-    var editorDenied by remember(page) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val currentResult by rememberUpdatedState(onResult)
     val currentClose by rememberUpdatedState(close)
     val view = remember(page) {
         WebView(context).apply {
             settings.apply {
-                if (page.rating) ratingLayout()
                 javaScriptEnabled = true
                 domStorageEnabled = true
                 allowFileAccess = false
@@ -117,18 +112,6 @@ fun AccountPage(
                     }
                 }
                 override fun onReceivedHttpError(v: WebView, req: WebResourceRequest, response: WebResourceResponse) {
-                    val target = WebPolicy.parse(page.url)
-                    if (page.rating && target != null && req.url.host == target.host &&
-                        req.url.path == "/j" + target.path.trimEnd('/') + "/interest") {
-                        editorDenied = true
-                        check?.cancel()
-                        notice = when {
-                            response.statusCode == 429 -> "豆瓣要求降低访问频率，请稍后再核对。"
-                            req.method == "POST" -> "豆瓣未接受保存（HTTP ${response.statusCode}）。请保留当前页面提示，勿重复提交。"
-                            else -> "豆瓣未能打开标记表单（HTTP ${response.statusCode}）。请稍后再试。"
-                        }
-                        return
-                    }
                     if (req.isForMainFrame) {
                         failed = true
                         busy = false
@@ -140,65 +123,6 @@ fun AccountPage(
                     busy = false
                     history = v.canGoBack()
                     if (failed) return
-                    val draft = page.mark
-                    if (draft != null) {
-                        val target = WebPolicy.parse(page.url) ?: return
-                        val id = target.path.trimEnd('/').substringAfterLast('/')
-                        val site = target.host.substringBefore('.')
-                        if (RatingRoute.destination(url,site,id,false) != "ready") {
-                            notice = when (host) {
-                                "sec.douban.com" -> "请完成豆瓣安全验证。"
-                                "accounts.douban.com" -> "请先登录豆瓣，再回到条目确认。"
-                                else -> "请在豆瓣页面核对标记，保存后点「返回核对」。"
-                            }
-                            return
-                        }
-                        if (prepared || editorDenied) return
-                        prepared = true
-                        val step = generation
-                        val goal = draft.describe(site == "book")
-                        notice = "已选 $goal。请核对可见范围和星级，在豆瓣表单中保存。"
-                        check = scope.launch {
-                            val js = withContext(Dispatchers.IO) {
-                                context.assets.open("mark.js").bufferedReader().use { it.readText() }
-                            }
-                            val args = org.json.JSONObject().put("site",site).put("id",id)
-                                .put("status",draft.status).put("stars",draft.stars)
-                            var located = false
-                            repeat(32) {
-                                if (generation != step || !v.isAttachedToWindow || v.url != url || editorDenied) return@launch
-                                args.put("open", !located).put("locate", !located)
-                                val reply = suspendCancellableCoroutine<String?> { pending ->
-                                    v.evaluateJavascript("(function(){ $js\n return prepareMark($args) })()") {
-                                        if (pending.isActive) pending.resume(it)
-                                    }
-                                }?.trim('"')
-                                if (generation != step || editorDenied) return@launch
-                                when (reply) {
-                                    "ready" -> {
-                                        notice = "已选 $goal，请核对后点豆瓣表单里的「保存」。"
-                                        return@launch
-                                    }
-                                    "locate", "opening" -> {
-                                        located = true
-                                        notice = "请点「${draft.describe(site == "book").substringBefore(" · ")}」或「修改」，确认后保存。"
-                                    }
-                                    "wait" -> Unit
-                                    "stars" -> {
-                                        notice = "请在表单里点选 ${draft.stars} 星，核对可见范围后保存。"
-                                        return@launch
-                                    }
-                                    else -> {
-                                        notice = "请手动选择 $goal 并保存，然后点「返回核对」。"
-                                        return@launch
-                                    }
-                                }
-                                delay(350)
-                            }
-                            notice = "请在条目页选择 $goal 并保存，然后点「返回核对」。"
-                        }
-                        return
-                    }
                     if (!WebPolicy.proofPage(url)) {
                         if (page.verify && host == "m.douban.com") alternate = true
                         if (page.verify && host == "sec.douban.com")
@@ -256,7 +180,7 @@ fun AccountPage(
         }
     }
     BackHandler {
-        if (!page.verify && !page.rating && history && view.canGoBack()) view.goBack() else close()
+        if (!page.verify && history && view.canGoBack()) view.goBack() else close()
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -274,8 +198,6 @@ fun AccountPage(
             }
             if (page.verify && host != "sec.douban.com" && (alternate || notice != null || host == "accounts.douban.com")) {
                 FilledTonalButton(enabled = !busy, onClick = { view.loadUrl(WebPolicy.HOME) }) { Text("核验登录") }
-            } else if (page.rating) {
-                FilledTonalButton(onClick = close) { Text("返回核对") }
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -324,7 +246,9 @@ internal suspend fun accountRequest(
 ): org.json.JSONObject = withContext(Dispatchers.Main.immediate) {
     require(site == "movie" || site == "book")
     val host = "$site.douban.com"
-    require(args.optString("op") == "read")
+    val commit = args.optString("op") == "commit"
+    require(commit || args.optString("op") == "read")
+    val allowedWrite = java.util.concurrent.atomic.AtomicBoolean(false)
     val id = args.getString("id")
     require(id.matches(Regex("[0-9]{1,16}")))
     val subjectPath = "/subject/$id"
@@ -366,7 +290,9 @@ internal suspend fun accountRequest(
                     if (req.isForMainFrame && req.method == "GET" &&
                         RatingRoute.destination(req.url.toString(),site,id,viaMine) == "ready") return null
                     if (!req.isForMainFrame && uri?.host == host && uri.rawPath == path &&
-                        req.method == "GET") return null
+                        (req.method == "GET" || (req.method == "POST" &&
+                            uri.rawQuery?.matches(Regex("ck=[A-Za-z0-9_-]{1,128}")) == true &&
+                            allowedWrite.compareAndSet(true,false)))) return null
                     return WebResourceResponse("text/plain", "UTF-8", java.io.ByteArrayInputStream(byteArrayOf()))
                 }
                 override fun onReceivedError(v: WebView, req: WebResourceRequest, err: WebResourceError) {
@@ -383,8 +309,10 @@ internal suspend fun accountRequest(
             }
             browser.loadUrl(if (viaMine) "https://$host/mine/" else "https://$host$subjectPath/")
             val page = ready.await() ?: return null
+            allowedWrite.set(commit)
             return runAccountScript(browser, page, script, args.put("viaMine", viaMine))
         } finally {
+            allowedWrite.set(false)
             browser.stopLoading()
             browser.webViewClient = WebViewClient()
             browser.destroy()
