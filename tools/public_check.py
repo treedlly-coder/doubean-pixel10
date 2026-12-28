@@ -28,23 +28,21 @@ import time
 def read(name,path,ref='https://movie.douban.com/explore'):
     time.sleep(1)
     return get(name,path if path.startswith('https') else 'https://m.douban.com/rexxar/api/v2/'+path,ref)
-for t,tags in [('movie','美国,科幻,2020年代'),('tv','英国,剧情'),('book','历史')]:
-    j=obj(read(t,t+'/recommend?'+parse.urlencode(dict(start=0,count=12,tags=tags,sort='S',score_range='8,10',refresh=0))))
-    print('KEYS',t,list(j)[:25])
-    rows=j.get('items',[])
-    if rows:
-        print('DATA',t,list(rows[0]),[(r.get('title'),r.get('card_subtitle','')[:44],r.get('year')) for r in rows[:3]])
-raw=read('book-tag','https://book.douban.com/tag/'+parse.quote('历史')+'?start=0&type=S','https://book.douban.com/').decode(errors='ignore')
-print('TAG',raw.count('subject-item'),re.findall(r'<div class="pub">\s*(.{1,90})',raw)[:3])
-for kind in ['movie','book']:
-    host='https://'+kind+'.douban.com'
-    raw=read(kind+' annual',host+'/annual/2024/',host+'/').decode(errors='ignore')
-    print('ANNUAL',kind,re.findall(r'<title>(.+?)</title>',raw)[:1],re.findall(r'src="([^"]+.js[^"]*)"',raw)[-5:],re.findall(r'(?:subject_collection|annual|data-uri|window\\.)[^ <]{0,85}',raw)[:10])
-    j=obj(read(kind+' charts',host+'/j/annual/2024',host+'/annual/2024/'))
-    print('CHART',kind,list(j)[:15])
-for t in ['book','movie']:
-    j=obj(read(t+' search','search/subjects?type='+t+'&count=8&q='+parse.quote('三体'),'https://m.douban.com/search/'))
-    entries=j.get('subjects',{}).get('items',[])
-    if entries:
-        row=entries[0]['target']
-        print('FIELDS',list(row),[(k,str(row[k])[:70]) for k in row if k in ['original_title','aka','aliases','genres','countries','year','actors','pubdate']])
+
+for t,tags in [('book','历史'),('movie','2024,美国,剧情'),('tv','2023,剧情')]:
+    for offset in [0,12]:
+        j=obj(read(t,t+'/recommend?'+parse.urlencode(dict(start=offset,count=12,tags=tags,sort='S',score_range='8,10',refresh=0)),'https://m.douban.com/'+t+'/'))
+        rows=j.get('items',[])
+        print('DATA',t,offset,j.get('total'),j.get('count'),j.get('start'),len(rows),[(i.get('title'),i.get('type'),i.get('year'),(i.get('rating') or {}).get('value'),(i.get('rating') or {}).get('count')) for i in rows[:4]])
+        if not offset:
+            print('PROBE',t,str(j.get('sorts'))[:280],str(j.get('filters'))[:430],str(j.get('recommend_categories'))[:180])
+for t,q in [('movie','诺兰'),('book','鲁迅')]:
+    j=obj(read(t+' search','search?q='+parse.quote(q)+'&count=8','https://m.douban.com/search/'))
+    print('DATA',t,list(j))
+    for k,v in j.items():
+        if isinstance(v,dict) and v.get('items'):
+            x=v['items'][0]
+            print('DETAIL',k,x.get('target_type'),list(x.get('target') or {})[:20])
+    j=obj(read(t+' suggestions','https://'+t+'.douban.com/j/subject_suggest?q='+parse.quote(q),'https://'+t+'.douban.com/'))
+    if isinstance(j,list):print('PROBE',t,[(i.get('type'),i.get('title'),i.get('sub_title'),i.get('url','')[:50]) for i in j[:3]])
+
