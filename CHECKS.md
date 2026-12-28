@@ -6,6 +6,14 @@
 - 记录版本号、受审提交、实际使用的模型及配置、审核结论和问题处理结果。重点核对登录验证、个人记录隔离、标记与评分、界面回归和覆盖升级。
 - 无法接入 Gemini 或无法确认指定配置时，标记为「未提交」，并准备可交给 Gemini 的审核包。已发送但未收到结论时标记为「待反馈」。自查、构建成功和自动化测试不能替代 Gemini 的审核结论。
 
+## 0.24.0 验证范围
+
+- [构建提交](https://github.com/treedlly-coder/doubean-pixel10/commit/b3fbc5ba2b1ccc9b28ab45cf4e905bc142114250) 使用版本代码 240000，最低 API 36，目标 API 37。APK SHA-256 为 `ccf44485b12ecfc1b49d3193acf6d56a0f05d25816bb03dc20e9198ce8849697`。沿用 0.23.0 的应用 ID 与证书。签名、16 KiB 对齐和安装包内的账号脚本均已核对。
+- [Account form fixtures](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52295377676)、[Android shelf fixtures](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52295377668)、[Public catalog checks](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52298939516)、[Doubean Pixel 10](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52298939496)、[Compose UI smoke](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52298939491) 均有通过记录。修正年代参数后，「剧情、美国、1990 年代、8.5 分以上」首批命中 24 部。年度榜单 4 年共 20 组，按实际非空条目显示。历史图书翻页与人物联想通过。冷门实测图书 21 本、电影 4 部、电视剧 7 部，分别请求 1、1、3 页。
+- 三轮自审已完成。界面回归通过 64 个检查点。测试对可访问性服务未就绪的情况进行有限重试，应用源码与构建提交相同。验证了快速标记选择四星后出现确认框，取消后可回到搜索。Chromium 和 Android 账号模拟另配 26 个异常场景，登录与提交脚本保持不变。
+- 2026-12-28，Gemini 网页版 Neon 高静态复核。初审核准个人使用，同时指出影视跨类建议词过滤和冷门筛选空页。修正后，复核确认主要问题已解决，未发现 P0 或 P1，要求的最终界面回归已通过。剩余非阻断风险包括高频联想触发站点限流和清除账号后立刻强杀时 Cookie 刷盘尚未完成。
+- 仅模拟账号和 Android 16 模拟器。未在 Pixel 10 真机实测覆盖安装、真实登录、真实写入、振动及 120 Hz 帧时间。
+
 ## 0.23.0 验证范围
 
 - [构建提交](https://github.com/treedlly-coder/doubean-pixel10/commit/3f78f0699d1b615e01bddbe360289a4c752431b0) 的 [单元测试、R8、签名和 16 KiB 对齐](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52290363669) 均通过。包名、签名证书与 0.22.0 一致，版本代码 230000，目标 API 37。APK SHA-256 为 `75edeeba02fbb3b4da1b6186ddefe7d72bf6f6c54b959d5324a701816037a7b4`。

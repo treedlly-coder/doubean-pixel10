@@ -1,0 +1,75 @@
+name: Publish Doujiang v0.24.0
+on:
+  push:
+    branches: ["pixel10/0.24"]
+    paths: [".github/workflows/publish-024.yml"]
+permissions:
+  contents: write
+  actions: read
+concurrency: publish-doujiang-024
+jobs:
+  publish:
+    if: github.repository == 'treedlly-coder/doubean-pixel10' && github.event.before == 'b3fbc5ba2b1ccc9b28ab45cf4e905bc142114250'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v0.24.0
+      BUILD: b3fbc5ba2b1ccc9b28ab45cf4e905bc142114250
+      RUN_ID: "52298939496"
+      ARTIFACT_ID: "18052286353"
+      APK: Doubean-0.24.0-arm64-v8a.apk
+      ARCHIVE: Doubean-0.24.0-arm64-v8a.zip
+      APK_HASH: ccf44485b12ecfc1b49d3193acf6d56a0f05d25816bb03dc20e9198ce8849697
+      ZIP_HASH: c4a6134070441e3369ef5c54a43c048bb357022f4f776dabcc3a705f5aa76a85
+    steps:
+      - name: Check target and signed build
+        run: |
+          set -euo pipefail
+          api="repos/$GH_REPO"
+          gh api "$api/git/matching-refs/tags/$TAG" | jq -e --arg tag "refs/tags/$TAG" 'all(.[]; .ref != $tag)'
+          gh api "$api/actions/runs/$RUN_ID" | jq -e --arg sha "$BUILD" '.head_sha == $sha and .conclusion == "success"'
+          gh api "$api/actions/runs/$RUN_ID/artifacts" | jq -e --argjson id "$ARTIFACT_ID" --arg hash "sha256:$ZIP_HASH" 'any(.artifacts[]; .id == $id and .digest == $hash and .expired == false)'
+          gh api "$api/actions/artifacts/$ARTIFACT_ID/zip" > "$ARCHIVE"
+          echo "$ZIP_HASH  $ARCHIVE" | sha256sum -c -
+          unzip -p "$ARCHIVE" "$APK" > "$APK"
+          echo "$APK_HASH  $APK" | sha256sum -c -
+          sha256sum "$APK" "$ARCHIVE" > SHA256SUMS
+      - name: Publish verified binaries at the original build commit
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          ## 豆浆 0.24.0 · Pixel 10
+
+          下载 **Doubean-0.24.0-arm64-v8a.apk** 直接安装。沿用 0.23.0 的包名和签名，支持覆盖升级。适用于 Android 16 / 17、arm64-v8a。备用 ZIP 内含同一 APK。
+
+          ### 本版更新
+
+          - 发现页新增组合筛选和冷门佳作，图书提供历史、考古等快捷入口。冷门佳作取评分不低于 8 分、评价人数 50 至 9999 的作品。
+          - 原生年度榜单收录 2022 至 2025 年的图书、电影和华语剧集。榜单显示当年分数。缺少条目链接时，点放大镜在应用内按名称搜索。
+          - 搜索增加联想词、人物建议和别名排序，支持对已加载结果按评分、评价人数或年份排序。点作者或影人按姓名检索相关作品。
+          - 长按搜索结果可快速标记和评分，保留提交前的确认步骤和提交后的核对。优化搜索栏收起、选星触觉和封面动效。
+          - 修复个人记录续页核验后误报登录失效，以及桌面资料加载失败影响相关推荐的问题。未扩展个人库。
+
+          ### 检查与限制
+
+          三轮自审和两轮 Gemini Neon 高静态审核通过。自动化记录包括 [Chromium 表单模拟](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52295377676)、[Android 账号模拟](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52295377668)、[豆瓣公开数据](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52298939516)、[构建与签名](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52298939496)、[界面回归](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52298939491)。界面模拟覆盖 64 个检查点。测试未使用真实账号，也未在 Pixel 10 真机验收。站点访问限制、同名作品及出版信息缺失可能影响搜索和筛选。
+
+          ### APK SHA-256
+
+          `ccf44485b12ecfc1b49d3193acf6d56a0f05d25816bb03dc20e9198ce8849697`
+          NOTES
+          gh release create "$TAG" "$APK" "$ARCHIVE" SHA256SUMS --target "$BUILD" --title "豆浆 0.24.0 · Pixel 10" --notes-file notes.md --latest
+      - name: Verify published tag and public downloads
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$BUILD"
+          gh release view "$TAG" --json url,isDraft,isPrerelease,assets --jq '{url,isDraft,isPrerelease,files:[.assets[].name]}'
+          mkdir check
+          cd check
+          for f in "$APK" "$ARCHIVE" SHA256SUMS; do
+            curl --fail --silent --show-error --location --retry 4 --retry-all-errors "https://github.com/$GH_REPO/releases/download/$TAG/$f" -o "$f"
+          done
+          cmp SHA256SUMS ../SHA256SUMS
+          sha256sum -c SHA256SUMS
