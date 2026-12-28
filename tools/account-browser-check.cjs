@@ -18,7 +18,7 @@ async function main(){
    const url = new URL(req.url())
    if (url.hostname.endsWith('.doubanio.com')) return route.abort()
    assert.equal(url.origin,origin)
-   const body = html=>route.fulfill({contentType:'text/html',body:html})
+   const body = html=>route.fulfill({contentType:'text/html; charset=utf-8',body:html})
    if (url.pathname==='/people/reader/wish') return body('<div class="article"><ul class="subject-list"></ul></div>')
    if (url.pathname==='/people/reader/do') return body('<div class="list-view"><div class="item"><a href="/subject/567/"><img alt="第二条"></a></div></div>')
    if (url.pathname==='/mine/') return body('<div id="db-global-nav"><div class="nav-user-account"><a href="/accounts/">我的帐号</a></div></div><div class="article"><h2>读过 <a href="/people/reader/collect">全部</a></h2></div>')
