@@ -24,7 +24,7 @@ def find(label, tap=False):
             adb('shell','input','tap',(x+r)//2,(y+b)//2)
             continue
         for node in root.iter('node'):
-            if label in [node.get('text'),node.get('content-desc')]:
+            if label in [(node.get(k) or '').strip() for k in ('text','content-desc')]:
                 if tap:
                     x,y,r,b=map(int,re.findall('[0-9]+',node.get('bounds')))
                     mid=((x+r)//2,(y+b)//2)
