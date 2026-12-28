@@ -25,18 +25,28 @@ def obj(body):
 
 import time
 base = "https://m.douban.com/rexxar/api/v2/"
-for kind,id in (('book','2567698'),('book','35955251'),('movie','1292052'),('tv','1393859')):
+for kind,id in (('book','2567698'),('movie','1292052'),('tv','1393859')):
     time.sleep(1)
     ref='https://m.douban.com/'+kind+'/subject/'+id+'/'
     prefix=base+kind+'/'+id
     data=obj(get(kind,prefix,ref))
-    print('DATA',kind,list(data.keys())[:110])
-    if kind=='book':
-        print('FIELDS',[(k,str(data.get(k))[:145]) for k in ['author','binding','press','pubdate','pages','translator','isbn','isbn13','other_version','other_versions_count','works','work_id','catalog','author_intro','url']])
-    else: print('FIELDS',[(k,str(data.get(k))[:120]) for k in ['directors','photos','cover_url','pic','header_bg_image','cover','poster','trailer']])
-    if id=='35955251': continue
-    for order in ['hot','time']:
+    print('FIELDS',kind,list((data.get('cover') or {}).keys()),[(k,str(data.get(k))[:118]) for k in ['info_url','header_bg_color','photos_count','subject_collections','photo','photos_url']])
+    for order in ['latest','new']:
         time.sleep(1)
         l=obj(get(order,prefix+'/interests?start=0&count=20&order_by='+order,ref))
         items=l.get('interests',[])
-        print('DATA',kind,order,len(items),list(items[0].keys()) if items else [],[i.get('create_time') for i in items[:3]],l.get('total'))
+        print('DATA',kind,order,len(items),[i.get('create_time') for i in items[:3]])
+    if kind=='book':
+        desk='https://book.douban.com/subject/'+id+'/'
+        h=get('web',desk,'https://book.douban.com/').decode('utf-8','ignore')
+        print('DATA',re.findall(r'[^<>\n]{0,70}(?:works/|其他版本|其它版本|其它版本|其他译本|其它译本|versions|editions)[^<>\n]{0,75}',h)[:8])
+        r=re.search('https://book.douban.com/works/[0-9]+/?',h)
+        if r:
+            time.sleep(1)
+            listing=get('editions',r[0],desk).decode('utf-8','ignore')
+            i=listing.find('class="subject-list"')
+            if i<0:i=listing.find('class="item"')
+            print('DATA editions',i,re.sub(r'\s+',' ',listing[i:i+1600])[:850])
+    else:
+        print('DATA',[(k,str(v)[:96]) for k,v in data.get('cover',{}).items() if k in ['url','image','large','pic','height','width']])
+        print('DATA',[(k,str(v)[:160]) for k,v in data.items() if k in ['trailers','head_info','still','stills','photos']])
