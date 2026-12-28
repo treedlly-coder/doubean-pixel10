@@ -1,0 +1,54 @@
+"""Android emulator smoke tests against tools/ui_fixture.py, never a real account."""
+import subprocess, time, re
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+def adb(*args):
+    return subprocess.check_output(['adb', *map(str,args)],timeout=20)
+
+def screen(name):
+    Path('screens').mkdir(exist_ok=True)
+    Path('screens', name+'.png').write_bytes(adb('exec-out','screencap','-p'))
+
+def find(label, tap=False):
+    for _ in range(4):
+        time.sleep(.85)
+        adb("shell","uiautomator","dump","/data/local/tmp/window.xml")
+        root=ET.fromstring(adb('exec-out','cat','/data/local/tmp/window.xml'))
+        for node in root.iter('node'):
+            if label in [node.get('text'),node.get('content-desc')]:
+                if tap:
+                    x,y,r,b=map(int,re.findall('[0-9]+',node.get('bounds')))
+                    adb('shell','input','tap',(x+r)//2,(y+b)//2)
+                print('UI OK',label,flush=True)
+                return
+    screen('failure')
+    print([node.get('text') for node in root.iter('node')],flush=True)
+    print(adb('logcat','-d','-s','AndroidRuntime:E').decode()[-3000:])
+    raise AssertionError(label)
+
+find('正在热映')
+screen('discovery')
+find('电视剧',True)
+find('热门剧集')
+find('图书',True)
+find('新书速递')
+find('图书测试1',True)
+find('我的评分')
+find('标记读过并评 4 星',True)
+find('保存评分')
+screen('detail')
+adb('shell','input','swipe','916','941','130','931','340')
+find('模拟短评')
+adb('shell','input','keyevent','4')
+find('我的评分')
+adb('shell','input','keyevent','4')
+find('我的',True)
+find('最近标记')
+screen('library')
+find('在读',True)
+find('图书测试1')
+adb('shell','input','keyevent','4')
+find('设置',True)
+find('跟随系统壁纸取色')
+screen('settings')

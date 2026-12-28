@@ -1,0 +1,59 @@
+name: Compose UI smoke
+on:
+  push:
+    branches: ["pixel10/0.21"]
+    paths: ["tools/ui_fixture.py", ".github/workflows/ui-smoke.yml", "tools/ui_smoke.py", "app/src/main/java/**/ui/*.kt"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare Android emulator and debug-only fixtures
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          image="system-images;android-36;google_apis;x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" "emulator" "$image" >/dev/null
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name shelf --package "$image" --device pixel_7 --path "$ANDROID_AVD_HOME/shelf.avd"
+          test -f "$ANDROID_AVD_HOME/shelf.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/shelf.avd\ntarget=android-36\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/shelf.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          "$ANDROID_HOME/platform-tools/adb" version
+          if [[ ! -w /dev/kvm ]]; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
+          DOUBEAN_UI_FIXTURE=1 python3 tools/ui_fixture.py
+      - name: Exercise the three main screens without internet permission
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          "$ANDROID_HOME/emulator/emulator" -avd shelf -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 -memory 2048 > "$RUNNER_TEMP/emu.log" 2>&1 &
+          trap 'adb emu kill >/dev/null || true' EXIT
+          sleep 5
+          kill -0 "$!" || { tail -35 "$RUNNER_TEMP/emu.log"; exit 1; }
+          bash gradlew :app:assembleDebug --console=plain
+          timeout 120 adb wait-for-device || { tail -30 "$RUNNER_TEMP/emu.log"; exit 1; }
+          timeout 150 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          adb shell input keyevent 82
+          adb install -r app/build/outputs/apk/debug/*.apk
+          adb logcat -c
+          adb shell am start -W -n com.github.bumblebee202111.doubean.pixel10.test/com.github.bumblebee202111.doubean.MainActivity
+          python3 tools/ui_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulated-screens
+          path: screens/
+          retention-days: 2

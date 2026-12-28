@@ -1,0 +1,40 @@
+"""In a disposable checkout only, put known data behind the real Compose interface."""
+import os
+from pathlib import Path
+assert os.environ.get('DOUBEAN_UI_FIXTURE') == '1'
+base = Path('app/src/main/java/com/github/bumblebee202111/doubean')
+
+def patch(path, needle, body):
+    text = path.read_text()
+    assert text.count(needle) == 1, needle
+    path.write_text(text.replace(needle, body))
+
+patch(Path('app/build.gradle.kts'), 'listOf("arm64-v8a")', 'listOf("x86_64")')
+patch(Path('app/src/main/AndroidManifest.xml'), '<uses-permission android:name="android.permission.INTERNET" />', '')
+patch(base/'data/Catalog.kt', 'object Catalog {', '''object Catalog {
+    fun samples(section: Section) = (1..18).map { i ->
+        val art = "android.resource://com.github.bumblebee202111.doubean.pixel10.test/drawable/ic_launcher_foreground"
+        Title(i.toString(), section.title + "测试" + i, art, "", section,
+            "2026 / 美国 / 动作 历史 奇幻 冒险 / 克里斯托弗",score = "8.6", votes = 625042)
+    }
+''')
+patch(base/'data/Catalog.kt','suspend fun fetch(section: Section, query: String) = withContext(Dispatchers.IO) {',
+      '''suspend fun fetch(section: Section, query: String) = samples(section)
+    private suspend fun original(section: Section, query: String) = withContext(Dispatchers.IO) {''')
+patch(base/'data/Details.kt', '        val type = item.section.name.lowercase()', '''        return Details("8.6", "海上的风浪逐渐平息，人们终于看见了家乡的灯火。".repeat(8),
+            listOf("类型  冒险"), emptyList(), emptyList(), votes = 625042,
+            cast = listOf(Credit("测试导演","导演",null)))
+        val type = item.section.name.lowercase()''')
+patch(base/'data/Comments.kt','        require(title.id.matches', '''        return@withContext CommentPage(listOf(ShortComment("1","读者","模拟短评","2026-01-01",4,1)),null)
+        require(title.id.matches''')
+patch(base/'feature/login/AccountData.kt','        val writing = args.optString("op") == "commit"', '''        check(args.optString("op")=="read")
+        return JSONObject().put("status","wish").put("stars",0)
+        val writing = args.optString("op") == "commit"''')
+patch(base/'feature/login/AccountPage.kt','    val respond by rememberUpdatedState(result)', '''    LaunchedEffect(section, status) {
+        val titles = com.github.bumblebee202111.doubean.data.Catalog.samples(section)
+        result(RecordPage(titles.take(3).map { Record(it, 4, "2026-10-01 00:00:00") }, 0,
+            mapOf("wish" to 23, "do" to 5, "collect" to 168), "123", "模拟用户"), null)
+    }
+    return
+    val respond by rememberUpdatedState(result)''')
+patch(base/'ui/Shelf.kt','prefs.getBoolean("verified", false)','true')
