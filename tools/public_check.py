@@ -58,3 +58,7 @@ for category, shelf in (("tv", "tv_hot"), ("book", "book_latest")):
         print("SMOKE", category, "id matches", str(info.get("id")) == subject_id, "intro", bool(info.get("intro")))
 books = get("book latest", "https://book.douban.com/latest", "https://book.douban.com/")
 print("SMOKE books with subject links", b'/subject/' in books)
+
+# Anonymous landing checks. No identifiers, no cookies and no sign-in submissions.
+for domain in ("m", "movie", "book", "www"):
+    get("landing-" + domain, "https://" + domain + ".douban.com/mine/", "https://" + domain + ".douban.com/")
