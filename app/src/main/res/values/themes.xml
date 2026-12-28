@@ -2,5 +2,8 @@
 
     <style name="NightAdjusted.Theme.Doubean" parent="android:Theme.Material.Light.NoActionBar" />
 
-    <style name="Theme.Doubean" parent="NightAdjusted.Theme.Doubean" />
+    <style name="Theme.Doubean" parent="NightAdjusted.Theme.Doubean">
+        <item name="android:windowSplashScreenBackground">@color/soy_yellow</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+    </style>
 </resources>
