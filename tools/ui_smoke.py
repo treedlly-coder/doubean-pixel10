@@ -11,10 +11,18 @@ def screen(name):
     Path('screens', name+'.png').write_bytes(adb('exec-out','screencap','-p'))
 
 def find(label, tap=False):
-    for _ in range(7):
+    root=ET.Element('hierarchy')
+    for _ in range(8):
         time.sleep(.85)
-        adb("shell","uiautomator","dump","/data/local/tmp/window.xml")
-        root=ET.fromstring(adb('exec-out','cat','/data/local/tmp/window.xml'))
+        # The accessibility service is briefly not ready during cold boot.
+        # Never read a stale dump or treat a missing element as a pass.
+        dest="/data/local/tmp/window.xml"
+        adb("shell","rm","-f",dest)
+        adb("shell","uiautomator","dump",dest)
+        try:
+            root=ET.fromstring(adb('exec-out','cat',dest))
+        except ET.ParseError:
+            continue
         # Cold boot on a small runner can briefly stall Android's launcher or
         # system process. Never dismiss a Doubean failure.
         if any(n.get('text') in {"Pixel Launcher isn't responding", "System UI isn't responding",

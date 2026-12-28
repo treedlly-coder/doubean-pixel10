@@ -250,6 +250,7 @@ internal fun rememberRatingPanel(
     val stars = if (pending == null) existing?.stars ?: 0 else pending.stars.takeIf { it > 0 }
         ?: existing?.stars?.takeIf { chosen == existing.status } ?: 0
     fun select(next: MarkDraft?) {
+        if (saving || confirm) return
         view.performHapticFeedback(if ((next?.stars ?: 0)>0) HapticFeedbackConstants.SEGMENT_FREQUENT_TICK else HapticFeedbackConstants.SEGMENT_TICK)
         draft = next
         if (next != null && current == null && !loading && error == null) attempt++

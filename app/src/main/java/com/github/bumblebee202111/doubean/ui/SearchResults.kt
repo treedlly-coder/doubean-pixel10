@@ -46,10 +46,10 @@ internal class SearchSession(val query:String, filter:Int) {
         }
         for (books in listOf(true,false)) key(books) {
             val wantHints = !SubjectSearch.isIsbn(query) && (people || query.length>=2) &&
-                (if (people) true else books == (category==1 || category==0 && query.first().code in 0x3400..0x9fff))
+                (people || category==0 || books==(category==1))
             LaunchedEffect(wantHints) {
                 if (!wantHints || hints.containsKey(books)) return@LaunchedEffect
-                delay(if (people && !books) 440L else 285L)
+                delay(if (!books && (people || category==0)) 420L else 285L)
                 try { hints[books]=Hints.load(books,query) }
                 catch (e:CancellationException) { throw e }
                 catch (_:Exception) { hints[books]=emptyList() }
@@ -92,7 +92,16 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
     val films = feeds[false]?.rows.orEmpty()
     val options=filters[tab].value
     var sheet by remember(session) { mutableStateOf(false) }
-    val tips = sources.flatMap { hints[it].orEmpty() }
+    val tips = if (tab==0) {
+        val a=hints[true].orEmpty()
+        val b=hints[false].orEmpty()
+        buildList {
+            for (i in 0 until maxOf(a.size,b.size)) {
+                a.getOrNull(i)?.let { add(it) }
+                b.getOrNull(i)?.let { add(it) }
+            }
+        }
+    } else hints[tab==1].orEmpty()
     val effective=feeds[true]?.term ?: feeds[false]?.term ?: query
     val rows = remember(tab,books,films,effective,tips,options) {
         val visible =
@@ -126,7 +135,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
         Text(options.label.ifBlank { "长按条目快速标记" },Modifier.weight(1f).padding(horizontal=9.dp),
             style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
         TextButton(onClick={focus.clearFocus();sheet=true}) {
-            Icon(Icons.Rounded.Tune,null,Modifier.size(18.dp));Text(" 筛选")
+            Icon(Icons.Rounded.Tune,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text("筛选")
         }
     }
     if (fetching && rows.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -141,8 +150,10 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
                     SuggestionChip(onClick={
                         focus.clearFocus()
                         people=false
-                        val target=if (h.book) 1 else if (tab==1) 0 else tab
+                        val target=h.targetTab
                         category=target
+                        filters[target].value=Facets()
+                        positions[target].requestScrollToItem(0)
                         refine(h.label,target)
                     },label={ Text(prefix+h.label+if (h.alias.isBlank()) "" else " · "+h.alias,maxLines=1,overflow=TextOverflow.Ellipsis) })
                 }

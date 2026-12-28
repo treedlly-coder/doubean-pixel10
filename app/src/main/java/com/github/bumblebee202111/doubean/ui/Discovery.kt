@@ -102,14 +102,10 @@ internal fun PosterTile(row:Title,overview:Overview,select:(Title)->Unit,cover:@
 internal fun ExploreGrid(state:Discovery, overview:Overview,select:(Title)->Unit,cover:@Composable (Title,Modifier)->Unit) = with(state) {
     LaunchedEffect(revision,loading) {
         if (!loading) return@LaunchedEffect
-        val current=raw
-        val start=current.next ?: run { loading=false;return@LaunchedEffect }
-        try {
-            val batch=Explore.page(kind,options,start)
-            ensureActive()
-            raw=current.append(batch)
-        } catch (cancel:CancellationException) { throw cancel }
-          catch (e:Exception) { ensureActive();raw=current.copy(failure=e.readMessage()) }
+        val filter=options
+        val updated=Explore.batch(filter,raw) { offset -> Explore.page(kind,filter,offset) }
+        ensureActive()
+        raw=updated
         loading=false
     }
     val rows=remember(options,raw.rows) { options.applyTo(raw.rows,false) }

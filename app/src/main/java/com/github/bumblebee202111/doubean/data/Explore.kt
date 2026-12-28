@@ -62,7 +62,7 @@ internal object Explore {
         val root=JSONObject(raw)
         val code=root.optInt("code",0)
         if (code==403 || code==429) throw CatalogHttp(code)
-        if (root.optBoolean("banned",false)) throw SiteCheck()
+        if (root.optBoolean("banned",false) || root.field("banned") !in listOf("","false","0")) throw SiteCheck()
         if (code!=0 || root.optInt("start",start)!=start) throw IOException("Unexpected page")
         val items=root.getJSONArray("items")
         val entries=JSONArray()
@@ -76,8 +76,23 @@ internal object Explore {
         val stride=root.optInt("count",count).coerceIn(1,count)
         val total=root.optInt("total",-1)
         val next=start+stride
-        val more=items.length()>0 && (if (total>=0) next<total else entries.length()>=stride)
+        val more=items.length()>0 && (if (total>=0) next<total else items.length()>=stride)
         return SearchBatch(titles.distinctBy { it.page },next.takeIf { more })
+    }
+
+    // At most three pages per explicit action. Never automatically retry a failed request.
+    suspend fun batch(filters:Facets, initial:SearchFeed, fetch:suspend (Int)->SearchBatch):SearchFeed {
+        var feed=initial
+        repeat(if (filters.rare) 3 else 1) { step ->
+            val offset=feed.next ?: return feed
+            if (step>0) delay(750)
+            val result=try { fetch(offset) }
+            catch (cancel:CancellationException) { throw cancel }
+            catch (e:Exception) { return feed.copy(failure=e.readMessage()) }
+            feed=feed.append(result)
+            if (result.rows.any(filters::accepts)) return feed
+        }
+        return feed
     }
 
     suspend fun page(section:Section, filters:Facets, start:Int):SearchBatch = withContext(Dispatchers.IO) {

@@ -65,6 +65,7 @@ patch(base/'data/Explore.kt','        val raw=Catalog.get(url(section,filters,st
 patch(base/'data/Annual.kt','        read(Catalog.get("https://blog.', '''        if (year>=2022) return@withContext listOf(AnnualList(Section.BOOK,"年度图书",
             listOf(Prize(1,"年度测试图书","测试作者","8.8",null))))
         read(Catalog.get("https://blog.''')
-patch(base/'data/Hints.kt','        val host=if (book) "book" else "movie"\n        val base=', '''        if (term=="Demo") return@withContext listOf(Hint("模拟导演","",true,false,"33"))
+patch(base/'data/Hints.kt','        val host=if (book) "book" else "movie"\n        val base=', '''        if (term=="Demo" && book) return@withContext emptyList()
+        if (term=="Demo") return@withContext listOf(Hint("模拟导演","",true,false,"33"))
         val host=if (book) "book" else "movie"
         val base=''')

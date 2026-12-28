@@ -46,6 +46,9 @@ class ExploreTest {
            {"type":"movie","title":"假","id":"4","url":"https://example.org/subject/4/"}]""")
         assertEquals(2,tips.size)
         assertTrue(tips.last().person)
+        assertEquals(0,tips.first().targetTab)
+        assertEquals(0,tips.last().targetTab)
+        assertEquals(1,tips.last().copy(book=true).targetTab)
         val show=book.copy(id="2",section=Section.TV,title="剧集")
         assertEquals(show,Hints.prioritize(listOf(book,show),"breaking bad",tips).first())
     }
@@ -58,5 +61,38 @@ class ExploreTest {
         val rows=Annual.read(html)
         assertEquals(Section.TV,rows[3].prizes.first().item?.section)
         assertNull(rows.last().prizes.first().item)
+    }
+    @Test fun boundedRareFetch() = kotlinx.coroutines.runBlocking {
+        var count=0
+        val rare=Facets(rare=true)
+        val feed=Explore.batch(rare,SearchFeed()) { start ->
+            count++
+            SearchBatch(listOf(book.copy(id=start.toString(),votes=10001)),start+24)
+        }
+        assertEquals(3,count)
+        assertEquals(72,feed.next)
+        val found=Explore.batch(rare,feed) { start ->
+            count++
+            SearchBatch(listOf(book.copy(id="99")),start+24)
+        }
+        assertEquals(4,count)
+        assertEquals(1,rare.applyTo(found.rows,false).size)
+        val denied=Explore.batch(rare,found) {
+            count++
+            throw CatalogHttp(403)
+        }
+        assertEquals(5,count)
+        assertEquals(found.rows,denied.rows)
+        assertEquals(found.next,denied.next)
+        assertTrue(denied.failure.orEmpty().contains("403"))
+    }
+
+    @Test fun challengeAndUncountedPage() {
+        assertThrows(SiteCheck::class.java) {
+            Explore.parse(Section.TV,"""{"banned":"验证","items":[]}""",0)
+        }
+        val page=Explore.parse(Section.BOOK,"""{"count":2,"items":[
+            {"type":"book","id":"4","title":"甲"},{"type":"chart","id":"9","title":"乙"}]}""",0)
+        assertEquals(2,page.next)
     }
 }

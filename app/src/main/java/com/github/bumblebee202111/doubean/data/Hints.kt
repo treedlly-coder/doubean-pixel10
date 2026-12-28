@@ -5,7 +5,11 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.net.URLEncoder
 
-internal data class Hint(val label:String,val alias:String,val person:Boolean,val book:Boolean,val id:String)
+internal data class Hint(val label:String,val alias:String,val person:Boolean,val book:Boolean,val id:String) {
+    // Film suggestions often report type=movie even for a TV series.
+    // Use the mixed results page and let subject search resolve the real section.
+    val targetTab:Int get() = if (book) 1 else 0
+}
 
 internal object Hints {
     private val punctuation=Regex("[\\s·•:：.\\-—_]+")

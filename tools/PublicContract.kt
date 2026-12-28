@@ -18,6 +18,8 @@ class PublicContract {
             Section.BOOK to Facets(topic="考古",min=8.5f,order=Order.POPULAR),
             Section.BOOK to Facets(period="1990年代",order=Order.POPULAR),
             Section.MOVIE to Facets("剧情","美国","1990年代",8.5f,order=Order.POPULAR),
+            Section.MOVIE to Facets(period="2010年代",order=Order.NEWEST),
+            Section.TV to Facets(period="2023",order=Order.POPULAR),
             Section.TV to Facets("剧情","英国",order=Order.SCORE))) {
             val page=Explore.page(type,f,0)
             val rows=f.applyTo(page.rows,false)
@@ -30,6 +32,18 @@ class PublicContract {
                 println("LIVE OK next book ${second.rows.size}")
                 delay(900)
             }
+        }
+        for (type in Section.entries) {
+            val f=Facets(rare=true,order=Order.SCORE)
+            var requests=0
+            val feed=Explore.batch(f,SearchFeed()) { offset ->
+                requests++
+                Explore.page(type,f,offset)
+            }
+            val visible=f.applyTo(feed.rows,false)
+            println("LIVE OK sample $type rare count="+visible.size+" requests="+requests+" failure="+feed.failure)
+            check(feed.failure==null && requests in 1..3 && visible.isNotEmpty() && visible.all { it.votes in 50..9999 })
+            delay(1000)
         }
         for ((book,term) in listOf(true to "鲁迅",false to "诺兰",false to "张曼玉")) {
             val tips=Hints.load(book,term)
