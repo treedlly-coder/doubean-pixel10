@@ -22,12 +22,14 @@ patch(base/'data/Catalog.kt','suspend fun landing(section: Section) = withContex
       '''suspend fun landing(section: Section) = samples(section)
     private suspend fun original(section: Section) = withContext(Dispatchers.IO) {''')
 patch(base/'data/Details.kt', '        val type = item.section.name.lowercase()', '''        if (item.id.isNotBlank()) return Details("8.6", "海上的风浪逐渐平息，人们终于看见了家乡的灯火。".repeat(8),
-            listOf("类型  冒险"), emptyList(), emptyList(), votes = 625042,
+            if (item.section==Section.BOOK) listOf("作者  李明","出版社  测试出版社","页数  224","出版时间  2022") else listOf("类型  冒险","导演  张林","地区  中国","集数  12"),
+            emptyList(), listOf(Review("123","测试长评","作者")), votes = 625042,
+            contents="第一章",authorIntro="介绍",
             distribution = listOf(0.014,0.026,0.113,0.365,0.482),
             related = listOf(Catalog.samples(item.section)[1]),
             cast = listOf(Credit("测试导演","导演",null)))
         val type = item.section.name.lowercase()''')
-patch(base/'data/Comments.kt','        require(title.id.matches', '''        return@withContext CommentPage(listOf(ShortComment("1","读者","模拟短评","2026-01-01",4,1)),null)
+patch(base/'data/Comments.kt','        require(title.id.matches', '''        return@withContext CommentPage(listOf(ShortComment("1","读者","模拟短评","2026-01-01",4,1),ShortComment("2","影迷","模拟隐藏剧透","2026-01-02",5,1,spoiler=true)),null)
         require(title.id.matches''')
 patch(base/'feature/login/AccountData.kt','        val writing = args.optString("op") == "commit"', '''        check(args.optString("op")=="read")
         return JSONObject().put("status","wish").put("stars",0)
@@ -69,3 +71,6 @@ patch(base/'data/Hints.kt','        val host=if (book) "book" else "movie"\n    
         if (term=="Demo") return@withContext listOf(Hint("模拟导演","",true,false,"33"))
         val host=if (book) "book" else "movie"
         val base=''')
+
+patch(base/'data/Companions.kt','        val work=details.work','''        if (item.id.isNotBlank()) return@withContext false to listOf(item.copy(id="44",title="候选测试版本"))
+        val work=details.work''')

@@ -2,6 +2,16 @@ package com.github.bumblebee202111.doubean.ui
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.ui.text.font.FontWeight
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
@@ -32,6 +42,7 @@ import com.github.bumblebee202111.doubean.feature.login.Page
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DetailsScreen(
     subject: Title, details: MutableMap<String, Details>, visible: Boolean,
@@ -50,7 +61,9 @@ internal fun DetailsScreen(
     val scale = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState(pageCount = { 2 })
-    val comments = rememberCommentList(subject, visible && pager.currentPage == 1, result, { review = it }) {
+    val filters=remember(subject) { CommentFilters() }
+    var sheet by remember(subject) { mutableStateOf<Boolean?>(null) }
+    val comments = rememberCommentList(subject, visible && pager.currentPage == 1, result, filters, { review = it }) {
         open(Page("豆瓣短评", subject.page + "comments/"))
     }
     val exit: () -> Unit = {
@@ -99,26 +112,52 @@ internal fun DetailsScreen(
         subject.copy(image = urls.firstOrNull(), alternatives = urls.drop(1))
     }
     val tint = remember(displayed.image) { mutableStateOf<Color?>(null) }
+    val book=subject.section==Section.BOOK
+    val colors=MaterialTheme.colorScheme
+    val background by animateColorAsState(lerp(colors.surface,tint.value ?: colors.primaryContainer,
+        if (book) .095f else .25f),label="封面色")
+    val context=LocalContext.current
+    val collapseAt=with(androidx.compose.ui.platform.LocalDensity.current) { (if (book) 90.dp else 220.dp).roundToPx() }
+    val collapsed by remember(list,collapseAt) {
+        derivedStateOf { list.firstVisibleItemIndex>0 || list.firstVisibleItemScrollOffset>collapseAt }
+    }
+    val current=result
+    if (sheet!=null && current!=null && visible) CompanionSheet(subject,current,sheet==true,{sheet=null},related)
+    fun tab(index:Int) {
+        if (index!=pager.currentPage) {
+            view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+            scope.launch { pager.animateScrollToPage(index) }
+        }
+    }
     val rating = rememberRatingPanel(subject, active, visible, open, verified, saved, tint, overview)
     var expanded by remember(subject) { mutableStateOf(false) }
     var overflow by remember(subject) { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize().graphicsLayer { scaleX = scale.value; scaleY = scale.value }) {
-        Column(Modifier.safeDrawingPadding()) {
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                IconButton(onClick = exit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回") }
-                if (review == null) {
-                    PrimaryTabRow(selectedTabIndex = pager.currentPage, modifier = Modifier.weight(1f), divider = {}) {
-                        listOf("详情","评论").forEachIndexed { index, title ->
-                            Tab(selected = pager.currentPage == index, onClick = {
-                                scope.launch { pager.animateScrollToPage(index) }
-                            }, text = { Text(title, style = MaterialTheme.typography.titleMedium) })
-                        }
+        val barColor=if (!collapsed && pager.currentPage==0 && review==null) background else colors.surface
+        Column(Modifier.background(colors.surface).navigationBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+            Row(Modifier.fillMaxWidth().background(barColor).statusBarsPadding().padding(horizontal=4.dp),
+                verticalAlignment=Alignment.CenterVertically) {
+                IconButton(onClick=exit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack,"返回") }
+                val label=when {
+                    review!=null -> "长评"
+                    collapsed || pager.currentPage==1 -> subject.title
+                    else -> subject.section.title
+                }
+                Crossfade(label,modifier=Modifier.weight(1f),label="收起标题") {
+                    Text(it,style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
+                }
+                IconButton(onClick={
+                    val send=Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT,"《"+subject.title+"》 "+subject.page)
+                    try { context.startActivity(Intent.createChooser(send,null)) }
+                    catch (_:android.content.ActivityNotFoundException) {
+                        android.widget.Toast.makeText(context,"未找到可分享的应用",android.widget.Toast.LENGTH_SHORT).show()
                     }
-                } else Text("长评", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = {
-                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                    open(Page(subject.title, subject.page))
-                }) { Icon(Icons.AutoMirrored.Rounded.OpenInNew, "豆瓣原页") }
+                }) { Icon(Icons.Rounded.Share,"分享条目") }
+                IconButton(onClick={open(Page(subject.title,subject.page))}) {
+                    Icon(Icons.AutoMirrored.Rounded.OpenInNew,"豆瓣原页")
+                }
             }
             val article = review
             if (article != null) {
@@ -127,32 +166,32 @@ internal fun DetailsScreen(
                 HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(),
                     verticalAlignment = androidx.compose.ui.Alignment.Top) { index ->
                     if (index == 1) {
-                        comments()
+                        Column(Modifier.fillMaxSize()) {
+                            Box(Modifier.padding(horizontal=16.dp,vertical=6.dp)) { DetailSwitch(1,::tab) }
+                            comments()
+                        }
                     } else {
-                        LazyColumn(state = list, contentPadding = PaddingValues(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            item {
-                                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                    CompositionLocalProvider(LocalPosterTint provides tint) {
-                                        cover(displayed, Modifier.fillMaxWidth(.39f).aspectRatio(.7f)
-                                            .semantics { contentDescription = "查看大图" }.clickable(enabled = displayed.image != null, onClickLabel = "查看大图") { zoom = true })
-                                    }
-                                    Column(Modifier.weight(1f).align(Alignment.CenterVertically),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Text(subject.title, LocalTransition.current(subject.page+"#title",Modifier), style = MaterialTheme.typography.headlineSmall)
-                                        val line = subject.subtitle.ifBlank { subject.note.takeUnless { it.startsWith("★") }.orEmpty() }
-                                        if (line.isNotBlank()) Text(line, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                                        Score(result?.score?.takeIf { it.isNotBlank() } ?: subject.score,
-                                            result?.votes?.takeIf { it > 0 } ?: subject.votes)
+                        LazyColumn(state=list,contentPadding=PaddingValues(bottom=26.dp),
+                            verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                            item(key="hero") {
+                                SubjectHeader(displayed,result,tint,background,cover,{zoom=true},{sheet=true})
+                            }
+                            stickyHeader(key="switch") {
+                                Box(Modifier.fillMaxWidth().background(colors.surface)
+                                    .padding(horizontal=16.dp,vertical=5.dp)) { DetailSwitch(0,::tab) }
+                            }
+                            item(key="distribution") {
+                                Box(Modifier.padding(horizontal=16.dp)) {
+                                    RatingSummary(result?.score?.takeIf { it.isNotBlank() } ?: subject.score,
+                                        result?.votes?.takeIf { it>0 } ?: subject.votes,result?.distribution.orEmpty()) { star ->
+                                        filters.filter(star)
+                                        tab(1)
                                     }
                                 }
                             }
-                            val parts = result?.distribution.orEmpty()
-                            if (parts.size == 5) item(key = "distribution") { StarChart(parts) }
-                            item(key = "ratings") { rating() }
+                            item(key="ratings") { Box(Modifier.padding(horizontal=16.dp)) { rating() } }
                             val data = result
-                            if (data != null && data.retryAfter > 0L) item(key="retryDetails") {
+                            if (data != null && data.retryAfter > 0L) panel(key="retryDetails") {
                                 var ready by remember(data.retryAfter) { mutableStateOf(false) }
                                 LaunchedEffect(data.retryAfter) {
                                     kotlinx.coroutines.delay((data.retryAfter-android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0))
@@ -162,7 +201,7 @@ internal fun DetailsScreen(
                                     Text(if (ready) "重新加载缺失资料" else "部分资料暂不可用，请稍后重试")
                                 }
                             }
-                            if (data == null) item {
+                            if (data == null) panel {
                                 if (problem != null) {
                                     Text(problem.orEmpty())
                                     Row {
@@ -171,25 +210,39 @@ internal fun DetailsScreen(
                                     }
                                 } else LinearProgressIndicator(Modifier.fillMaxWidth())
                             } else {
-                                if (data.description.isNotEmpty()) item {
-                                    Text("简介", style = MaterialTheme.typography.titleLarge)
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(data.description, Modifier.animateContentSize(), style = MaterialTheme.typography.bodyLarge,
-                                        maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
-                                        onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow })
-                                    if (expanded || overflow) TextButton(onClick = { expanded = !expanded }) {
-                                        Text(if (expanded) "收起" else "展开")
+                                if (data.description.isNotEmpty()) panel {
+                                    Row(verticalAlignment=Alignment.CenterVertically) {
+                                        Text(if (book) "内容简介" else "剧情简介",Modifier.weight(1f),
+                                            style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                                        if (expanded || overflow) FilledTonalIconButton(onClick={expanded=!expanded},
+                                            modifier=Modifier.size(38.dp)) {
+                                            Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                                if (expanded) "收起" else "展开")
+                                        }
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(data.description,Modifier.animateContentSize()
+                                        .clickable(enabled=expanded || overflow) { expanded=!expanded },
+                                        style=MaterialTheme.typography.bodyLarge,lineHeight=28.sp,
+                                        maxLines=if (expanded) Int.MAX_VALUE else 4,overflow=TextOverflow.Ellipsis,
+                                        onTextLayout={ if (!expanded) overflow=it.hasVisualOverflow })
+                                }
+                                if (Companions.creator(subject,data).isNotBlank()) panel(key="creator") {
+                                    TextButton(onClick={sheet=false}) {
+                                        Icon(Icons.Rounded.Person,null,Modifier.size(19.dp))
+                                        Text(if (book) "  同作者作品" else "  同导演作品")
+                                        Icon(Icons.Rounded.ChevronRight,null)
                                     }
                                 }
                                 if (subject.section == Section.BOOK) {
-                                    if (data.authorIntro.isNotBlank()) item(key = "author") {
-                                        ExtraText("作者简介",data.authorIntro)
-                                    }
-                                    if (data.contents.isNotBlank()) item(key = "contents") {
+                                    if (data.contents.isNotBlank()) panel(key = "contents") {
                                         ExtraText("目录",data.contents)
                                     }
+                                    if (data.authorIntro.isNotBlank()) panel(key = "author") {
+                                        ExtraText("作者介绍",data.authorIntro)
+                                    }
                                 }
-                                if (data.cast.isNotEmpty()) item {
+                                if (data.cast.isNotEmpty()) panel {
                                     Text("演职员", style = MaterialTheme.typography.titleLarge)
                                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         contentPadding = PaddingValues(vertical = 10.dp)) {
@@ -213,13 +266,10 @@ internal fun DetailsScreen(
                                     data.cast.isNotEmpty() && (fact.startsWith("导演  ") || fact.startsWith("主演  ")) &&
                                         fact.substringAfter("  ").split(" / ").all { name -> data.cast.any { it.name == name } }
                                 }
-                                if (facts.isNotEmpty()) item {
-                                    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
-                                        Text(facts.joinToString("\n"), Modifier.fillMaxWidth().padding(16.dp),
-                                            style = MaterialTheme.typography.bodyMedium)
-                                    }
+                                if (facts.isNotEmpty()) panel {
+                                    ExtraText(if (book) "出版信息" else "详细资料",facts.joinToString("\n"))
                                 }
-                                if (finished && !data.mobileRestricted) item(key = "more") {
+                                if (finished && !data.mobileRestricted) panel(key = "more") {
                                     RelatedTitles(subject, data, details, visible, related)
                                 }
                             }
@@ -248,20 +298,35 @@ private fun Article(subject: Title, review: Review) {
         item { Text(review.author, color = MaterialTheme.colorScheme.primary) }
         if (failed) item { TextButton(onClick = { reload++ }) { Text("长评加载失败，点此重试") } }
         else if (paragraphs == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        items(paragraphs.orEmpty()) { Text(it, style = MaterialTheme.typography.bodyLarge) }
+        items(paragraphs.orEmpty()) { Text(it, style = MaterialTheme.typography.bodyLarge,lineHeight=30.sp) }
     }
 }
 
 @Composable
 private fun ExtraText(heading: String, body: String) {
     var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.animateContentSize()) {
-        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(heading, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            Text(if (expanded) "收起" else "展开", color = MaterialTheme.colorScheme.primary)
+    Surface(color=MaterialTheme.colorScheme.surfaceContainerLow,shape=MaterialTheme.shapes.large) {
+        Column(Modifier.animateContentSize()) {
+            Row(Modifier.fillMaxWidth().clickable { expanded=!expanded }.padding(15.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                Icon(when (heading) {
+                    "作者介绍" -> Icons.Rounded.Person
+                    "目录" -> Icons.AutoMirrored.Rounded.List
+                    else -> Icons.Rounded.Info
+                },null,tint=MaterialTheme.colorScheme.primary)
+                Text(heading,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    if (expanded) "收起" else "展开")
+            }
+            if (expanded) Text(body,Modifier.padding(start=16.dp,end=16.dp,bottom=18.dp),
+                style=MaterialTheme.typography.bodyLarge,lineHeight=28.sp)
         }
-        if (expanded) Text(body, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+private fun LazyListScope.panel(key:String?=null,content:@Composable ()->Unit) {
+    item(key=key) {
+        Column(Modifier.fillMaxWidth().padding(horizontal=18.dp)) { content() }
     }
 }
 

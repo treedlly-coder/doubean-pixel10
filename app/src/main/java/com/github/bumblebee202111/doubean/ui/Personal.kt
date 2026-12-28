@@ -326,12 +326,23 @@ internal fun rememberRatingPanel(
                     val code = states[index]
                     select(if (pending?.status == code) null else MarkDraft(code))
                 }
-                Text("我的评分", style = MaterialTheme.typography.titleMedium)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    (1..5).forEach { star ->
-                        RatingStar(star, stars, "标记${label(book,"collect")}并评 $star 星") {
-                            select(MarkDraft("collect", if (pending?.stars == star) 0 else star))
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val compact=maxWidth>=324.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale<=1.1f
+                    val starsRow:@Composable (Modifier)->Unit={ modifier ->
+                        Row(modifier,horizontalArrangement=Arrangement.SpaceEvenly) {
+                            (1..5).forEach { star ->
+                                RatingStar(star, stars, "标记${label(book,"collect")}并评 $star 星") {
+                                    select(MarkDraft("collect", if (pending?.stars==star) 0 else star))
+                                }
+                            }
                         }
+                    }
+                    if (compact) Row(verticalAlignment=Alignment.CenterVertically) {
+                        Text("我的评分",style=MaterialTheme.typography.titleMedium)
+                        starsRow(Modifier.weight(1f))
+                    } else Column {
+                        Text("我的评分",style=MaterialTheme.typography.titleMedium)
+                        starsRow(Modifier.fillMaxWidth())
                     }
                 }
                 if (pending != null) {

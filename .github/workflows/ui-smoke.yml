@@ -1,7 +1,7 @@
 name: Compose UI smoke
 on:
   push:
-    branches: ["pixel10/0.24"]
+    branches: ["pixel10/0.25"]
     paths: ["tools/ui_fixture.py", ".github/workflows/ui-smoke.yml", "tools/ui_smoke.py", "app/src/main/java/**/ui/*.kt"]
   workflow_dispatch:
 permissions:

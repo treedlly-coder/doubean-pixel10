@@ -1,46 +1,91 @@
 package com.github.bumblebee202111.doubean.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 
 @Composable
-internal fun StarChart(parts: List<Double>) {
-    val growth = remember(parts) { Animatable(0f) }
-    LaunchedEffect(parts) { growth.animateTo(1f, tween(430)) }
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().semantics { contentDescription = "评分分布" },
-        verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        for (star in 5 downTo 1) {
-            val fraction = parts[star - 1]
-            val percent = remember(fraction) {
-                if (fraction > 0 && fraction < .0005) "<0.1%" else "%.1f%%".format(Locale.ROOT, fraction * 100)
-            }
-            Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${star}星，占比$percent" },
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("$star 星", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                Box(Modifier.weight(1f).height(9.dp).clip(CircleShape).background(colors.surfaceContainerHighest)) {
-                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                        val radius = size.height / 2
-                        drawRoundRect(Color(0xFFF2B630), size = size.copy(width = size.width * fraction.toFloat() * (growth.value*1.28f-(5-star)*.07f).coerceIn(0f,1f)),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius))
+internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, select:(Int)->Unit) {
+    val colors=MaterialTheme.colorScheme
+    val valid=score.toDoubleOrNull()?.takeIf { it>0 && it<=10 }
+    if (valid==null || parts.size!=5) {
+        Surface(shape=MaterialTheme.shapes.extraLarge,color=colors.surfaceContainerLow) {
+            Box(Modifier.fillMaxWidth().padding(14.dp),contentAlignment=Alignment.Center) { Score(score,votes) }
+        }
+        return
+    }
+    val growth=remember(parts) { Animatable(0f) }
+    LaunchedEffect(parts) { growth.animateTo(1f,tween(430)) }
+    val large=LocalDensity.current.fontScale>1.28f
+    val scoreText=remember(valid) { "%.1f".format(Locale.ROOT,valid) }
+    val left=lerp(colors.surface,colors.tertiaryContainer,.68f)
+    val right=lerp(colors.surface,colors.secondaryContainer,.57f)
+    val number:@Composable ()->Unit = {
+        Rosette(colors.primary,78.dp) {
+            Text(scoreText,color=colors.onPrimary,fontWeight=FontWeight.Black,
+                fontSize=with(LocalDensity.current) { (if (valid>=9.95) 24.dp else 30.dp).toSp() })
+        }
+    }
+    val label:@Composable ()->Unit = {
+        if (votes>0) Text(if (votes>=10000) "%.1f 万人评价".format(Locale.ROOT,votes/10000.0) else "$votes 人评价",
+            style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stacked=large || maxWidth<334.dp
+        val bars:@Composable (Modifier)->Unit = { modifier ->
+            Column(modifier.clip(RoundedCornerShape(24.dp)).background(right).padding(horizontal=10.dp,vertical=5.dp)) {
+                for (star in 5 downTo 1) {
+                    val fraction=parts[star-1]
+                    val percent=remember(fraction) {
+                        if (fraction>0 && fraction<.0005) "<0.1%" else "%.1f%%".format(Locale.ROOT,fraction*100)
+                    }
+                    Row(Modifier.fillMaxWidth().clip(CircleShape)
+                        .clickable(onClickLabel="筛选${star}星短评") { select(star) }
+                        .semantics { contentDescription="${star}星，占比$percent" }
+                        .heightIn(min=if (stacked) 44.dp else 36.dp).padding(horizontal=4.dp),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        Text("${star}星",style=MaterialTheme.typography.labelMedium)
+                        val ink=colors.primary
+                        Canvas(Modifier.weight(1f).height(9.dp).clip(CircleShape).background(ink.copy(alpha=.12f))) {
+                            val r=size.height/2
+                            drawRoundRect(ink,size=size.copy(width=size.width*fraction.toFloat()*
+                                (growth.value*1.28f-(5-star)*.07f).coerceIn(0f,1f)),
+                                cornerRadius=androidx.compose.ui.geometry.CornerRadius(r,r))
+                        }
+                        Text(percent,Modifier.widthIn(min=44.dp),style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.End)
                     }
                 }
-                Text(percent, Modifier.widthIn(min = 54.dp), textAlign = TextAlign.End,
-                    style = MaterialTheme.typography.labelMedium)
             }
+        }
+        if (stacked) Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(left).padding(12.dp),
+                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                number()
+                Column(Modifier.weight(1f)) { Text("豆瓣评分",style=MaterialTheme.typography.titleSmall); label() }
+            }
+            bars(Modifier.fillMaxWidth())
+        } else Row(Modifier.height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.fillMaxHeight().weight(.36f).clip(RoundedCornerShape(24.dp)).background(left).padding(6.dp),
+                verticalArrangement=Arrangement.SpaceEvenly,horizontalAlignment=Alignment.CenterHorizontally) {
+                Text("豆瓣评分",style=MaterialTheme.typography.titleSmall)
+                number()
+                label()
+            }
+            bars(Modifier.weight(.64f))
         }
     }
 }

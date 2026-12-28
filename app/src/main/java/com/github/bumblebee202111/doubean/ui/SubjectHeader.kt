@@ -1,0 +1,176 @@
+package com.github.bumblebee202111.doubean.ui
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.*
+import coil3.compose.AsyncImage
+import com.github.bumblebee202111.doubean.data.*
+import kotlinx.coroutines.CancellationException
+
+private fun String.cleanPages()=if (toIntOrNull()!=null) "${this} 页" else this
+private fun List<String>.line()=filter(String::isNotBlank).distinct().joinToString(" · ")
+
+@Composable
+internal fun SubjectHeader(item:Title,info:Details?,tint:MutableState<Color?>,background:Color,
+    cover:@Composable (Title,Modifier)->Unit,zoom:()->Unit,versions:()->Unit) {
+    val colors=MaterialTheme.colorScheme
+    val book=item.section==Section.BOOK
+    val titleStyle=MaterialTheme.typography.headlineSmall.copy(fontWeight=FontWeight.Bold)
+    val poster:@Composable (Dp)->Unit = { size ->
+        CompositionLocalProvider(LocalPosterTint provides tint) {
+            cover(item,Modifier.width(size).aspectRatio(.70f).shadow(6.dp,RoundedCornerShape(12.dp))
+                .semantics { contentDescription="查看大图" }
+                .clickable(enabled=item.image!=null,onClickLabel="查看大图",onClick=zoom))
+        }
+    }
+    fun fact(name:String)=info?.fact(name).orEmpty()
+    val fallback=item.subtitle.ifBlank { item.note.takeUnless { it.startsWith("★") }.orEmpty() }
+    if (book) {
+        Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(background,colors.surface)))
+            .padding(horizontal=18.dp,vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(18.dp),
+            verticalAlignment=Alignment.CenterVertically) {
+            poster(116.dp)
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                Text(item.title,LocalTransition.current(item.page+"#title",Modifier),style=titleStyle)
+                val by=fact("作者")
+                val date=listOf(fact("出版时间"),fact("页数").cleanPages()).line()
+                if (by.isNotEmpty()) {
+                    Text(by,style=MaterialTheme.typography.bodyLarge,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    if (fact("出版社").isNotBlank()) Text(fact("出版社"),style=MaterialTheme.typography.bodyMedium,
+                        color=colors.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    if (date.isNotEmpty()) Text(date,style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
+                } else if (fallback.isNotEmpty()) Text(fallback,maxLines=4,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodyMedium)
+                if (by.isNotBlank() || info?.work!=null) FilledTonalButton(onClick=versions,
+                    contentPadding=PaddingValues(horizontal=14.dp,vertical=6.dp)) {
+                    Text("其他版本")
+                    Icon(Icons.Rounded.ChevronRight,null,Modifier.size(18.dp))
+                }
+            }
+        }
+    } else {
+        Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(background,colors.surface)))) {
+            val scene=info?.backdrop
+            if (scene!=null) AsyncImage(scene,null,Modifier.fillMaxWidth().height(246.dp),contentScale=ContentScale.Crop)
+            else if (item.image!=null) AsyncImage(item.image,null,Modifier.fillMaxWidth().height(246.dp).alpha(.30f),
+                contentScale=ContentScale.Crop,alignment=Alignment.TopCenter)
+            Box(Modifier.fillMaxWidth().height(246.dp).background(Brush.verticalGradient(
+                listOf(background.copy(alpha=.65f),background.copy(alpha=.22f),colors.surface))))
+            Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=10.dp),
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                poster(138.dp)
+                Text(item.title,LocalTransition.current(item.page+"#title",Modifier),style=titleStyle,
+                    textAlign=TextAlign.Center)
+                val details=listOf(fact("上映").take(4).takeIf { it.toIntOrNull()!=null } ?: item.year,
+                    fact("地区").replace(" / "," "),fact("类型").replace(" / "," "),
+                    fact("集数").let { if (it.toIntOrNull()!=null) "$it 集" else it }).line().ifBlank { fallback }
+                if (details.isNotBlank()) Text(details,style=MaterialTheme.typography.bodyMedium,
+                    color=colors.onSurfaceVariant,textAlign=TextAlign.Center,maxLines=3,overflow=TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DetailSwitch(selected:Int,choose:(Int)->Unit) {
+    val colors=MaterialTheme.colorScheme
+    BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+        .background(colors.secondaryContainer).selectableGroup()) {
+        val width=maxWidth/2
+        val x by animateDpAsState(if (selected==1) width else 0.dp,spring(.82f,650f),label="详情切换")
+        Box(Modifier.matchParentSize().offset(x=x).fillMaxWidth().wrapContentWidth(Alignment.Start)) {
+            Box(Modifier.width(width).fillMaxHeight().clip(RoundedCornerShape(28.dp)).background(colors.primary))
+        }
+        Row {
+            listOf("详情","评论").forEachIndexed { i,label ->
+                Box(Modifier.weight(1f).heightIn(min=48.dp).clip(RoundedCornerShape(28.dp))
+                    .selectable(selected==i,role=androidx.compose.ui.semantics.Role.Tab,onClick={choose(i)}),
+                    contentAlignment=Alignment.Center) {
+                    Text(label,style=MaterialTheme.typography.titleMedium,
+                        color=if (selected==i) colors.onPrimary else colors.onSecondaryContainer)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CompanionSheet(item:Title,info:Details,versions:Boolean,close:()->Unit,pick:(Title)->Unit) {
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var retry by remember { mutableIntStateOf(0) }
+    var official by remember { mutableStateOf(false) }
+    var matches by remember { mutableStateOf(emptyList<Title>()) }
+    LaunchedEffect(item,versions,retry) {
+        loading=true
+        error=null
+        try {
+            val result=Companions.load(item,info,versions)
+            official=result.first
+            matches=result.second
+        } catch (cancel:CancellationException) { throw cancel }
+          catch (e:Exception) { error=e.readMessage() }
+        finally { loading=false }
+    }
+    ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max=620.dp),
+            contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=24.dp),
+            verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            item {
+                Text(if (versions) "其他版本" else Companions.creator(item,info)+"的作品",
+                    style=MaterialTheme.typography.headlineSmall)
+                Text(when {
+                    loading -> "正在查找…"
+                    official -> "豆瓣同一作品下的其他版本"
+                    versions -> "按书名和作者匹配的候选版本，请核对出版社和译者"
+                    else -> "按豆瓣返回的署名匹配，可能包含同名作者或导演"
+                },style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (versions) item {
+                Surface(shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.secondaryContainer) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Text("当前版本 · "+item.title,style=MaterialTheme.typography.titleMedium)
+                        Text(listOf(info.fact("译者").takeIf { it.isNotEmpty() }?.plus(" 译").orEmpty(),
+                            info.fact("出版社"),info.fact("出版时间"),info.fact("页数").cleanPages(),
+                            info.fact("定价"),info.fact("ISBN")).line(),style=MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+            if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            else if (error!=null) item { TextButton(onClick={retry++}) { Text(error.orEmpty()+" · 重试") } }
+            else if (matches.isEmpty()) item { Text("当前未找到可核对的条目",Modifier.padding(vertical=14.dp)) }
+            items(matches,key={it.page}) { row ->
+                Surface(onClick={close();pick(row)},shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                        Poster(row,Modifier.width(62.dp).aspectRatio(.70f))
+                        Column(Modifier.weight(1f)) {
+                            Text(row.title,style=MaterialTheme.typography.titleMedium)
+                            Text(row.subtitle,style=MaterialTheme.typography.bodyMedium)
+                            if (row.score.isNotBlank()) Text("★ "+row.score,color=MaterialTheme.colorScheme.primary)
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward,null,Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
+}

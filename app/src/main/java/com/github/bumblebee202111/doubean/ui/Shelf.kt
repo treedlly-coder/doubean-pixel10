@@ -584,7 +584,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
             }) { Text(if (clearingImages) "正在清理…" else "清除图片缓存") }
             if (cacheMessage.isNotBlank()) Text(cacheMessage, style = MaterialTheme.typography.bodySmall)
             DisplayInfo()
-            Text("$appName  0.24.0", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
+            Text("$appName  0.25.0", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceVariant)
         }
     }

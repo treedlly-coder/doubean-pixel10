@@ -8,6 +8,23 @@ import org.junit.Test
 /** Opt-in public read test. Does not install the app or access any login state. */
 class PublicContract {
     @Test fun realSearchAndDistribution() = runBlocking {
+        for ((section,id) in listOf(Section.BOOK to "2567698",Section.MOVIE to "1292052",Section.TV to "1393859")) {
+            val type=section.name.lowercase()
+            val title=Title(id,"",null,"",section)
+            val info=DetailsSource.structured(Catalog.get("https://m.douban.com/rexxar/api/v2/$type/$id",
+                "https://m.douban.com/$type/"),title)
+            check(info.facts.isNotEmpty() && info.artwork.isNotEmpty() && info.score.isNotEmpty())
+            check(Companions.creator(title,info).isNotBlank())
+            if (section==Section.BOOK) check(info.contents.isNotBlank() && info.authorIntro.isNotBlank())
+            println("LIVE OK details $section facts="+info.facts.size+" backdrop="+(info.backdrop!=null))
+            delay(1000)
+            val comments=Comments.load(title,0)
+            val recent=Comments.filtered(comments.rows,0,true)
+            check(recent.isNotEmpty() && recent.zipWithNext().all { it.first.time>=it.second.time })
+            check((1..5).any { Comments.filtered(recent,it,false).isNotEmpty() })
+            println("LIVE OK comments $section rows="+recent.size)
+            delay(1000)
+        }
         for (year in Annual.years) {
             val tables=Annual.fetch(year)
             check(tables.size==5 && tables.all { it.prizes.size>=5 })

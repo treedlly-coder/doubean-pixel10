@@ -6,7 +6,7 @@ import org.json.JSONObject
 import java.io.IOException
 
 internal data class ShortComment(
-    val id: String, val author: String, val body: String, val date: String, val stars: Int, val votes: Int
+    val id: String, val author: String, val body: String, val date: String, val stars: Int, val votes: Int, val time:String="", val spoiler:Boolean=false
 )
 internal data class CommentPage(val rows: List<ShortComment>, val next: Int?)
 
@@ -18,8 +18,15 @@ internal object Comments {
         parse(Catalog.get(url, "https://m.douban.com/$kind/subject/${title.id}/"), start)
     }
 
+    fun filtered(rows:List<ShortComment>,stars:Int,recent:Boolean):List<ShortComment> {
+        val selected=if (stars==0) rows else rows.filter { it.stars==stars }
+        return if (recent) selected.sortedByDescending { it.time.ifBlank { it.date } } else selected
+    }
+
     fun parse(raw: String, start: Int): CommentPage {
         val data = JSONObject(raw)
+        if (data.optBoolean("banned",false) || data.field("banned") !in listOf("","false","0")) throw SiteCheck()
+        if (data.optInt("code",0)!=0) throw CatalogHttp(data.optInt("code"))
         val source = data.optJSONArray("interests") ?: throw IOException("Missing interests")
         if (data.optInt("start", start) != start) throw IOException("Unexpected offset")
         val rows = buildList {
@@ -37,7 +44,9 @@ internal object Comments {
                     else -> 0
                 }
                 add(ShortComment(id, row.optJSONObject("user")?.field("name").orEmpty().ifBlank { "豆瓣用户" },
-                    body, row.field("create_time").take(10), stars, row.optInt("vote_count",0).coerceAtLeast(0)))
+                    body, row.field("create_time").take(10), stars, row.optInt("vote_count",0).coerceAtLeast(0),
+                    row.field("create_time").take(19),row.optBoolean("is_spoiler") || row.optBoolean("spoiler") ||
+                        body.contains("剧透") || body.contains("剧洩") || body.contains("泄底")))
             }
         }.distinctBy { it.id }
         val end = start + source.length()

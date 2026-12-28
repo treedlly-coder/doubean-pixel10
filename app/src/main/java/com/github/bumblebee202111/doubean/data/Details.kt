@@ -9,14 +9,15 @@ import org.json.JSONException
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
 
-data class Review(val id: String, val heading: String, val author: String)
+data class Review(val id: String, val heading: String, val author: String, val spoiler:Boolean=false)
 data class Credit(val name: String, val role: String, val avatar: String?)
 data class Details(
     val score: String, val description: String, val facts: List<String>,
     val comments: List<String>, val reviews: List<Review>, val artwork: List<String> = emptyList(), val votes: Int = 0,
     val cast: List<Credit> = emptyList(),
     val distribution: List<Double> = emptyList(),
-    val authorIntro: String = "", val contents: String = "", val related: List<Title> = emptyList(), val retryAfter:Long = 0L, val mobileRestricted:Boolean = false
+    val authorIntro: String = "", val contents: String = "", val related: List<Title> = emptyList(), val retryAfter:Long = 0L, val mobileRestricted:Boolean = false,
+    val backdrop:String?=null, val work:String?=null
 )
 
 internal object DetailsSource {
@@ -71,7 +72,8 @@ internal object DetailsSource {
             contents = current.contents.ifBlank { web.contents },
             score = current.score.ifBlank { web.score },
             description = current.description.ifBlank { web.description },
-            facts = current.facts.ifEmpty { web.facts },
+            facts = mergeFacts(current.facts,web.facts), work=web.work,
+            backdrop=current.backdrop ?: web.backdrop,
             cast = current.cast.ifEmpty { web.cast },
             comments = web.comments, reviews = web.reviews, votes = current.votes.takeIf { it > 0 } ?: web.votes
         ) ?: web
@@ -105,6 +107,7 @@ internal object DetailsSource {
                 line("出版时间", "pubdate", "pub_date")
                 line("页数", "pages")
                 line("定价", "price")
+                line("装帧","binding")
                 line("ISBN", "isbn", "isbn13")
             } else {
                 line("导演", "directors")
@@ -114,6 +117,7 @@ internal object DetailsSource {
                 line("语言", "languages")
                 line("上映", "pubdate", "release_date", "year")
                 line("片长", "durations")
+                line("又名","aka")
                 if (item.section == Section.TV) line("集数", "episodes_count")
             }
             if (isEmpty()) line("资料", "card_subtitle")
@@ -133,7 +137,9 @@ internal object DetailsSource {
             }
         }.distinct()
         return Details(score, description, facts, emptyList(), emptyList(), Catalog.artwork(row), row.votes(), cast,
-            authorIntro = row.field("author_intro"), contents = row.field("catalog"))
+            authorIntro = row.field("author_intro"), contents = row.field("catalog"),
+            backdrop = if (item.section==Section.BOOK) null else
+                row.optJSONArray("trailers")?.optJSONObject(0)?.field("cover_url")?.let(::stillUrl))
     }
 
     fun parse(html: String, item: Title): Details {
@@ -152,11 +158,12 @@ internal object DetailsSource {
         val votes = doc.selectFirst("[property=v:votes], .rating_people span")?.text()?.filter { it.isDigit() }?.toIntOrNull() ?: 0
         val comments = doc.select(".comment-item .short, .comment-item .comment-content")
             .map { it.text().trim() }.filter { it.isNotEmpty() }.distinct().take(8)
-        val reviewPath = Regex("""^https://${item.section.site}\.douban\.com/review/(\d{1,16})/?""")
+        val reviewPath = Regex("""^https://${item.section.site}\.douban\.com/review/(\d{1,16})/?(?:[?#].*)?$""")
         val reviews = doc.select(".review-item").mapNotNull { box ->
             val link = box.selectFirst("h2 a[href]") ?: return@mapNotNull null
             val id = reviewPath.find(link.absUrl("href"))?.groupValues?.get(1) ?: return@mapNotNull null
-            Review(id, link.text(), box.selectFirst(".name")?.text().orEmpty())
+            Review(id, link.text(), box.selectFirst(".name")?.text().orEmpty(),
+                box.select(".spoiler,.spoiler-tip").isNotEmpty() || box.text().contains("这篇影评可能有剧透"))
         }.distinctBy { it.id }.take(10)
         val cast = doc.select("#celebrities .celebrity").take(12).mapNotNull { box ->
             val name = box.selectFirst(".name")?.text()?.trim().orEmpty()
@@ -181,6 +188,12 @@ internal object DetailsSource {
         }.distinctBy { it.id }.take(10)
         return Details(score, description, facts, comments, reviews, votes = votes, cast = cast,
             distribution = Distribution.html(doc), related = related,
+            work = if (item.section==Section.BOOK) doc.select("a[href*=/works/]").firstNotNullOfOrNull {
+                Regex("""https://book[.]douban[.]com/works/([0-9]{1,16})/?(?:[?#].*)?""")
+                    .matchEntire(it.absUrl("href"))?.groupValues?.get(1)
+            } else null,
+            backdrop = if (item.section==Section.BOOK) null else doc.select("#related-pic img[src]")
+                .firstNotNullOfOrNull { stillUrl(it.absUrl("src")) },
             authorIntro = doc.selectFirst("#author-intro .intro, #author-intro")?.wholeText()?.trim().orEmpty(),
             contents = doc.selectFirst("#dir_${item.id}_full, #dir_${item.id}_short")?.wholeText()?.trim().orEmpty())
     }
