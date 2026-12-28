@@ -30,7 +30,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.github.bumblebee202111.doubean.data.*
 import com.github.bumblebee202111.doubean.feature.login.*
 import kotlinx.coroutines.CancellationException
@@ -49,11 +48,20 @@ fun Shelf() {
     var selected by remember { mutableStateOf<Title?>(null) }
     val details = remember { linkedMapOf<String, Details>() }
     var page by remember { mutableStateOf<Page?>(null) }
-    var account by remember { mutableStateOf(AccountState.UNKNOWN) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("account_state", 0) }
+    var account by remember {
+        mutableStateOf(if (prefs.getBoolean("verified", false)) AccountState.ACTIVE else AccountState.UNKNOWN)
+    }
+    val updateAccount: (AccountState) -> Unit = { state ->
+        if (state != AccountState.UNKNOWN) {
+            account = state
+            prefs.edit().putBoolean("verified", state == AccountState.ACTIVE).apply()
+        }
+    }
     val view = LocalView.current
     val open: (Page) -> Unit = { next ->
         if (WebPolicy.parse(next.url) != null) {
-            if (next.verify) account = AccountState.UNKNOWN
             page = next
         }
     }
@@ -80,7 +88,7 @@ fun Shelf() {
                 }
                 if (item != null) {
                     DetailsScreen(item, details, page == null && selected == item, open,
-                        back = { selected = null }) { modifier -> cover(item, modifier) }
+                        back = { selected = null }, cover = cover)
                 } else {
                     Scaffold(bottomBar = {
                         NavigationBar {
@@ -97,7 +105,7 @@ fun Shelf() {
                     }) { padding ->
                         Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
                             if (tab == 2) {
-                                AccountPanel(account, open) { account = AccountState.SIGNED_OUT }
+                                AccountPanel(account, open) { updateAccount(AccountState.SIGNED_OUT) }
                             } else {
                                 val search = tab == 1
                                 if (search) {
@@ -148,7 +156,7 @@ fun Shelf() {
         }
         page?.let { showing ->
             Surface(Modifier.fillMaxSize()) {
-                AccountPage(showing, { account = it }, { page = null })
+                AccountPage(showing, updateAccount, { page = null })
             }
         }
     }
@@ -160,7 +168,7 @@ private fun Poster(row: Title, modifier: Modifier) {
         contentAlignment = Alignment.Center) {
         Icon(if (row.section == Section.BOOK) Icons.Rounded.MenuBook else Icons.Rounded.Movie, null,
             tint = MaterialTheme.colorScheme.outline)
-        AsyncImage(model = row.image, contentDescription = null,
+        Artwork(row, contentDescription = null,
             modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }
@@ -249,7 +257,7 @@ private fun AccountPanel(account: AccountState, open: (Page) -> Unit, onCleared:
                     AccountState.SIGNED_OUT -> "尚未登录"
                     AccountState.ACTIVE -> "上次核验已登录"
                 }, style = MaterialTheme.typography.titleLarge)
-                Text("登录和手机验证由豆瓣网页处理。已有登录记录时，点「核验登录」可检查当前会话。", style = MaterialTheme.typography.bodyMedium)
+                Text("已完成验证？点「核验登录」或直接打开「我的影视」。上次结果仅供参考，以豆瓣当前页面为准。", style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(enabled = !clearing, onClick = { open(Page("登录豆瓣", WebPolicy.LOGIN, true)) }) { Text("去登录") }
                     FilledTonalButton(enabled = !clearing, onClick = { open(Page("核验登录", WebPolicy.HOME, true)) }) { Text("核验登录") }
@@ -270,7 +278,7 @@ private fun AccountPanel(account: AccountState, open: (Page) -> Unit, onCleared:
         }
         TextButton(enabled = !clearing, onClick = { confirm = true }) { Text("清除本机网页登录状态") }
         DisplayInfo()
-        Text("Doubean  0.20.0", style = MaterialTheme.typography.labelMedium,
+        Text("Doubean  0.20.1", style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },

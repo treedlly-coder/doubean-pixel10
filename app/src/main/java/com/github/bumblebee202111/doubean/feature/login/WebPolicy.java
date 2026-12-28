@@ -7,8 +7,8 @@ import java.util.Set;
 /** Only fixed, first-party sites can take the top frame. Never accept an external login return URL. */
 public final class WebPolicy {
     private WebPolicy() {}
-    public static final String HOME = "https://book.douban.com/latest";
-    public static final String LOGIN = "https://accounts.douban.com/passport/login?source=book&redir=https%3A%2F%2Fbook.douban.com%2Flatest";
+    public static final String HOME = "https://movie.douban.com/mine/";
+    public static final String LOGIN = "https://accounts.douban.com/passport/login?source=movie&redir=https%3A%2F%2Fmovie.douban.com%2Fmine%2F";
     private static final Set<String> SITES = Set.of("douban.com", "www.douban.com", "movie.douban.com",
         "book.douban.com", "m.douban.com", "accounts.douban.com", "search.douban.com", "sec.douban.com");
     private static final Set<String> HIDDEN = Set.of("group", "groups", "music", "status", "statuses", "subject_feed");
@@ -34,11 +34,11 @@ public final class WebPolicy {
         URI uri = parse(url);
         if (uri == null) return false;
         String path = uri.getRawPath();
-        if ("book.douban.com".equals(uri.getHost())) {
-            return path.equals("/latest") || path.equals("/latest/") || path.equals("/");
-        }
-        return ("www.douban.com".equals(uri.getHost()) || "movie.douban.com".equals(uri.getHost()))
-            && path.equals("/");
+        if (!Set.of("www.douban.com","book.douban.com","movie.douban.com").contains(uri.getHost())) return false;
+        return path.equals("/") || path.equals("/latest") || path.equals("/latest/")
+            || path.equals("/mine") || path.equals("/mine/")
+            || path.matches("/people/[A-Za-z0-9_.-]+(/(collect|wish|do|doulists))?/?")
+            || path.matches("/subject/[0-9]+/?");
     }
 
     public static AccountState verdict(String url, String marker) {
@@ -48,18 +48,35 @@ public final class WebPolicy {
         return AccountState.UNKNOWN;
     }
 
-    // Only a tri-state flag from the navigation area. No credentials, cookies or DOM text.
+    // A public profile URL alone never proves identity. Inspect only site navigation.
     public static final String PROOF = """
-        (function(){
-          const ok = location.origin === 'https://book.douban.com'
-            ? ['/','/latest','/latest/'].includes(location.pathname)
-            : ['https://www.douban.com','https://movie.douban.com'].includes(location.origin)
-              && location.pathname === '/';
-          if (!ok) return -1;
+        (function(check){
+          if (!['https://book.douban.com','https://www.douban.com','https://movie.douban.com'].includes(location.origin)) return -1;
+          const path = location.pathname;
+          if (!['/','/latest','/latest/','/mine','/mine/'].includes(path)
+            && !/^[/]people[/][A-Za-z0-9_.-]+([/](collect|wish|do|doulists))?[/]?$/.test(path)
+            && !/^[/]subject[/][0-9]+[/]?$/.test(path)) return -1;
           const nav = document.querySelector('#db-global-nav, .global-nav');
-          const yes = nav && nav.querySelector('a[href*="/accounts/logout"],a[href*="/passport/logout"]');
-          const no = document.querySelector('a[href*="accounts.douban.com/passport/login"],iframe[src*="/passport/login"]');
-          return yes && no ? -1 : yes ? 1 : no ? 0 : -1;
-        })()
+          // Fallback only for an explicit check, in this site's own web session.
+          // Read only whether /mine/ resolved to a profile on the same origin.
+          function checkMine() {
+            if (!check || location.origin !== 'https://movie.douban.com') return -1;
+            if (window.__doubeanResult === undefined) {
+              window.__doubeanResult = -1;
+              fetch('/mine/', {mode:'same-origin', credentials:'same-origin', cache:'no-store'})
+                .then(r => {
+                  const final = new URL(r.url);
+                  if (r.ok && r.redirected && final.origin === location.origin &&
+                      /^[/]people[/][A-Za-z0-9_.-]+[/]?$/.test(final.pathname)) window.__doubeanResult = 1;
+                }).catch(() => {});
+            }
+            return window.__doubeanResult === 1 ? 1 : -1;
+          }
+          if (!nav) return checkMine();
+          const yes = nav.querySelector('a[href*="/accounts/logout"],a[href*="/passport/logout"],a[href*="/passport/exit"],.nav-user-account .bn-more,.nav-user-account a[href*="/accounts/"],.nav-user-account a[href*="/people/"]');
+          const no = nav.querySelector('a[href*="/passport/login"],a[href*="/accounts/login"],a.nav-login');
+          return yes && no ? -1 : yes ? 1 : no ? 0 : checkMine();
+        })(false)
         """;
+    public static final String VERIFY = PROOF.replace("})(false)", "})(true)");
 }

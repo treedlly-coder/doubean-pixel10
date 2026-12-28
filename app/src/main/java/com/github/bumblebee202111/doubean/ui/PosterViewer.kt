@@ -46,7 +46,7 @@ internal fun PosterViewer(item: Title, close: () -> Unit) {
                 shift = Offset((shift.x + pan.x).coerceIn(-dx, dx), (shift.y + pan.y).coerceIn(-dy, dy))
             }
         }) {
-        AsyncImage(model = item.image, contentDescription = item.title,
+        Artwork(item, contentDescription = item.title,
             contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -56,5 +56,18 @@ internal fun PosterViewer(item: Title, close: () -> Unit) {
         IconButton(onClick = close, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
             Icon(Icons.Rounded.Close, "关闭大图", tint = Color.White)
         }
+    }
+}
+
+@Composable
+internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifier, contentScale: ContentScale) {
+    val sources = remember(item) { item.posters }
+    var index by remember(sources) { mutableIntStateOf(0) }
+    val url = sources.getOrNull(index) ?: return
+    key(url) {
+        AsyncImage(model = url, contentDescription = contentDescription, modifier = modifier,
+            contentScale = contentScale, onError = {
+                if (sources.getOrNull(index) == url) index++
+            })
     }
 }

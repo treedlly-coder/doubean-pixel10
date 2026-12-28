@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Call
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -33,9 +34,16 @@ enum class Section(val title: String, val label: String, val site: String, val l
 }
 
 private fun encode(q: String): String = URLEncoder.encode(q, "UTF-8")
-data class Title(val id: String, val title: String, val image: String?, val note: String, val section: Section) {
+data class Title(val id: String, val title: String, val image: String?, val note: String, val section: Section,
+                 val subtitle: String = "", val alternatives: List<String> = emptyList()) {
+    val posters get() = (listOfNotNull(image) + alternatives).distinct()
     val page get() = "https://${section.site}.douban.com/subject/$id/"
 }
+
+internal class CatalogHttp(val status: Int) : IOException("HTTP $status")
+internal class SiteCheck : IOException("Verification required")
+
+internal fun JSONObject.field(key: String): String = (opt(key) as? String)?.trim().orEmpty()
 
 object Catalog {
     private val client by lazy {
@@ -44,14 +52,16 @@ object Catalog {
 
     internal suspend fun get(url: String, referer: String): String =
         suspendCancellableCoroutine { result ->
-            val call = client.newCall(Request.Builder().url(url).header("Referer", referer).build())
+            val call = client.newCall(Request.Builder().url(url).header("Referer", referer)
+                .header("User-Agent", "Doubean/0.20.1 (Android; public catalog)").build())
             result.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) { result.resumeWithException(e) }
                 override fun onResponse(call: Call, response: Response) {
                     try {
                         val body = response.use {
-                            if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
+                            if (!it.isSuccessful) throw CatalogHttp(it.code)
+                            if (it.request.url.host in setOf("sec.douban.com","accounts.douban.com")) throw SiteCheck()
                             it.body.string()
                         }
                         result.resume(body)
@@ -77,7 +87,21 @@ object Catalog {
 
     private val idFormat = Regex("[0-9]{1,16}")
     private fun validId(id: String) = idFormat.matches(id)
-    private fun image(url: String?) = url?.takeIf { it.startsWith("https://") }
+    private fun image(url: String?): String? {
+        val raw = url?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        val parsed = (if (raw.startsWith("//")) "https:$raw" else raw).toHttpUrlOrNull() ?: return null
+        if (parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) return null
+        if (parsed.isHttps) return parsed.toString()
+        if (!parsed.host.endsWith(".doubanio.com") && !parsed.host.endsWith(".douban.com")) return null
+        return parsed.newBuilder().scheme("https").port(443).build().toString()
+    }
+
+    internal fun artwork(row: JSONObject): List<String> {
+        val pic = row.optJSONObject("pic")
+        return listOf(row.optJSONObject("cover")?.field("url"), pic?.field("normal"),
+            row.field("cover_url"), row.field("cover"), row.field("img"), pic?.field("large"),
+            pic?.field("small"), row.field("pic")).mapNotNull(::image).distinct()
+    }
 
     internal fun films(section: Section, raw: String): List<Title> = buildList {
         val array = JSONObject(raw).getJSONArray("subject_collection_items")
@@ -87,10 +111,12 @@ object Catalog {
             val name = row.optString("title")
             if (!validId(id) || name.isBlank()) continue
             val score = row.optJSONObject("rating")?.optDouble("value", 0.0) ?: 0.0
-            val pic = row.optJSONObject("pic")
-            val cover = row.optJSONObject("cover")?.optString("url")
-            add(Title(id, name, image(pic?.optString("normal")) ?: image(cover) ?: image(pic?.optString("large")),
-                if (score > 0) "★ $score" else row.optString("year").takeUnless { it == "null" }.orEmpty(), section))
+            val urls = artwork(row)
+            val extra = listOf(row.field("card_subtitle"), row.field("info"), row.field("description"))
+                .filter(String::isNotEmpty).distinct().take(2).joinToString("\n")
+            add(Title(id, name, urls.firstOrNull(),
+                if (score > 0) "★ $score" else row.optString("year").takeUnless { it == "null" }.orEmpty(),
+                section, extra, urls.drop(1)))
         }
     }
 
@@ -122,7 +148,7 @@ object Catalog {
             if (title.isBlank()) continue
             val info = box.selectFirst(".color-lightgray, .pub, .subject-abstract")?.text().orEmpty()
             add(Title(id, title, image(img?.absUrl("data-original")) ?: image(img?.absUrl("src")),
-                info.substringBefore('/').trim(), Section.BOOK))
+                info.substringBefore('/').trim(), Section.BOOK, info))
         }
     }
 }

@@ -23,12 +23,12 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun DetailsScreen(
     subject: Title, details: MutableMap<String, Details>, visible: Boolean,
-    open: (Page) -> Unit, back: () -> Unit, cover: @Composable (Modifier) -> Unit
+    open: (Page) -> Unit, back: () -> Unit, cover: @Composable (Title, Modifier) -> Unit
 ) {
     var zoom by remember(subject) { mutableStateOf(false) }
     var review by remember(subject) { mutableStateOf<Review?>(null) }
     var result by remember(subject) { mutableStateOf(details[subject.page]) }
-    var problem by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
     val list = rememberLazyListState()
     val view = LocalView.current
@@ -49,15 +49,26 @@ internal fun DetailsScreen(
     }
     LaunchedEffect(subject, retry) {
         if (result != null) return@LaunchedEffect
-        problem = false
+        problem = null
         try {
-            val detail = DetailsSource.load(subject)
+            val detail = DetailsSource.load(subject) { result = it }
             if (details.size >= 12) details.remove(details.keys.first())
             details[subject.page] = detail
             result = detail
         } catch (cancel: CancellationException) {
             throw cancel
-        } catch (_: Exception) { problem = true }
+        } catch (e: Exception) {
+            problem = when (e) {
+                is SiteCheck -> "豆瓣返回了验证页。可打开原页完成验证并查看。"
+                is CatalogHttp -> "豆瓣暂未提供详情（HTTP ${e.status}）。"
+                is java.net.UnknownHostException, is java.net.SocketTimeoutException -> "网络连接失败，请稍后重试。"
+                else -> "未取得完整资料，可重试或在豆瓣原页查看。"
+            }
+        }
+    }
+    val displayed = remember(subject, result?.artwork) {
+        val urls = (result?.artwork.orEmpty() + subject.posters).distinct()
+        subject.copy(image = urls.firstOrNull(), alternatives = urls.drop(1))
     }
     Surface(Modifier.fillMaxSize().graphicsLayer { scaleX = scale.value; scaleY = scale.value }) {
         Column(Modifier.safeDrawingPadding()) {
@@ -77,8 +88,8 @@ internal fun DetailsScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        cover(Modifier.fillMaxWidth(.35f).aspectRatio(.70f)
-                            .clickable(enabled = subject.image != null, onClickLabel = "查看大图") { zoom = true })
+                        cover(displayed, Modifier.fillMaxWidth(.35f).aspectRatio(.70f)
+                            .clickable(enabled = displayed.image != null, onClickLabel = "查看大图") { zoom = true })
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(subject.title, style = MaterialTheme.typography.headlineSmall)
                             val score = result?.score.orEmpty()
@@ -90,8 +101,12 @@ internal fun DetailsScreen(
                 }
                 val data = result
                 if (data == null) item {
-                    if (problem) {
-                        Text("暂时无法加载详情，仍可在豆瓣原页查看。")
+                    if (subject.subtitle.isNotBlank()) {
+                        Text(subject.subtitle, style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(14.dp))
+                    }
+                    if (problem != null) {
+                        Text(problem.orEmpty())
                         Row {
                             TextButton(onClick = { retry++ }) { Text("重试") }
                             TextButton(onClick = { open(Page(subject.title, subject.page)) }) { Text("打开原页") }
@@ -109,6 +124,9 @@ internal fun DetailsScreen(
                                 style = MaterialTheme.typography.bodyMedium)
                         }
                     }
+                    if (data.comments.isEmpty() && data.reviews.isEmpty()) item {
+                        TextButton(onClick = { open(Page(subject.title, subject.page)) }) { Text("在豆瓣查看评论") }
+                    }
                     if (data.comments.isNotEmpty()) item { Text("短评", style = MaterialTheme.typography.titleLarge) }
                     items(data.comments) { note ->
                         Text(note)
@@ -124,7 +142,7 @@ internal fun DetailsScreen(
             }
         }
     }
-    if (zoom) PosterViewer(subject) { zoom = false }
+    if (zoom) PosterViewer(displayed) { zoom = false }
 }
 
 @Composable

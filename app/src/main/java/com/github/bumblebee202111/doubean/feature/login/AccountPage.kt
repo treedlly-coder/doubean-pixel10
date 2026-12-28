@@ -6,6 +6,10 @@ import android.view.HapticFeedbackConstants
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import kotlinx.coroutines.withContext
 import android.webkit.*
 import androidx.activity.compose.BackHandler
@@ -61,6 +65,7 @@ fun AccountPage(
             webViewClient = object : WebViewClient() {
                 private var generation = 0
                 private var failed = false
+                private var check: Job? = null
                 override fun shouldOverrideUrlLoading(v: WebView, req: WebResourceRequest): Boolean {
                     if (!req.isForMainFrame) return req.url.scheme != "https" && req.url.scheme != "about"
                     if (WebPolicy.parse(req.url.toString()) != null) return false
@@ -69,6 +74,7 @@ fun AccountPage(
                 }
 
                 override fun onPageStarted(v: WebView, url: String, icon: Bitmap?) {
+                    check?.cancel()
                     generation++
                     failed = false
                     val destination = WebPolicy.parse(url)
@@ -107,34 +113,55 @@ fun AccountPage(
                     if (v.url != url || !v.isAttachedToWindow) return
                     busy = false
                     history = v.canGoBack()
-                    if (failed || !page.verify || !WebPolicy.proofPage(url)) return
+                    if (failed) return
+                    if (!WebPolicy.proofPage(url)) {
+                        if (page.verify && host == "sec.douban.com")
+                            notice = "请先完成豆瓣安全验证，返回后再核验登录。"
+                        else if (page.verify && host == "m.douban.com")
+                            notice = "已进入豆瓣移动页。完成验证后请点「核验登录」。"
+                        return
+                    }
                     val step = generation
-                    v.evaluateJavascript(WebPolicy.PROOF) { mark ->
-                        if (step != generation || !v.isAttachedToWindow || v.url != url || failed)
-                            return@evaluateJavascript
-                        val state = WebPolicy.verdict(url, mark)
-                        if (state != AccountState.ACTIVE) currentResult(state)
-                        when (state) {
-                            AccountState.ACTIVE -> {
-                                val manager = CookieManager.getInstance()
-                                scope.launch {
-                                    try {
-                                        withContext(Dispatchers.IO) { manager.flush() }
-                                    } catch (cancel: CancellationException) {
-                                        throw cancel
-                                    } catch (_: RuntimeException) {
-                                        notice = "无法确认会话已保存，请稍后再试。"
-                                        return@launch
-                                    }
-                                    if (step == generation && v.isAttachedToWindow && v.url == url && !failed) {
-                                        currentResult(AccountState.ACTIVE)
-                                        v.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                                        currentClose()
-                                    }
+                    fun valid() = step == generation && v.isAttachedToWindow && v.url == url && !failed
+                    check?.cancel()
+                    check = scope.launch {
+                        var state = AccountState.UNKNOWN
+                        var guests = 0
+                        for (pause in listOf(0L, 350L, 750L, 1400L, 2400L)) {
+                            delay(pause)
+                            if (!valid()) return@launch
+                            val marker = suspendCancellableCoroutine<String?> { pending ->
+                                v.evaluateJavascript(if (page.verify) WebPolicy.VERIFY else WebPolicy.PROOF) {
+                                    if (pending.isActive) pending.resume(it)
                                 }
                             }
-                            AccountState.SIGNED_OUT -> notice = "豆瓣仍显示未登录，请完成登录后再核验。"
-                            AccountState.UNKNOWN -> notice = "未能确认账号状态，可稍后重新核验。"
+                            if (!valid()) return@launch
+                            state = WebPolicy.verdict(url, marker)
+                            if (state == AccountState.ACTIVE) break
+                            guests = if (state == AccountState.SIGNED_OUT) guests + 1 else 0
+                        }
+                        if (!valid()) return@launch
+                        if (state == AccountState.ACTIVE) {
+                            val manager = CookieManager.getInstance()
+                            try {
+                                withContext(Dispatchers.IO) { manager.flush() }
+                            } catch (cancel: CancellationException) {
+                                throw cancel
+                            } catch (_: RuntimeException) {
+                                notice = "会话暂时无法保存，请重新核验。"
+                                return@launch
+                            }
+                            if (!valid()) return@launch
+                            currentResult(AccountState.ACTIVE)
+                            if (page.verify) {
+                                v.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                currentClose()
+                            }
+                        } else if (guests >= 2) {
+                            currentResult(AccountState.SIGNED_OUT)
+                            if (page.verify) notice = "豆瓣仍显示登录入口，请在本应用内完成登录。"
+                        } else if (page.verify) {
+                            notice = "未能确认账号状态。可直接查看「我的影视」，无需重复输入验证码。"
                         }
                     }
                 }
@@ -156,7 +183,7 @@ fun AccountPage(
                 Icon(Icons.Rounded.Refresh, "重新打开")
             }
             if (page.verify) {
-                TextButton(onClick = { view.loadUrl(WebPolicy.HOME) }) { Text("核验登录") }
+                TextButton(enabled = !busy, onClick = { view.loadUrl(WebPolicy.HOME) }) { Text("核验登录") }
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())

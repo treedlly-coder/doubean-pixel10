@@ -3,17 +3,93 @@ package com.github.bumblebee202111.doubean.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
+import org.json.JSONObject
+import org.json.JSONArray
+import org.json.JSONException
+import kotlinx.coroutines.CancellationException
 import java.io.IOException
 
 data class Review(val id: String, val heading: String, val author: String)
 data class Details(
     val score: String, val description: String, val facts: List<String>,
-    val comments: List<String>, val reviews: List<Review>
+    val comments: List<String>, val reviews: List<Review>, val artwork: List<String> = emptyList()
 )
 
 internal object DetailsSource {
-    suspend fun load(item: Title) = withContext(Dispatchers.IO) {
-        parse(Catalog.get(item.page, "https://${item.section.site}.douban.com/"), item)
+    suspend fun load(item: Title, partial: (Details) -> Unit): Details {
+        val type = item.section.name.lowercase()
+        val url = "https://m.douban.com/rexxar/api/v2/$type/${item.id}"
+        val mobile = try {
+            withContext(Dispatchers.IO) {
+                structured(Catalog.get(url, "https://m.douban.com/$type/"), item)
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (e: Exception) {
+            if (e is CatalogHttp && e.status == 429) throw e
+            null
+        }
+        if (mobile != null) partial(mobile)
+        // The desktop page may have additional reviews, but never discard working mobile data.
+        val web = try {
+            withContext(Dispatchers.IO) {
+                parse(Catalog.get(item.page, "https://${item.section.site}.douban.com/"), item)
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (e: Exception) {
+            return mobile ?: throw e
+        }
+        return mobile?.copy(
+            score = mobile.score.ifBlank { web.score },
+            description = mobile.description.ifBlank { web.description },
+            facts = mobile.facts.ifEmpty { web.facts },
+            comments = web.comments, reviews = web.reviews
+        ) ?: web
+    }
+
+    fun structured(raw: String, item: Title): Details {
+        val row = try { JSONObject(raw) } catch (e: JSONException) { throw IOException("Not JSON", e) }
+        if (row.optString("id") != item.id) throw IOException("Wrong subject")
+        fun value(key: String): String {
+            val field = row.opt(key)
+            if (field is JSONArray) return (0 until minOf(10, field.length())).mapNotNull { i ->
+                when (val part = field.opt(i)) {
+                    is JSONObject -> part.field("name")
+                    is String -> part.trim()
+                    else -> null
+                }
+            }.filter(String::isNotEmpty).distinct().joinToString(" / ")
+            if (field is Number) return field.toString()
+            return row.field(key)
+        }
+        val description = row.field("intro").ifBlank { row.field("summary") }
+        val score = row.optJSONObject("rating")?.optDouble("value", 0.0)?.takeIf { it > 0 }?.toString().orEmpty()
+        val facts = buildList {
+            fun line(label: String, vararg keys: String) {
+                keys.firstNotNullOfOrNull { value(it).takeIf(String::isNotBlank) }?.let { add("$label  $it") }
+            }
+            if (item.section == Section.BOOK) {
+                line("作者", "author", "authors")
+                line("译者", "translator", "translators")
+                line("出版社", "press", "publisher")
+                line("出版时间", "pubdate", "pub_date")
+                line("页数", "pages")
+                line("ISBN", "isbn", "isbn13")
+            } else {
+                line("导演", "directors")
+                line("主演", "actors")
+                line("类型", "genres")
+                line("地区", "countries")
+                line("语言", "languages")
+                line("上映", "pubdate", "release_date", "year")
+                line("片长", "durations")
+                if (item.section == Section.TV) line("集数", "episodes_count")
+            }
+            if (isEmpty()) line("资料", "card_subtitle")
+        }
+        if (description.isBlank() && facts.isEmpty()) throw IOException("Incomplete subject")
+        return Details(score, description, facts, emptyList(), emptyList(), Catalog.artwork(row))
     }
 
     fun parse(html: String, item: Title): Details {

@@ -58,4 +58,41 @@ class CatalogTest {
     fun loginWallIsNotADetail() {
         DetailsSource.parse("<form>登录</form>", Title("12", "示例", null, "", Section.MOVIE))
     }
+
+    @Test fun posterAndSubtitleSurvivePartialFeed() {
+        val subject = Catalog.films(Section.MOVIE, """{"subject_collection_items":[{
+            "id":"101","title":"甲","card_subtitle":"2026 / 科幻",
+            "cover":{"url":"http://img9.doubanio.com/view/photo/a.jpg"},
+            "pic":{"normal":"//img9.doubanio.com/view/photo/a.jpg","large":"https://img2.doubanio.com/b.jpg"}
+        }]}""").single()
+        assertEquals("2026 / 科幻", subject.subtitle)
+        assertEquals(listOf("https://img9.doubanio.com/view/photo/a.jpg", "https://img2.doubanio.com/b.jpg"), subject.posters)
+    }
+    @Test fun movieFromMobile() {
+        val data = DetailsSource.structured("""{"id":"7","rating":{"value":5.7},"intro":"简介",
+            "directors":[{"name":"甲"}],"genres":["动作","科幻"],"actors":[{"name":"乙"}],
+            "cover_url":"https://img1.doubanio.com/a.jpg"}""", Title("7","甲",null,"",Section.MOVIE))
+        assertEquals("5.7",data.score)
+        assertEquals("简介",data.description)
+        assertEquals(3,data.facts.size)
+        assertEquals(1,data.artwork.size)
+    }
+    @Test fun tvFromMobile() {
+        val data = DetailsSource.structured("""{"id":8,"intro":null,"episodes_count":12}""",
+            Title("8","乙",null,"",Section.TV))
+        assertTrue(data.description.isBlank())
+        assertEquals("集数  12",data.facts.single())
+    }
+    @Test fun bookFromMobile() {
+        val data = DetailsSource.structured("""{"id":"9","author":["甲","乙"],"press":["出版社"],"pages":"45"}""",
+            Title("9","丙",null,"",Section.BOOK))
+        assertEquals("作者  甲 / 乙",data.facts.first())
+        assertEquals(3,data.facts.size)
+    }
+    @Test(expected = IOException::class) fun rejectWrongSubject() {
+        DetailsSource.structured("""{"id":"5","intro":"其他影片"}""",Title("8","乙",null,"",Section.TV))
+    }
+    @Test(expected = IOException::class) fun challengeIsNotMobileData() {
+        DetailsSource.structured("<html>验证</html>",Title("8","乙",null,"",Section.MOVIE))
+    }
 }

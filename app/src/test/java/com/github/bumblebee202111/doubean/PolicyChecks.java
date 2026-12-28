@@ -28,9 +28,13 @@ public class PolicyChecks {
         check(WebPolicy.verdict(WebPolicy.HOME, "-1") == AccountState.UNKNOWN);
         check(WebPolicy.verdict(WebPolicy.HOME, null) == AccountState.UNKNOWN);
         check(WebPolicy.verdict(WebPolicy.LOGIN, "1") == AccountState.UNKNOWN);
-        check(WebPolicy.verdict("https://www.douban.com/people/123/", "1") == AccountState.UNKNOWN);
+        check(WebPolicy.verdict("https://www.douban.com/people/123/", "-1") == AccountState.UNKNOWN);
         check(WebPolicy.verdict("https://www.douban.com/?success=true", null) == AccountState.UNKNOWN);
         check(WebPolicy.verdict("https://movie.douban.com/", "1") == AccountState.ACTIVE);
+        check(WebPolicy.verdict("https://movie.douban.com/people/abc_123/", "1") == AccountState.ACTIVE);
+        check(WebPolicy.verdict("https://movie.douban.com/people/abc_123/", null) == AccountState.UNKNOWN);
+        check(WebPolicy.verdict("https://sec.douban.com/a", "1") == AccountState.UNKNOWN);
+        check(WebPolicy.verdict("https://book.douban.com/subject/99/", "1") == AccountState.ACTIVE);
         System.out.println(count + " checks passed");
     }
 }
