@@ -17,6 +17,9 @@ internal data class SearchFeed(val rows: List<Title> = emptyList(), val next: In
             limited = batch.limited || stalled >= 2, repeats = stalled, term = batch.term ?: term)
     }
 }
+internal fun Exception.accessLimited() = this is SiteCheck ||
+    this is CatalogHttp && (status == 403 || status == 429)
+
 internal fun Exception.readMessage() = when (this) {
     is SiteCheck -> "豆瓣需要验证，可在「我的」检查登录"
     is CatalogHttp -> when (status) {
@@ -38,10 +41,12 @@ internal object SubjectSearch {
         runCatching { Transliterator.getInstance("Traditional-Simplified") }.getOrNull()
     }
 
+    private val isbnPrefix = Regex("""(?i)^ISBN(?:-1[03])?\s*:?\s*""")
+    private val delimiters = Regex("[ ‐‑–—-]")
     fun normalize(raw: String): String {
         val text = Normalizer.normalize(raw, Normalizer.Form.NFKC).trim().trim('《','》','“','”','"')
             .replace(spaces," ").trim()
-        val digits = text.replace(Regex("(?i)^ISBN(?:-1[03])?\\s*:?\\s*"),"").replace(Regex("[ ‐‑–—-]"),"")
+        val digits = text.replace(isbnPrefix,"").replace(delimiters,"")
         return if (digits.matches(isbn)) digits.uppercase() else text
     }
 
@@ -56,10 +61,8 @@ internal object SubjectSearch {
     // advance by all returned entries including collection charts and duplicates.
     fun parse(books: Boolean, raw: String, start: Int): SearchBatch {
         val root = JSONObject(raw)
-        val code = root.optInt("code",0)
-        if (code == 403 || code == 429) throw CatalogHttp(code)
-        if (root.optBoolean("banned",false) || root.field("banned") !in listOf("","false","0")) throw SiteCheck()
-        if (code != 0) throw IOException("Search rejected")
+        root.checkCatalogAccess()
+        if (root.optInt("code",0) != 0) throw IOException("Search rejected")
         val page = root.getJSONObject("subjects")
         if (page.optInt("start",start) != start) throw IOException("Incorrect offset")
         val items = page.getJSONArray("items")

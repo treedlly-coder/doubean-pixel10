@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -70,12 +68,12 @@ internal fun DiscoveryBar(state:Discovery,channels:List<Channel>,lane:Int,choose
             },modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp),
                 colors=ButtonDefaults.filledTonalButtonColors(containerColor=colors.tertiaryContainer,
                     contentColor=colors.onTertiaryContainer)) {
-                Icon(Icons.Rounded.EmojiEvents,null,Modifier.size(19.dp))
+                Icon(Glyph.EmojiEvents,null,Modifier.size(19.dp))
                 Text(if (mode==Mode.YEAR) "  返回发现" else "  年度榜单",maxLines=1,overflow=TextOverflow.Ellipsis)
             }
             FilledTonalButton(onClick={ tick(); editing=true },modifier=Modifier.weight(1f),
                 contentPadding=PaddingValues(8.dp)) {
-                Icon(Icons.Rounded.GridView,null,Modifier.size(19.dp))
+                Icon(Glyph.GridView,null,Modifier.size(19.dp))
                 Text("  分类探索",maxLines=1,overflow=TextOverflow.Ellipsis)
             }
         }
@@ -144,7 +142,7 @@ internal fun ExploreGrid(state:Discovery, overview:Overview,select:(Title)->Unit
                         Text(options.label.ifBlank { "全部"+kind.title },style=MaterialTheme.typography.titleMedium)
                         Text("已匹配 ${rows.size} 部作品 · 点击调整",style=MaterialTheme.typography.labelMedium)
                     }
-                    Icon(Icons.Rounded.Tune,"调整筛选")
+                    Icon(Glyph.Tune,"调整筛选")
                 }
             }
         }
@@ -208,8 +206,8 @@ internal fun YearBoard(state:Discovery,cache:MutableMap<Int,List<AnnualList>>,pi
                             Text(prize.credit,style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
                         }
                         if (prize.score.isNotBlank()) Text("★ "+prize.score,color=MaterialTheme.colorScheme.primary)
-                        if (prize.item==null) Icon(Icons.Rounded.Search,"在应用内搜索",Modifier.size(18.dp))
-                        else Icon(Icons.Rounded.ChevronRight,"查看详情",Modifier.size(18.dp))
+                        if (prize.item==null) Icon(Glyph.Search,"在应用内搜索",Modifier.size(18.dp))
+                        else Icon(Glyph.ChevronRight,"查看详情",Modifier.size(18.dp))
                     }
                 }
             }

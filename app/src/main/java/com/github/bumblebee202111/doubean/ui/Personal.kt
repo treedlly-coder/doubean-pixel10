@@ -5,10 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ViewList
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -99,15 +95,15 @@ internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "返回我的") }
+            IconButton(onClick = back) { Icon(Glyph.ArrowBack, "返回我的") }
             Text(if (book) "我的读书" else "我的影视", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
             IconButton(onClick = { filtering = !filtering; terms = "" }) {
-                Icon(if (filtering) Icons.Rounded.Close else Icons.Rounded.Search, if (filtering) "取消筛选" else "筛选记录")
+                Icon(if (filtering) Glyph.Close else Glyph.Search, if (filtering) "取消筛选" else "筛选记录")
             }
             IconButton(onClick = { compact = !compact }) {
-                Icon(if (compact) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView, if (compact) "列表显示" else "网格显示")
+                Icon(if (compact) Glyph.ViewList else Glyph.GridView, if (compact) "列表显示" else "网格显示")
             }
-            IconButton(enabled = !busy, onClick = { reload() }) { Icon(Icons.Rounded.Refresh,"刷新记录") }
+            IconButton(enabled = !busy, onClick = { reload() }) { Icon(Glyph.Refresh,"刷新记录") }
         }
         Segments(states.map { label(book,it) }, states.indexOf(status), Modifier.padding(vertical = 6.dp)) {
             change(states[it])
@@ -309,7 +305,7 @@ internal fun rememberRatingPanel(
         val panel by androidx.compose.animation.animateColorAsState(tint.value?.let { lerp(base, it, .085f) } ?: base,
             label = "海报色")
         Surface(shape = MaterialTheme.shapes.extraLarge, color = panel, contentColor = colors.onSurface) {
-            Column(Modifier.fillMaxWidth().padding(15.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal=14.dp, vertical=10.dp),verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("我的标记", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     Text(when {
@@ -327,7 +323,7 @@ internal fun rememberRatingPanel(
                     select(if (pending?.status == code) null else MarkDraft(code))
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val compact=maxWidth>=324.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale<=1.1f
+                    val compact=maxWidth>=320.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale<=1.1f
                     val starsRow:@Composable (Modifier)->Unit={ modifier ->
                         Row(modifier,horizontalArrangement=Arrangement.SpaceEvenly) {
                             (1..5).forEach { star ->

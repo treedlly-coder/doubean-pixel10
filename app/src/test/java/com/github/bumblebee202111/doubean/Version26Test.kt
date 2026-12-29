@@ -66,7 +66,7 @@ class Version26Test {
     }
     @Test fun firstCreditFromJointByline() {
         for (byline in listOf("[美] 张三、李四","张三/李四","张三 / 李四")) {
-            assertEquals("张三",Companions.creator(book,Details("","",listOf("作者  "+byline),emptyList(),emptyList())))
+            assertEquals("张三",Companions.creator(book,Details("","",listOf("作者  "+byline),emptyList())))
         }
     }
     @Test fun spoilerWords() {

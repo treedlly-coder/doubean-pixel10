@@ -1,6 +1,7 @@
 package com.github.bumblebee202111.doubean
 
 import com.github.bumblebee202111.doubean.data.Catalog
+import com.github.bumblebee202111.doubean.data.Hints
 import com.github.bumblebee202111.doubean.data.DetailsSource
 import com.github.bumblebee202111.doubean.data.Title
 import java.io.IOException
@@ -29,11 +30,11 @@ class CatalogTest {
         assertEquals("https://book.douban.com/subject/9/", book.page)
     }
     @Test fun excludesNonSubjectsAndOtherSites() {
-        val json = """[{"id":"1","title":"甲","url":"https://movie.douban.com/subject/1/"},
-            {"id":"2","title":"乙","url":"https://movie.douban.com/celebrity/2/"},
-            {"id":"3","title":"丙","url":"https://music.douban.com/subject/3/"}]"""
-        assertEquals("甲", Catalog.suggestions(Section.MOVIE, json).single().title)
-        assertTrue(Catalog.suggestions(Section.BOOK, json).isEmpty())
+        val json = """[{"id":"1","title":"甲","type":"movie","url":"https://movie.douban.com/subject/1/"},
+            {"id":"2","title":"乙","type":"movie","url":"https://movie.douban.com/celebrity/2/"},
+            {"id":"3","title":"丙","type":"movie","url":"https://music.douban.com/subject/3/"}]"""
+        assertEquals("甲", Hints.parse(false, json).single().label)
+        assertTrue(Hints.parse(true, json).isEmpty())
     }
     @Test fun queryEncoding() {
         assertTrue(com.github.bumblebee202111.doubean.data.SubjectSearch.url(true,"a&b",0).contains("q=a%26b&"))
@@ -42,7 +43,7 @@ class CatalogTest {
         val subject = Title("10", "示例", null, "", Section.BOOK)
         val details = DetailsSource.parse("""<div id="info">作者 甲<br>出版社 乙</div>""", subject)
         assertEquals(2, details.facts.size)
-        assertTrue(details.comments.isEmpty())
+        assertTrue(details.reviews.isEmpty())
     }
     @Test fun parsesReviewLink() {
         val subject = Title("11", "示例", null, "", Section.TV)

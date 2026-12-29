@@ -1,5 +1,6 @@
 package com.github.bumblebee202111.doubean.feature.login
 
+import com.github.bumblebee202111.doubean.ui.Glyph
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -18,10 +19,6 @@ import kotlinx.coroutines.withContext
 import android.webkit.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.*
@@ -184,17 +181,17 @@ fun AccountPage(
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = close) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "关闭") }
+            IconButton(onClick = close) { Icon(Glyph.ArrowBack, "关闭") }
             Column(Modifier.weight(1f)) {
                 Text(page.label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(Icons.Rounded.Lock, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
+                    Icon(Glyph.Lock, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
                     Text(host, maxLines = 1, style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             IconButton(onClick = { view.stopLoading(); view.loadUrl(page.url) }) {
-                Icon(Icons.Rounded.Refresh, "重新打开")
+                Icon(Glyph.Refresh, "重新打开")
             }
             if (page.verify && host != "sec.douban.com" && (alternate || notice != null || host == "accounts.douban.com")) {
                 FilledTonalButton(enabled = !busy, onClick = { view.loadUrl(WebPolicy.HOME) }) { Text("核验登录") }

@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,22 +29,17 @@ internal fun Segments(labels: List<String>, selected: Int, modifier: Modifier = 
     Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         labels.forEachIndexed { i, label ->
             val active = i == selected
-            val curve by animateDpAsState(if (active) 22.dp else 5.dp, spring(.68f, 520f), label = "圆角")
-            val weight by animateFloatAsState(if (active) 1.12f else 1f, spring(.72f, 540f), label = "选中宽度")
-            val bg by animateColorAsState(if (active) colors.primary else colors.primaryContainer, label = "选择")
-            val left = if (i == 0) 24.dp else curve
-            val right = if (i == labels.lastIndex) 24.dp else curve
+            val bg by animateColorAsState(if (active) colors.primary else colors.primaryContainer,
+                tween(150), label = "选择")
+            val left = if (i == 0) 24.dp else 6.dp
+            val right = if (i == labels.lastIndex) 24.dp else 6.dp
             val shape = RoundedCornerShape(left, right, right, left)
             val ink = if (active) colors.onPrimary else colors.onPrimaryContainer
-            Row(Modifier.weight(weight).heightIn(min = 48.dp).clip(shape).background(bg).selectable(active, role = Role.Tab, onClick = { choose(i) })
+            Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(shape).background(bg).selectable(active, role = Role.Tab, onClick = { choose(i) })
                 .padding(horizontal = 4.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                if (active && androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.15f) {
-                    Icon(Icons.Rounded.Check, null, Modifier.size(17.dp), tint = ink)
-                    Spacer(Modifier.width(4.dp))
-                }
                 Text(label, maxLines=1, overflow=TextOverflow.Ellipsis, color = ink, style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                    fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -89,7 +82,7 @@ internal fun Score(value: String, count: Int) {
         }
         Column {
             Text("豆瓣评分", style = MaterialTheme.typography.titleSmall)
-            if (count > 0) Text("$count 人评价", style = MaterialTheme.typography.bodySmall,
+            if (count > 0) Text(remember(count) { java.text.NumberFormat.getIntegerInstance(java.util.Locale.CHINA).format(count)+" 人评价" }, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -99,7 +92,10 @@ internal fun Score(value: String, count: Int) {
 internal fun RatingStar(star: Int, stars: Int, description: String, onClick: () -> Unit) {
     val filled = star <= stars
     val scale = remember { Animatable(1f) }
+    var previous by remember { mutableStateOf(filled) }
     LaunchedEffect(filled) {
+        if (filled == previous) return@LaunchedEffect
+        previous = filled
         if (filled) {
             kotlinx.coroutines.delay(22L * (star - 1))
             scale.animateTo(1.24f, tween(70))
@@ -108,7 +104,7 @@ internal fun RatingStar(star: Int, stars: Int, description: String, onClick: () 
     }
     val color by animateColorAsState(if (filled) Color(0xFFFFAE16) else MaterialTheme.colorScheme.outline,label="点星")
     IconButton(onClick = onClick) {
-        Icon(if (filled) Icons.Rounded.Star else Icons.Rounded.StarBorder, description,
+        Icon(if (filled) Glyph.Star else Glyph.StarBorder, description,
             Modifier.size(34.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value; rotationZ = (scale.value-1f)*24f },
             tint = color)
     }
@@ -119,7 +115,7 @@ internal fun PosterCaption(title: String, score: String, note: String) {
     Text(title, Modifier.padding(top = 6.dp), maxLines = 2, style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold, overflow = TextOverflow.Ellipsis)
     if (score.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.Star, null, Modifier.size(16.dp), tint = Color(0xFFF6AA19))
+        Icon(Glyph.Star, null, Modifier.size(16.dp), tint = Color(0xFFF6AA19))
         Text(" $score", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
     } else if (note.isNotBlank()) Text(note, maxLines = 1, overflow = TextOverflow.Ellipsis,
         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)

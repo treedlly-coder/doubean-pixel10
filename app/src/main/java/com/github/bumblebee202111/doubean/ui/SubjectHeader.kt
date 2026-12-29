@@ -4,9 +4,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -65,7 +62,7 @@ internal fun SubjectHeader(item:Title,info:Details?,tint:MutableState<Color?>,ba
                 if (by.isNotBlank() || info?.work!=null) FilledTonalButton(onClick=versions,
                     contentPadding=PaddingValues(horizontal=14.dp,vertical=6.dp)) {
                     Text("其他版本")
-                    Icon(Icons.Rounded.ChevronRight,null,Modifier.size(18.dp))
+                    Icon(Glyph.ChevronRight,null,Modifier.size(18.dp))
                 }
             }
         }
@@ -175,7 +172,7 @@ internal fun CompanionSheet(item:Title,info:Details,versions:Boolean,close:()->U
                             Text(row.subtitle,style=MaterialTheme.typography.bodyMedium)
                             if (row.score.isNotBlank()) Text("★ "+row.score,color=MaterialTheme.colorScheme.primary)
                         }
-                        Icon(Icons.AutoMirrored.Rounded.ArrowForward,null,Modifier.size(18.dp))
+                        Icon(Glyph.ArrowForward,null,Modifier.size(18.dp))
                     }
                 }
             }

@@ -23,13 +23,18 @@ patch(base/'data/Catalog.kt','suspend fun landing(section: Section) = withContex
     private suspend fun original(section: Section) = withContext(Dispatchers.IO) {''')
 patch(base/'data/Details.kt', '        val type = item.section.name.lowercase()', '''        if (item.id.isNotBlank()) return Details("8.6", "海上的风浪逐渐平息，人们终于看见了家乡的灯火。".repeat(8),
             if (item.section==Section.BOOK) listOf("作者  李明","出版社  测试出版社","页数  224","出版时间  2022") else listOf("类型  冒险","导演  张林","地区  中国","集数  12"),
-            emptyList(), listOf(Review("123","测试长评","作者")), votes = 625042,
+            listOf(Review("123","测试长评","作者")), votes = 625042,
             contents="第一章",authorIntro="介绍",
             distribution = listOf(0.014,0.026,0.113,0.365,0.482),
             related = listOf(Catalog.samples(item.section)[1]),
             cast = listOf(Credit("测试导演","导演",null)))
         val type = item.section.name.lowercase()''')
-patch(base/'data/Comments.kt','        require(title.id.matches', '''        if (latest && title.id=="2") throw CatalogHttp(403)
+patch(base/'data/Comments.kt','        require(title.id.matches', '''        android.util.Log.i("FixtureComments", "page id="+title.id+" latest="+latest+" start="+start)
+        if (latest && title.id=="2") throw CatalogHttp(403)
+        if (title.id=="3" && !latest) {
+            val entries = (1..10).map { n -> ShortComment((n+start).toString(),"读者","连续短评"+(n+start),"2026-01-02",4,2) }
+            return@withContext CommentPage(entries,if (start==0) 10 else null)
+        }
         if (latest) return@withContext CommentPage(listOf(
             ShortComment("11","今天","最新测试短评","2026-12-29",5,2),
             ShortComment("12","昨天","中评测试","2026-12-28",3,2),

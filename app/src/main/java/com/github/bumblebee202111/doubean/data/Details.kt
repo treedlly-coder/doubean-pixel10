@@ -4,8 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
 import org.json.JSONObject
-import org.json.JSONArray
 import org.json.JSONException
+import org.json.JSONArray
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
 
@@ -13,7 +13,7 @@ data class Review(val id: String, val heading: String, val author: String, val s
 data class Credit(val name: String, val role: String, val avatar: String?)
 data class Details(
     val score: String, val description: String, val facts: List<String>,
-    val comments: List<String>, val reviews: List<Review>, val artwork: List<String> = emptyList(), val votes: Int = 0,
+    val reviews: List<Review>, val artwork: List<String> = emptyList(), val votes: Int = 0,
     val cast: List<Credit> = emptyList(),
     val distribution: List<Double> = emptyList(),
     val authorIntro: String = "", val contents: String = "", val related: List<Title> = emptyList(), val retryAfter:Long = 0L, val mobileRestricted:Boolean = false,
@@ -21,6 +21,8 @@ data class Details(
 )
 
 internal object DetailsSource {
+    // A lead still and the next detail screen use the same anonymous subject endpoint.
+    private val previews = PreviewCache<String, String>(2, 60_000)
     suspend fun featureStill(item:Title):String? = withContext(Dispatchers.IO) {
         if (item.section==Section.BOOK || !item.id.matches(Regex("[0-9]{1,16}"))) return@withContext null
         val kind=item.section.name.lowercase()
@@ -29,6 +31,7 @@ internal object DetailsSource {
         obj.checkCatalogAccess()
         if (obj.optInt("code")!=0) throw CatalogHttp(obj.optInt("code"))
         if (obj.optString("id")!=item.id) return@withContext null
+        if (raw.length <= 160_000) previews[kind+item.id] = raw
         obj.optJSONArray("trailers")?.optJSONObject(0)?.field("cover_url")?.let(::stillUrl)
     }
 
@@ -37,7 +40,8 @@ internal object DetailsSource {
         val url = "https://m.douban.com/rexxar/api/v2/$type/${item.id}"
         var mobile = try {
             withContext(Dispatchers.IO) {
-                structured(Catalog.get(url, "https://m.douban.com/$type/"), item)
+                val preview = previews[type+item.id]
+                structured(preview ?: Catalog.get(url, "https://m.douban.com/$type/"), item)
             }
         } catch (cancel: CancellationException) {
             throw cancel
@@ -86,13 +90,14 @@ internal object DetailsSource {
             facts = mergeFacts(current.facts,web.facts), work=web.work,
             backdrop=current.backdrop ?: web.backdrop,
             cast = current.cast.ifEmpty { web.cast },
-            comments = web.comments, reviews = web.reviews, votes = current.votes.takeIf { it > 0 } ?: web.votes
+            reviews = web.reviews, votes = current.votes.takeIf { it > 0 } ?: web.votes
         ) ?: web
     }
 
     fun structured(raw: String, item: Title): Details {
         val row = try { JSONObject(raw) } catch (e: JSONException) { throw IOException("Not JSON", e) }
         row.checkCatalogAccess()
+        if (row.optInt("code",0) != 0) throw IOException("Subject rejected")
         if (row.optString("id") != item.id) throw IOException("Wrong subject")
         fun value(key: String): String {
             val field = row.opt(key)
@@ -149,7 +154,7 @@ internal object DetailsSource {
                 }
             }
         }.distinct()
-        return Details(score, description, facts, emptyList(), emptyList(), Catalog.artwork(row), row.votes(), cast,
+        return Details(score, description, facts, emptyList(), Catalog.artwork(row), row.votes(), cast,
             authorIntro = row.field("author_intro"), contents = row.field("catalog"),
             backdrop = if (item.section==Section.BOOK) null else
                 row.optJSONArray("trailers")?.optJSONObject(0)?.field("cover_url")?.let(::stillUrl))
@@ -169,8 +174,6 @@ internal object DetailsSource {
         val score = doc.selectFirst("strong.rating_num, strong[property=v:average]")?.text().orEmpty()
         if (facts.isEmpty() && description.isEmpty() && score.isBlank()) throw IOException("No subject")
         val votes = doc.selectFirst("[property=v:votes], .rating_people span")?.text()?.filter { it.isDigit() }?.toIntOrNull() ?: 0
-        val comments = doc.select(".comment-item .short, .comment-item .comment-content")
-            .map { it.text().trim() }.filter { it.isNotEmpty() }.distinct().take(8)
         val reviewPath = Regex("""^https://${item.section.site}\.douban\.com/review/(\d{1,16})/?(?:[?#].*)?$""")
         val reviews = doc.select(".review-item").mapNotNull { box ->
             val link = box.selectFirst("h2 a[href]") ?: return@mapNotNull null
@@ -199,7 +202,7 @@ internal object DetailsSource {
             val img = box.selectFirst("img")?.absUrl("src")
             Title(id,link.text(),Catalog.artwork(JSONObject().put("img",img)).firstOrNull(),"",item.section)
         }.distinctBy { it.id }.take(10)
-        return Details(score, description, facts, comments, reviews, votes = votes, cast = cast,
+        return Details(score, description, facts, reviews, votes = votes, cast = cast,
             distribution = Distribution.html(doc), related = related,
             work = if (item.section==Section.BOOK) doc.select("a[href*=/works/]").filter { it.text().contains("版本") || it.closest("#collect-works, #db-versions")!=null }.firstNotNullOfOrNull {
                 Regex("""https://book[.]douban[.]com/works/([0-9]{1,16})/?(?:[?#].*)?""")

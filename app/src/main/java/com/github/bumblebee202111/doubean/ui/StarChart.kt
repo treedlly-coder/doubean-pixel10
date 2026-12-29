@@ -25,11 +25,11 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:A
     val valid=score.toDoubleOrNull()?.takeIf { it>0 && it<=10 }
     if (valid==null || parts.size!=5) {
         Surface(shape=MaterialTheme.shapes.extraLarge,color=colors.surfaceContainerLow) {
-            Box(Modifier.fillMaxWidth().padding(14.dp),contentAlignment=Alignment.Center) { Score(score,votes) }
+            Box(Modifier.fillMaxWidth().padding(10.dp),contentAlignment=Alignment.Center) { Score(score,votes) }
         }
         return
     }
-    LaunchedEffect(growth) { if (growth.value<1f) growth.animateTo(1f,tween(430)) }
+    LaunchedEffect(growth) { if (growth.value<1f) growth.animateTo(1f,tween(320)) }
     val large=LocalDensity.current.fontScale>1.28f
     val scoreText=remember(valid) { "%.1f".format(Locale.ROOT,valid) }
     val left=lerp(colors.surface,colors.tertiaryContainer,.68f)
@@ -41,14 +41,15 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:A
                 fontSize=with(LocalDensity.current) { (if (valid>=9.95) 24.dp else 30.dp).toSp() })
         }
     }
+    val countLabel=remember(votes) { NumberFormat.getIntegerInstance(Locale.CHINA).format(votes)+" 人评价" }
     val label:@Composable ()->Unit = {
-        if (votes>0) Text(NumberFormat.getIntegerInstance(Locale.CHINA).format(votes)+" 人评价",
+        if (votes>0) Text(countLabel,
             style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center)
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val stacked=large || maxWidth<334.dp
         val bars:@Composable (Modifier)->Unit = { modifier ->
-            Column(modifier.clip(RoundedCornerShape(24.dp)).background(right).padding(horizontal=10.dp,vertical=5.dp)) {
+            Column(modifier.clip(RoundedCornerShape(24.dp)).background(right).padding(horizontal=8.dp,vertical=2.dp)) {
                 for (star in 5 downTo 1) {
                     val fraction=parts[star-1]
                     val percent=remember(fraction) {

@@ -63,14 +63,16 @@ internal fun JSONObject.checkCatalogAccess() {
 }
 
 object Catalog {
-    private val client by lazy {
+    internal val client by lazy {
         OkHttpClient.Builder().callTimeout(13, TimeUnit.SECONDS).build()
     }
+
+    internal val userAgent = "Doubean/" + com.github.bumblebee202111.doubean.BuildConfig.VERSION_NAME + " (Android; public catalog)"
 
     internal suspend fun get(url: String, referer: String): String =
         suspendCancellableCoroutine { result ->
             val call = client.newCall(Request.Builder().url(url).header("Referer", referer)
-                .header("User-Agent", "Doubean/0.27.0 (Android; public catalog)").build())
+                .header("User-Agent", userAgent).build())
             result.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) { result.resumeWithException(e) }
@@ -146,26 +148,6 @@ object Catalog {
         }
         return Title(id, name, urls.firstOrNull(), note, section, extra, urls.drop(1), score, row.votes(),
             row.optString("year").takeIf { it.length == 4 && it.toIntOrNull() in 1900..2099 }.orEmpty())
-    }
-
-    internal fun searchResults(section: Section, raw: String): List<Title> =
-        SubjectSearch.parse(section == Section.BOOK,raw,0).rows.filter { it.section == section }
-
-    internal fun suggestions(section: Section, raw: String): List<Title> = buildList {
-        val array = JSONArray(raw)
-        for (i in 0 until array.length()) {
-            val row = array.optJSONObject(i) ?: continue
-            val url = row.optString("url")
-            val id = row.optString("id")
-            val name = row.optString("title")
-            if (!validId(id) || name.isBlank()) continue
-            val canonical = "https://${section.site}.douban.com/subject/$id"
-            if (url.substringBefore('?').trimEnd('/') != canonical) continue
-            val declared = row.field("subtype").ifBlank { row.field("type").takeIf { it == "tv" }.orEmpty() }
-            if ((declared == "tv" && section == Section.MOVIE) ||
-                (declared == "movie" && section == Section.TV)) continue
-            add(Title(id, name, artwork(row).firstOrNull(), row.field("year"), section))
-        }
     }
 
     internal fun books(raw: String): List<Title> = buildList {

@@ -22,6 +22,7 @@ internal fun PersonSheet(who:PersonRef,close:()->Unit,pick:(Title)->Unit) = key(
     var profile by remember { mutableStateOf<Biography?>(null) }
     var feed by remember { mutableStateOf(SearchFeed()) }
     var busy by remember { mutableStateOf(true) }
+    var limited by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     var request by remember { mutableIntStateOf(0) }
     var expanded by remember { mutableStateOf(false) }
@@ -41,7 +42,7 @@ internal fun PersonSheet(who:PersonRef,close:()->Unit,pick:(Title)->Unit) = key(
             val offset=feed.next ?: return@LaunchedEffect
             feed=feed.append(SubjectSearch.page(who.book,who.name,offset))
         } catch (e:CancellationException) { throw e }
-          catch (e:Exception) { problem=e.readMessage() }
+          catch (e:Exception) { problem=e.readMessage(); limited=e.accessLimited() }
         finally { busy=false }
     }
     val bio=profile
@@ -108,6 +109,7 @@ internal fun PersonSheet(who:PersonRef,close:()->Unit,pick:(Title)->Unit) = key(
             item("tail") {
                 when {
                     busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    limited -> Text(problem.orEmpty(), color=colors.error)
                     problem!=null -> TextButton(onClick={request++}) { Text(problem.orEmpty()+" · 重试") }
                     feed.next!=null -> FilledTonalButton(onClick={request++}) { Text("继续查找作品") }
                     feed.rows.isEmpty() -> Text("暂无可显示的作品")

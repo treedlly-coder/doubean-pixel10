@@ -6,7 +6,7 @@ import re
 blocked=set()
 def get(label, url, referer):
     if parse.urlsplit(url).hostname in blocked: return b""
-    req = request.Request(url, headers={"Referer": referer, "User-Agent": "Doubean/0.27.0 (Android; public catalog)"})
+    req = request.Request(url, headers={"Referer": referer, "User-Agent": "Doubean (Android; public catalog)"})
     try:
         with request.urlopen(req, timeout=10) as res:
             body = res.read(1800000)

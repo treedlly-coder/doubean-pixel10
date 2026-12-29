@@ -39,7 +39,7 @@ internal fun Details.fact(key:String):String =
 internal object Companions {
     private val editionLink=Regex("""https://book[.]douban[.]com/subject/([0-9]{1,16})/?(?:[?#].*)?""")
     private val country=Regex("""^\s*[\[【(（][^】\]）)]{1,15}[\]】)）]\s*""")
-    private val separator=Regex("""[·•.\s　]+""")
+    private val separator=Regex("""[·•‧・∙⋅.\s　]+""")
     private fun clean(name:String)=name.replace(country,"").replace(separator,"").lowercase()
     fun creator(item:Title,details:Details):String = details.fact(if (item.section==Section.BOOK) "作者" else "导演")
         .let(::names).firstOrNull().orEmpty()

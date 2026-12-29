@@ -5,12 +5,13 @@ import android.content.Context
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
-import okhttp3.OkHttpClient
+import com.github.bumblebee202111.doubean.data.Catalog
 import java.util.concurrent.TimeUnit
 
 class DoubeanApplication : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: Context): ImageLoader {
-        val client = OkHttpClient.Builder()
+        // Reuse the connection pool, keeping media headers and timeout separate.
+        val client = Catalog.client.newBuilder()
             .callTimeout(15, TimeUnit.SECONDS)
             .addNetworkInterceptor { chain ->
                 val request = chain.request()
@@ -20,7 +21,7 @@ class DoubeanApplication : Application(), SingletonImageLoader.Factory {
                     chain.proceed(request.newBuilder()
                         .header("Referer", "https://$site.douban.com/")
                         .header("Accept", "image/webp,image/jpeg,image/png,image/*;q=0.8")
-                        .header("User-Agent", "Doubean/0.27.0 (Android; public catalog)")
+                        .header("User-Agent", Catalog.userAgent)
                         .build())
                 } else chain.proceed(request)
             }.build()

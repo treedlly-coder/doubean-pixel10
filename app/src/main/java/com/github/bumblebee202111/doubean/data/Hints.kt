@@ -15,6 +15,7 @@ internal object Hints {
     private val punctuation=Regex("[\\s·•:：.\\-—_]+")
     internal fun normalized(s:String)=SubjectSearch.normalize(s).lowercase().replace(punctuation,"")
     fun parse(book:Boolean,body:String):List<Hint> {
+        if (body.trimStart().startsWith("{")) org.json.JSONObject(body).checkCatalogAccess()
         val raw=JSONArray(body)
         val host=if (book) "book" else "movie"
         return buildList {
@@ -39,8 +40,13 @@ internal object Hints {
         parse(book,Catalog.get(base+"j/subject_suggest?q="+URLEncoder.encode(term,"UTF-8"),base))
     }
     // Keep numeric titles such as "1917" and "神奇女侠 1984" searchable as written.
-    fun keyword(query:String)=Regex("""^(.+?)\s*[(（]((?:18|19|20)\d{2})[)）]$""")
-        .matchEntire(query)?.groupValues?.get(1)?.trim() ?: query
+    private val yearSuffix=Regex("""^(.+?)\s*[(（]((?:18|19|20)\d{2})[)）]$""")
+    fun keyword(query:String)=yearSuffix.matchEntire(query)?.groupValues?.get(1)?.trim() ?: query
+    // Keep the explicit year while using the spelling actually sent by the search client.
+    fun effective(query: String, term: String?): String {
+        val base = keyword(query)
+        return (term?.takeIf { it.isNotBlank() } ?: base) + query.removePrefix(base)
+    }
     fun prioritize(raw:List<Title>,query:String,tips:List<Hint>):List<Title> {
         val term=keyword(query)
         val needle=normalized(term)

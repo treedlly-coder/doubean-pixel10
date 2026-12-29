@@ -6,8 +6,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -70,7 +68,7 @@ private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->
                     Text(item.title,LocalTransition.current(item.page+"#title",Modifier),
                         style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
                     if (item.score.isNotBlank()) Row(verticalAlignment=Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Star,null,Modifier.size(17.dp),tint=Color(0xFFE69900))
+                        Icon(Glyph.Star,null,Modifier.size(17.dp),tint=Color(0xFFE69900))
                         Text(" "+item.score,style=MaterialTheme.typography.labelLarge,maxLines=1)
                     }
                 }
@@ -138,8 +136,11 @@ internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,read
                 scene=photo
             }
             Box(Modifier.fillMaxSize().clickable { select(item) }) {
-                Artwork(item,null,Modifier.fillMaxSize(),ContentScale.Crop)
-                if (scene!=null) AsyncImage(scene,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                // Do not keep a full-size poster behind an opaque still.
+                var failed by remember(item.page,scene) { mutableStateOf(false) }
+                if (scene==null || failed) Artwork(item,null,Modifier.fillMaxSize(),ContentScale.Crop)
+                else AsyncImage(scene,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop,
+                    onError={ failed=true })
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(tone,tone.copy(alpha=.76f),tone.copy(alpha=.32f)))))
                 Row(Modifier.fillMaxSize().padding(start=18.dp,end=18.dp,top=if (compact) 6.dp else 14.dp,bottom=if (compact) 20.dp else 28.dp),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(14.dp)) {

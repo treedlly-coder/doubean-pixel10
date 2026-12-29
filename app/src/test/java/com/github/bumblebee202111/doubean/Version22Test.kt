@@ -39,8 +39,8 @@ class Version22Test {
             {"layout":"subject","target_type":"book","target":{"id":"1","title":"甲","rating":{"value":8.4}}},
             {"layout":"subject","target_type":"movie","target":{"id":"2","title":"乙"}},
             {"layout":"ad","target_type":"book","target":{"id":"3","title":"广告"}}]}}"""
-        assertEquals("8.4",Catalog.searchResults(Section.BOOK,json).single().score)
-        assertEquals("乙",Catalog.searchResults(Section.MOVIE,json).single().title)
+        assertEquals("8.4",SubjectSearch.parse(true,json,0).rows.single().score)
+        assertEquals("乙",SubjectSearch.parse(false,json,0).rows.single().title)
         val detail = DetailsSource.structured("""{"id":"1","intro":"书","author_intro":"甲","catalog":"序","price":"33"}""",book)
         assertEquals("甲", detail.authorIntro)
         assertEquals("序", detail.contents)

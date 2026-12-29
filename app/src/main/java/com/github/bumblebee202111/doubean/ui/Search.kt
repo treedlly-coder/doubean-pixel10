@@ -7,9 +7,6 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -45,19 +42,19 @@ internal fun FindBar(searching: Boolean, text: String, edit: (String)->Unit,
                      focusOnEntry: Boolean, focused: () -> Unit, toggle: () -> Unit, submit: () -> Unit, filters:()->Unit) {
     val hint = "搜书影音、作者、导演、演员或 ISBN"
     val inset by androidx.compose.animation.core.animateDpAsState(if (searching) 8.dp else 16.dp,label="展开搜索")
-    val radius by androidx.compose.animation.core.animateDpAsState(if (searching) 18.dp else 28.dp,label="搜索圆角")
+    val radius = if (searching) 18.dp else 26.dp
     val colors = MaterialTheme.colorScheme
-    val bar = Modifier.fillMaxWidth().padding(horizontal = inset,vertical = 8.dp)
+    val bar = Modifier.fillMaxWidth().padding(horizontal = inset,vertical = 4.dp)
     if (!searching) {
         Surface(modifier = bar, color = colors.surfaceContainerHigh, shape = RoundedCornerShape(radius)) {
-            Row(Modifier.heightIn(min=56.dp).padding(end=6.dp),verticalAlignment=Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).clickable(onClick=toggle).heightIn(min=56.dp).padding(start=18.dp),
+            Row(Modifier.heightIn(min=48.dp).padding(end=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).clickable(onClick=toggle).heightIn(min=48.dp).padding(start=18.dp),
                     verticalAlignment=Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Search,"搜索",tint=colors.primary)
+                    Icon(Glyph.Search,"搜索",tint=colors.primary)
                     Text("搜索书名、影视、人物",Modifier.padding(start=12.dp),color=colors.onSurfaceVariant,
                         maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
-                IconButton(onClick=filters) { Icon(Icons.Rounded.Tune,"分类筛选",tint=colors.primary) }
+                IconButton(onClick=filters) { Icon(Glyph.Tune,"分类筛选",tint=colors.primary) }
             }
         }
     } else {
@@ -69,8 +66,13 @@ internal fun FindBar(searching: Boolean, text: String, edit: (String)->Unit,
             colors = TextFieldDefaults.colors(focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                 unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
             placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingIcon = { IconButton(onClick = toggle) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "退出搜索") } },
-            trailingIcon = { if (text.isNotEmpty()) IconButton(onClick = { edit("") }) { Icon(Icons.Rounded.Close,"清空输入") } },
+            leadingIcon = { IconButton(onClick = toggle) { Icon(Glyph.ArrowBack, "退出搜索") } },
+            trailingIcon = {
+                androidx.compose.animation.AnimatedVisibility(visible = text.isNotEmpty(),
+                    enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+                    IconButton(onClick = { edit(""); requester.requestFocus() }) { Icon(Glyph.Close,"清空输入") }
+                }
+            },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { submit(); focus.clearFocus() }))
     }
@@ -93,7 +95,7 @@ internal fun HistoryList(history: SearchHistory, pick: (String)->Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(term, Modifier.weight(1f).clickable { pick(term) }.padding(vertical = 14.dp),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                IconButton(onClick = { history.replace(history.terms - term) }) { Icon(Icons.Rounded.Close, "删除 $term") }
+                IconButton(onClick = { history.replace(history.terms - term) }) { Icon(Glyph.Close, "删除 $term") }
             }
         }
     }

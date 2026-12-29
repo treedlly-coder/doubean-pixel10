@@ -1,8 +1,6 @@
 package com.github.bumblebee202111.doubean.ui
 
 import android.view.HapticFeedbackConstants
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import com.github.bumblebee202111.doubean.feature.login.*
@@ -21,6 +19,7 @@ import com.github.bumblebee202111.doubean.data.*
 import kotlinx.coroutines.*
 
 internal class SearchSession(val query:String, filter:Int) {
+    var restriction by mutableStateOf<String?>(null)
     val hints=mutableStateMapOf<Boolean,List<Hint>>()
     val filters=List(4) { mutableStateOf(Facets()) }
     var people by mutableStateOf(false)
@@ -37,11 +36,12 @@ internal class SearchSession(val query:String, filter:Int) {
     }
     fun request(book:Boolean) {
         val offset = feeds[book]?.next ?: return
-        if (book !in tasks.keys) tasks[book] = offset
+        if (restriction == null && book !in tasks.keys) tasks[book] = offset
     }
 
     @Composable
     fun Load() {
+        if (restriction != null) return
         LaunchedEffect(category) {
             sources.forEach { if (it !in feeds.keys) tasks[it] = 0 }
         }
@@ -51,9 +51,14 @@ internal class SearchSession(val query:String, filter:Int) {
             LaunchedEffect(wantHints) {
                 if (!wantHints || hints.containsKey(books)) return@LaunchedEffect
                 delay(if (!books && (people || category==0)) 420L else 285L)
+                if (restriction != null) return@LaunchedEffect
                 try { hints[books]=Hints.load(books,Hints.keyword(query)) }
                 catch (e:CancellationException) { throw e }
-                catch (_:Exception) { hints[books]=emptyList() }
+                catch (e:Exception) {
+                    ensureActive()
+                    if (e.accessLimited()) restriction = e.readMessage()
+                    hints[books]=emptyList()
+                }
             }
             val offset = tasks[books]
             LaunchedEffect(offset) {
@@ -62,11 +67,16 @@ internal class SearchSession(val query:String, filter:Int) {
                 try {
                     if (offset == 0 && current.failure == null) delay(500)
                     if (!books && category == 0 && current.failure == null) delay(150)
+                    if (restriction != null) return@LaunchedEffect
                     val data = SubjectSearch.page(books,Hints.keyword(query),offset)
                     ensureActive()
                     feeds[books] = current.append(data)
                 } catch (cancel: CancellationException) { throw cancel }
-                  catch (e: Exception) { ensureActive(); feeds[books] = current.copy(failure=e.readMessage()) }
+                  catch (e: Exception) {
+                    ensureActive()
+                    if (e.accessLimited()) restriction = e.readMessage()
+                    else feeds[books] = current.copy(failure=e.readMessage())
+                }
                 tasks.remove(books)
             }
         }
@@ -103,7 +113,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
             }
         }
     } else hints[tab==1].orEmpty()
-    val effective=if (Hints.keyword(query)!=query) query else feeds[true]?.term ?: feeds[false]?.term ?: query
+    val effective=Hints.effective(query, feeds[tab==1]?.term ?: feeds[tab!=1]?.term)
     val rows = remember(tab,books,films,effective,tips,options) {
         val visible =
         when (tab) {
@@ -114,7 +124,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
         options.applyTo(Hints.prioritize(visible,effective,tips),true)
     }
     val groups = sources
-    val fetching = groups.any { it in tasks.keys || it !in feeds.keys }
+    val fetching = restriction == null && groups.any { it in tasks.keys || it !in feeds.keys }
     val failures = groups.filter { feeds[it]?.failure != null && it !in tasks.keys }
     val more = groups.filter { feeds[it]?.next != null && feeds[it]?.failure == null }
     val limited = groups.any { feeds[it]?.limited == true }
@@ -135,11 +145,11 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
     }
     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
         if (!SubjectSearch.isIsbn(query)) FilterChip(people,{ focus.clearFocus();people=!people;state.requestScrollToItem(0) },
-            label={Text("人物")},leadingIcon={Icon(Icons.Rounded.Person,null,Modifier.size(16.dp))})
+            label={Text("人物")},leadingIcon={Icon(Glyph.Person,null,Modifier.size(16.dp))})
         Text(options.label.ifBlank { "长按条目快速标记" },Modifier.weight(1f).padding(horizontal=9.dp),
             style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
         TextButton(onClick={focus.clearFocus();sheet=true}) {
-            Icon(Icons.Rounded.Tune,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text("筛选")
+            Icon(Glyph.Tune,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text("筛选")
         }
     }
     if (fetching && rows.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -203,7 +213,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
                 }
             }
         }
-        for (group in failures) item(key="error$group") {
+        if (restriction == null) for (group in failures) item(key="error$group") {
             val prefix = if (group) "图书" else "影视"
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(prefix + " · " + feeds[group]?.failure.orEmpty(), Modifier.weight(1f),
@@ -214,6 +224,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
         item(key="tail") {
             Box(Modifier.fillMaxWidth().padding(vertical=12.dp),contentAlignment=Alignment.Center) {
                 when {
+                    restriction != null -> Text(restriction.orEmpty(), color=MaterialTheme.colorScheme.error)
                     fetching -> LoadingIndicator()
                     more.isNotEmpty() -> {
                         // Only auto-advance on a user scroll. Sparse TV pages stay reachable manually.
@@ -250,7 +261,7 @@ private fun QuickMark(item:Title,active:Boolean,overview:Overview,close:()->Unit
                     Text(item.title,style=MaterialTheme.typography.titleLarge,maxLines=2,overflow=TextOverflow.Ellipsis)
                     Text(item.subtitle,style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
                 }
-                IconButton(enabled=!writing,onClick=close) { Icon(Icons.Rounded.Close,"关闭快速标记") }
+                IconButton(enabled=!writing,onClick=close) { Icon(Glyph.Close,"关闭快速标记") }
             }
             panel()
         }

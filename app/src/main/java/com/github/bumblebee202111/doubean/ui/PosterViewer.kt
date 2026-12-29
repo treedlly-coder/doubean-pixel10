@@ -8,8 +8,6 @@ import androidx.compose.foundation.gestures.*
 import androidx.compose.animation.core.*
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.*
@@ -23,6 +21,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.rememberConstraintsSizeResolver
 import coil3.BitmapImage
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -118,7 +117,7 @@ internal fun PosterViewer(item: Title, close: () -> Unit) {
                 translationY = shift.y + drop
             })
         IconButton(onClick = close, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-            Icon(Icons.Rounded.Close, "关闭大图", tint = Color.White)
+            Icon(Glyph.Close, "关闭大图", tint = Color.White)
         }
     }
 }
@@ -136,17 +135,22 @@ internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifie
         val tint = LocalPosterTint.current
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
+        val size = rememberConstraintsSizeResolver()
         val cached = remember(url,tint) { if (tint != null) posterAccents.get(url) else null }
-        val model: Any = remember(url, tint) {
-            if (tint == null || cached != null) url else ImageRequest.Builder(context).data(url).allowHardware(false).build()
+        val model = remember(context, url, tint, size) {
+            ImageRequest.Builder(context).data(url).size(size)
+                .allowHardware(tint == null || cached != null)
+                .build()
         }
-        AsyncImage(model = model, contentDescription = contentDescription, modifier = modifier,
+        AsyncImage(model = model, contentDescription = contentDescription, modifier = modifier.then(size),
             onSuccess = { loaded ->
                 val bitmap = (loaded.result.image as? BitmapImage)?.bitmap
                 if (tint != null && cached != null) tint.value = cached
                 else if (tint != null && bitmap != null && bitmap.config != android.graphics.Bitmap.Config.HARDWARE) {
                     scope.launch {
                         tint.value = withContext(Dispatchers.Default) {
+                            posterAccents.get(url)?.let { return@withContext it }
+                            if (bitmap.isRecycled) return@withContext null
                             var best = 0f
                             var accent: Color? = null
                             val hsv = FloatArray(3)

@@ -8,13 +8,13 @@ android {
     compileSdk = libs.versions.compileSdk.get().toInt()
     defaultConfig {
         applicationId = "com.github.bumblebee202111.doubean.pixel10"
-        versionName = "0.27.0"
-        versionCode = 270000
+        versionName = "0.30.0"
+        versionCode = 300000
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         ndk { abiFilters += listOf("arm64-v8a") }
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
@@ -49,7 +49,6 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation("androidx.compose.animation:animation")
-    implementation(libs.androidx.compose.material.iconsExtended)
     implementation(libs.okhttp3)
     add("collectImplementation", "androidx.profileinstaller:profileinstaller:1.4.1")
     implementation(platform(libs.coil.bom))

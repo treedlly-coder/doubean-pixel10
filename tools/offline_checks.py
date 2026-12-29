@@ -28,6 +28,12 @@ def main():
         assert 'getCookie(' not in code and 'addJavascriptInterface' not in code
         if file.name != 'AccountPage.kt':
             assert 'WebView(' not in code, file
+    icons = next(file for file in files if file.name == "Glyph.kt").read_text()
+    declared=set(re.findall(r"val (\w+) by symbol",icons))
+    references=set(re.findall(r"Glyph\.(\w+)", "\n".join(file.read_text() for file in files)))
+    assert declared and declared == references, declared ^ references
+    assert "material-icons-extended" not in (ROOT / "gradle/libs.versions.toml").read_text()
+    print("Local vector symbols checked:", len(declared),flush=True)
     print('Resources, SDK levels, wrapper archive and WebView placement checked.', flush=True)
     with tempfile.TemporaryDirectory() as path:
         subprocess.run(['java', '-m', 'jdk.compiler/com.sun.tools.javac.Main', '-encoding', 'UTF-8',

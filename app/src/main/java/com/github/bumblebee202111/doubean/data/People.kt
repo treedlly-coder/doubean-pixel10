@@ -12,13 +12,25 @@ internal data class PersonRef(val name:String,val role:String,val avatar:String?
 internal data class Biography(val alias:String="",val portrait:String?=null,val info:String="",val bio:String="")
 
 internal object People {
+    private val dots = Regex("""\s*[•‧・·∙⋅]\s*""")
+    private val spaces = Regex("""\s+""")
+    internal fun nameKey(text: String) =
+        java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC)
+            .trim().lowercase().replace(dots,"·").replace(spaces," ")
+
+    private fun matchesHeading(title: String, name: String): Boolean {
+        val key = nameKey(name)
+        return key.isNotEmpty() && (title == key || title.startsWith("$key ") || title.endsWith(" $key"))
+    }
+
     fun parse(html:String,hint:Hint):Biography {
         rejectVerificationPage(html)
         val doc=Jsoup.parse(html)
         val heading=doc.selectFirst("h1, .personage-name, .celebrity-info .name")?.text().orEmpty().trim()
             .ifBlank { doc.title().substringBefore(" - ").substringBefore(" (豆瓣").substringBefore("｜").trim() }
         val labels=listOf(hint.label,hint.alias).filter(String::isNotBlank)
-        if (labels.none { n -> heading==n || heading.startsWith(n+" ") || heading.endsWith(" "+n) })
+        val normalized = nameKey(heading)
+        if (labels.none { matchesHeading(normalized,it) })
             throw IOException("Unconfirmed person")
         val intro=doc.selectFirst("#intro .all, #intro .bd, #intro .intro, .personage-intro, #intro, .celebrity-intro")
         intro?.select("script,style,button,.short,.more,.report")?.remove()
@@ -37,7 +49,7 @@ internal object People {
 
     suspend fun biography(who:PersonRef):Biography = withContext(Dispatchers.IO) {
         val hint=who.hint ?: Hints.load(who.book,who.name).filter {
-            it.person && (it.label==who.name || it.alias==who.name)
+            it.person && (nameKey(it.label)==nameKey(who.name) || nameKey(it.alias)==nameKey(who.name))
         }.singleOrNull() ?: return@withContext Biography()
         require(hint.person && hint.book==who.book && hint.id.matches(Regex("[0-9]{1,16}")))
         val base=if (who.book) "https://book.douban.com/" else "https://movie.douban.com/"

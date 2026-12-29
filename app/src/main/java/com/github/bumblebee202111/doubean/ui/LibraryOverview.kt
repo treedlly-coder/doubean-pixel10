@@ -4,9 +4,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -79,7 +76,7 @@ internal class Overview {
 internal fun ProfileIcon(profile: RecordPage?) {
     val colors = MaterialTheme.colorScheme
     Rosette(colors.primary, 82.dp) {
-        Icon(Icons.Rounded.AutoStories, null, Modifier.size(38.dp), tint = colors.onPrimary)
+        Icon(Glyph.AutoStories, null, Modifier.size(38.dp), tint = colors.onPrimary)
         if (profile?.avatar != null) {
             AsyncImage(profile.avatar, null, Modifier.size(68.dp).clip(CircleShape), contentScale = ContentScale.Crop)
         }
@@ -102,11 +99,11 @@ internal fun LibraryCards(overview: Overview, statuses: Map<Section,String>, ena
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                         .clickable(enabled) { show(type, "collect") }.heightIn(min = 48.dp).padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (book) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.Movie, null)
+                        Icon(if (book) Glyph.MenuBook else Glyph.Movie, null)
                         Text(if (book) "我的读书" else "我的影视", Modifier.weight(1f).padding(start = 10.dp),
                             style = MaterialTheme.typography.titleLarge)
                         if (state != null && state != "已读取") Text(state, style = MaterialTheme.typography.labelSmall, color = colors.error)
-                        Icon(Icons.Rounded.ChevronRight,null)
+                        Icon(Glyph.ChevronRight,null)
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         states.forEachIndexed { i, key ->

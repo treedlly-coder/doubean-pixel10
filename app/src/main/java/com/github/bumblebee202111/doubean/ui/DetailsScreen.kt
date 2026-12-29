@@ -7,8 +7,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.ui.text.font.FontWeight
 import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
@@ -28,9 +26,6 @@ import coil3.compose.AsyncImage
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.pager.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -43,10 +38,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
+// Keep the jump target and the order of leading list slots in one place.
+private enum class DetailSlot { Hero, Switch, Score, Mark }
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DetailsScreen(
-    subject: Title, details: MutableMap<String, Details>, visible: Boolean,
+    subject: Title, details: MutableMap<String, Details>, firstPages: PreviewCache<Pair<String,Boolean>,CommentPage>, visible: Boolean,
     active: Boolean, verified: () -> Unit, saved: (com.github.bumblebee202111.doubean.feature.login.PersonalRating) -> Unit,
     related: (Title) -> Unit,
     open: (Page) -> Unit, back: () -> Unit, cover: @Composable (Title, Modifier) -> Unit, overview:Overview, seek:suspend (Float?)->Unit
@@ -66,7 +64,8 @@ internal fun DetailsScreen(
     val filters=remember(subject) { CommentFilters() }
     var person by remember(subject) { mutableStateOf<PersonRef?>(null) }
     var sheet by remember(subject) { mutableStateOf<Boolean?>(null) }
-    val comments = rememberCommentList(subject, visible && review==null && pager.settledPage == 1, result, filters, !finished && problem==null, { review = it }) {
+    var restriction by remember(subject) { mutableStateOf<String?>(null) }
+    val comments = rememberCommentList(subject, firstPages, restriction, { restriction=it }, visible && review==null && pager.settledPage == 1, result, filters, !finished && problem==null, { review = it }) {
         open(Page("豆瓣短评", subject.page + "comments/"))
     }
     val exit: () -> Unit = {
@@ -93,24 +92,24 @@ internal fun DetailsScreen(
             scope.launch { scale.animateTo(1f, spring()) }
         }
     }
-    LaunchedEffect(subject, retry, visible) {
+    LaunchedEffect(subject, retry, visible, restriction) {
         if (!visible || finished) return@LaunchedEffect
+        if (restriction != null) {
+            problem=restriction
+            return@LaunchedEffect
+        }
         problem = null
         try {
             val detail = DetailsSource.load(subject) { result = it }
-            if (details.size >= 12) details.remove(details.keys.first())
+            if (details.size >= 12 && subject.page !in details) details.remove(details.keys.first())
             details[subject.page] = detail
             result = detail
             finished = true
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (e: Exception) {
-            problem = when (e) {
-                is SiteCheck -> "豆瓣返回了验证页。可打开原页完成验证并查看。"
-                is CatalogHttp -> "豆瓣暂未提供详情（HTTP ${e.status}）。"
-                is java.net.UnknownHostException, is java.net.SocketTimeoutException -> "网络连接失败，请稍后重试。"
-                else -> "未取得完整资料，可重试或在豆瓣原页查看。"
-            }
+            problem = e.readMessage()
+            if (e.accessLimited()) restriction = problem
         }
     }
     val displayed = remember(subject, result?.artwork) {
@@ -128,10 +127,14 @@ internal fun DetailsScreen(
         derivedStateOf { list.firstVisibleItemIndex>0 || list.firstVisibleItemScrollOffset>collapseAt }
     }
     val current=result
+    val publicScore = current?.score?.takeIf { it.isNotBlank() } ?: subject.score
+    val compactScore = remember(publicScore) {
+        publicScore.toDoubleOrNull()?.takeIf { it > 0 && it <= 10 }?.let { "★ %.1f".format(java.util.Locale.ROOT,it) }
+    }
     if (visible) person?.let { PersonSheet(it,{person=null}) { row -> person=null;related(row) } }
     if (sheet!=null && current!=null && visible) CompanionSheet(subject,current,sheet==true,{sheet=null},related)
     fun tab(index:Int) {
-        if (index!=pager.currentPage) {
+        if (index!=pager.targetPage) {
             view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
             scope.launch { pager.animateScrollToPage(index) }
         }
@@ -145,7 +148,7 @@ internal fun DetailsScreen(
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
             Row(Modifier.fillMaxWidth().background(barColor).statusBarsPadding().padding(horizontal=4.dp),
                 verticalAlignment=Alignment.CenterVertically) {
-                IconButton(onClick=exit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack,"返回") }
+                IconButton(onClick=exit) { Icon(Glyph.ArrowBack,"返回") }
                 val label=when {
                     review!=null -> "长评"
                     collapsed || pager.currentPage==1 -> subject.title
@@ -154,12 +157,16 @@ internal fun DetailsScreen(
                 Crossfade(label,modifier=Modifier.weight(1f),label="收起标题") {
                     Text(it,style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
+                if (compactScore!=null && (collapsed || pager.currentPage==1 || review!=null)) {
+                    Text(compactScore, maxLines=1, color=colors.primary, fontWeight=FontWeight.Bold,
+                        style=MaterialTheme.typography.labelLarge, modifier=Modifier.padding(horizontal=4.dp))
+                }
                 if (review==null) IconButton(onClick={
                     scope.launch {
                         pager.scrollToPage(0)
-                        list.requestScrollToItem(3,-(64*view.resources.displayMetrics.density).toInt())
+                        list.requestScrollToItem(DetailSlot.Mark.ordinal,-(64*view.resources.displayMetrics.density).toInt())
                     }
-                }) { Icon(Icons.Rounded.BookmarkBorder,"跳到我的标记") }
+                }) { Icon(Glyph.BookmarkBorder,"跳到我的标记") }
                 IconButton(onClick={
                     val send=Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_TEXT,"《"+subject.title+"》 "+subject.page)
@@ -167,14 +174,14 @@ internal fun DetailsScreen(
                     catch (_:android.content.ActivityNotFoundException) {
                         android.widget.Toast.makeText(context,"未找到可分享的应用",android.widget.Toast.LENGTH_SHORT).show()
                     }
-                }) { Icon(Icons.Rounded.Share,"分享条目") }
+                }) { Icon(Glyph.Share,"分享条目") }
                 IconButton(onClick={open(Page(subject.title,subject.page))}) {
-                    Icon(Icons.AutoMirrored.Rounded.OpenInNew,"豆瓣原页")
+                    Icon(Glyph.OpenInNew,"豆瓣原页")
                 }
             }
             val article = review
             if (article != null) {
-                Article(subject, article) {
+                Article(subject, article, { restriction = it }) {
                     open(Page("豆瓣长评","https://"+subject.section.site+".douban.com/review/"+article.id+"/"))
                 }
             } else {
@@ -188,30 +195,32 @@ internal fun DetailsScreen(
                     } else {
                         LazyColumn(state=list,contentPadding=PaddingValues(bottom=26.dp),
                             verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                            item(key="hero") {
-                                SubjectHeader(displayed,result,tint,background,cover,{zoom=true},{sheet=true}) { author ->
-                                    person=PersonRef(author,"作者",origin=subject,
-                                        intro=result?.authorIntro.orEmpty().takeIf {
-                                            Companions.names(result?.fact("作者").orEmpty()).size==1
-                                        }.orEmpty())
-                                }
-                            }
-                            stickyHeader(key="switch") {
-                                Box(Modifier.fillMaxWidth().background(colors.surface)
-                                    .padding(horizontal=16.dp,vertical=5.dp)) { DetailSwitch(pager,::tab) }
-                            }
-                            item(key="distribution") {
-                                Box(Modifier.padding(horizontal=16.dp)) {
-                                    RatingSummary(result?.score?.takeIf { it.isNotBlank() } ?: subject.score,
-                                        result?.votes?.takeIf { it>0 } ?: subject.votes,result?.distribution.orEmpty(),chartGrowth) { star ->
-                                        filters.filter(star)
-                                        tab(1)
+                            for (slot in DetailSlot.entries) when (slot) {
+                                DetailSlot.Hero -> item(key=slot) {
+                                    SubjectHeader(displayed,result,tint,background,cover,{zoom=true},{sheet=true}) { author ->
+                                        person=PersonRef(author,"作者",origin=subject,
+                                            intro=result?.authorIntro.orEmpty().takeIf {
+                                                Companions.names(result?.fact("作者").orEmpty()).size==1
+                                            }.orEmpty())
                                     }
                                 }
+                                DetailSlot.Switch -> stickyHeader(key=slot) {
+                                    Box(Modifier.fillMaxWidth().background(colors.surface)
+                                        .padding(horizontal=16.dp,vertical=5.dp)) { DetailSwitch(pager,::tab) }
+                                }
+                                DetailSlot.Score -> item(key=slot) {
+                                    Box(Modifier.padding(horizontal=16.dp)) {
+                                        RatingSummary(publicScore,
+                                            result?.votes?.takeIf { it>0 } ?: subject.votes,result?.distribution.orEmpty(),chartGrowth) { star ->
+                                            filters.filter(star)
+                                            tab(1)
+                                        }
+                                    }
+                                }
+                                DetailSlot.Mark -> item(key=slot) { Box(Modifier.padding(horizontal=16.dp)) { rating() } }
                             }
-                            item(key="ratings") { Box(Modifier.padding(horizontal=16.dp)) { rating() } }
                             val data = result
-                            if (data != null && data.retryAfter > 0L) panel(key="retryDetails") {
+                            if (data != null && data.retryAfter > 0L && restriction==null) panel(key="retryDetails") {
                                 var ready by remember(data.retryAfter) { mutableStateOf(false) }
                                 LaunchedEffect(data.retryAfter) {
                                     kotlinx.coroutines.delay((data.retryAfter-android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0))
@@ -225,10 +234,10 @@ internal fun DetailsScreen(
                                 if (problem != null) {
                                     Text(problem.orEmpty())
                                     Row {
-                                        TextButton(onClick = { retry++ }) { Text("重试") }
+                                        if (restriction == null) TextButton(onClick = { retry++ }) { Text("重试") }
                                         TextButton(onClick = { open(Page(subject.title, subject.page)) }) { Text("打开原页") }
                                     }
-                                } else LinearProgressIndicator(Modifier.fillMaxWidth())
+                                } else ReadingPlaceholder()
                             } else {
                                 if (data.description.isNotEmpty()) panel(key="description") {
                                     Row(verticalAlignment=Alignment.CenterVertically) {
@@ -236,7 +245,7 @@ internal fun DetailsScreen(
                                             style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
                                         if (expanded || overflow) FilledTonalIconButton(onClick={expanded=!expanded},
                                             modifier=Modifier.size(38.dp)) {
-                                            Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                            Icon(if (expanded) Glyph.ExpandLess else Glyph.ExpandMore,
                                                 if (expanded) "收起" else "展开")
                                         }
                                     }
@@ -257,7 +266,7 @@ internal fun DetailsScreen(
                                                 person=PersonRef(name,role,photo,origin=subject,
                                                     intro=if (book && names.size==1) data.authorIntro else "")
                                             },label={Text("$role · $name")},leadingIcon={
-                                                Icon(Icons.Rounded.Person,null,Modifier.size(19.dp))
+                                                Icon(Glyph.Person,null,Modifier.size(19.dp))
                                             })
                                         }
                                     }
@@ -305,7 +314,7 @@ internal fun DetailsScreen(
                                 if (facts.isNotEmpty()) panel(key="facts") {
                                     ExtraText(if (book) "出版信息" else "详细资料",facts.joinToString("\n"))
                                 }
-                                if (finished && !data.mobileRestricted) panel(key = "more") {
+                                if (finished && !data.mobileRestricted && restriction == null) panel(key = "more") {
                                     RelatedTitles(subject, data, details, visible, related)
                                 }
                             }
@@ -319,17 +328,20 @@ internal fun DetailsScreen(
 }
 
 @Composable
-private fun Article(subject: Title, review: Review, original:()->Unit) {
+private fun Article(subject: Title, review: Review, limit: (String)->Unit, original:()->Unit) {
     var size by remember(review.id) { mutableIntStateOf(1) }
     val list=rememberLazyListState()
     var paragraphs by remember { mutableStateOf<List<String>?>(null) }
-    var failed by remember { mutableStateOf(false) }
+    var failed by remember(review.id) { mutableStateOf<Exception?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     LaunchedEffect(review.id, reload) {
-        failed = false
+        failed = null
         try { paragraphs = DetailsSource.read(subject, review) }
         catch (cancel: CancellationException) { throw cancel }
-        catch (_: Exception) { failed = true }
+        catch (e: Exception) {
+            failed = e
+            if (e.accessLimited()) limit(e.readMessage())
+        }
     }
     val ink=MaterialTheme.colorScheme
     LinearProgressIndicator(progress={
@@ -347,8 +359,12 @@ private fun Article(subject: Title, review: Review, original:()->Unit) {
                 TextButton(onClick=original) { Text("原文") }
             }
         }
-        if (failed) item { TextButton(onClick={reload++}) { Text("长评加载失败，点此重试") } }
-        else if (paragraphs==null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        val failure = failed
+        if (failure != null) item {
+            Text(failure.readMessage(),color=ink.onSurfaceVariant)
+            if (!failure.accessLimited()) TextButton(onClick={reload++}) { Text("重试") }
+        }
+        else if (paragraphs==null) item { ReadingPlaceholder() }
         items(paragraphs.orEmpty()) {
             Text(it,style=MaterialTheme.typography.bodyLarge,fontSize=(15+size*2).sp,lineHeight=(26+size*3).sp)
         }
@@ -363,12 +379,12 @@ private fun ExtraText(heading: String, body: String) {
             Row(Modifier.fillMaxWidth().clickable { expanded=!expanded }.padding(15.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 Icon(when (heading) {
-                    "作者介绍" -> Icons.Rounded.Person
-                    "目录" -> Icons.AutoMirrored.Rounded.List
-                    else -> Icons.Rounded.Info
+                    "作者介绍" -> Glyph.Person
+                    "目录" -> Glyph.List
+                    else -> Glyph.Info
                 },null,tint=MaterialTheme.colorScheme.primary)
                 Text(heading,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-                Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                Icon(if (expanded) Glyph.ExpandLess else Glyph.ExpandMore,
                     if (expanded) "收起" else "展开")
             }
             if (expanded) Text(body,Modifier.padding(start=16.dp,end=16.dp,bottom=18.dp),

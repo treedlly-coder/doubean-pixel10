@@ -5,7 +5,6 @@ import androidx.compose.ui.res.stringResource
 import com.github.bumblebee202111.doubean.R
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.*
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.fadeIn
@@ -19,14 +18,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.pager.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.ui.graphics.lerp
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,18 +49,13 @@ internal class ShelfModel : androidx.lifecycle.ViewModel() {
     var selected by mutableStateOf<Title?>(null)
     var session: SearchSession? = null
     val details = linkedMapOf<String, Details>()
+    val firstPages = PreviewCache<Pair<String,Boolean>,CommentPage>(6,90_000)
     val overview = Overview()
     val cache = mutableStateMapOf<ListKey,List<Title>>()
     val offsets = mutableMapOf<ListKey,Int>()
 }
 
 internal val LocalTransition = staticCompositionLocalOf<@Composable (String,Modifier)->Modifier> { { _,m -> m } }
-
-@Composable
-private fun NavSymbol(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, chosen: Boolean) {
-    val size = animateFloatAsState(if (chosen) 1.12f else .95f,spring(.58f,480f),label="导航回弹")
-    Icon(icon,label,Modifier.graphicsLayer { scaleX = size.value; scaleY = size.value })
-}
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -170,8 +159,6 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
     }
     SideEffect { model.session = session }
     if (session != null) key(session) { session.Load() }
-    val labels = listOf("发现", "我的")
-    val icons = listOf(Icons.Rounded.Explore, Icons.Rounded.Person)
     val focus = LocalFocusManager.current
     fun exitSearch() {
         focus.clearFocus()
@@ -206,7 +193,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                 val cover: @Composable (Title, Modifier) -> Unit = { row, m -> Poster(row,transform(row.page,m)) }
                 CompositionLocalProvider(LocalTransition provides transform) {
                     if (item != null) {
-                        DetailsScreen(item, details, page == null && selected == item,
+                        DetailsScreen(item, details, model.firstPages, page == null && selected == item,
                             account == AccountState.ACTIVE, { updateAccount(AccountState.ACTIVE) },
                             { overview.saved(item,it); recordState.clear() },
                             { next ->
@@ -226,18 +213,10 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                             })
                     } else {
                         Scaffold(bottomBar = {
-                            if (!searching) NavigationBar(containerColor = lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primaryContainer, .33f)) {
-                                labels.forEachIndexed { i, title ->
-                                    NavigationBarItem(selected = tab == i, onClick = {
-                                        if (i != tab) {
-                                            view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
-                                            focus.clearFocus()
-                                            library = null
-                                            tab = i
-                                        }
-                                    }, icon = { NavSymbol(icons[i],title,tab == i) },
-                                        colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.secondaryContainer))
-                                }
+                            if (!searching) CompactNavigation(tab) { index ->
+                                focus.clearFocus()
+                                library = null
+                                tab = index
                             }
                         }) { padding ->
                             Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
@@ -371,7 +350,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
 internal fun Poster(row: Title, modifier: Modifier) {
     Box(modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center) {
-        Icon(if (row.section == Section.BOOK) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.Movie, null,
+        Icon(if (row.section == Section.BOOK) Glyph.MenuBook else Glyph.Movie, null,
             tint = MaterialTheme.colorScheme.outline)
         Artwork(row, contentDescription = null,
             modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -477,9 +456,9 @@ private fun Browse(
                             Section.MOVIE -> "热映电影"
                             Section.TV -> "热播剧集"
                         } else heading, Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        IconButton(enabled = !feed.loading && !paging, onClick = ::reload) { Icon(Icons.Rounded.Refresh, "刷新") }
+                        IconButton(enabled = !feed.loading && !paging, onClick = ::reload) { Icon(Glyph.Refresh, "刷新") }
                         IconButton(onClick = { open(Page(heading, target)) }) {
-                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, "栏目原页")
+                            Icon(Glyph.OpenInNew, "栏目原页")
                         }
                     }
                     feed.error?.let { message ->
@@ -488,7 +467,7 @@ private fun Browse(
                     }
                 }
             }
-            items(entries, key = { it.id }) { row ->
+            items(entries, key = { it.id },contentType = { "poster" }) { row ->
                 PosterTile(row,overview,select,cover)
             }
             if (key.lane != 0 && entries.isEmpty() && feed.titles.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -525,7 +504,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("我的", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
-            IconButton(onClick = { settings = true }) { Icon(Icons.Rounded.Settings, "设置") }
+            IconButton(onClick = { settings = true }) { Icon(Glyph.Settings, "设置") }
         }
         val profile = overview.shelves.values.firstOrNull { it.name.isNotBlank() || it.avatar != null }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -535,7 +514,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
                 Text(if (active) profile?.name.orEmpty().ifBlank { "豆瓣账号" } else "登录豆瓣",
                     maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (active && sessionVerified) Icon(Icons.Rounded.Verified, null, Modifier.size(19.dp).padding(end = 3.dp), tint = colors.primary)
+                    if (active && sessionVerified) Icon(Glyph.Verified, null, Modifier.size(19.dp).padding(end = 3.dp), tint = colors.primary)
                     Text(when {
                         clearing -> "正在退出…"
                         checking -> "正在更新收藏…"
@@ -547,7 +526,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
             }
             if (active) {
                 if (checking) LoadingIndicator(Modifier.size(36.dp))
-                else IconButton(enabled = enabled, onClick = refresh) { Icon(Icons.Rounded.Refresh, "刷新收藏", tint = colors.primary) }
+                else IconButton(enabled = enabled, onClick = refresh) { Icon(Glyph.Refresh, "刷新收藏", tint = colors.primary) }
             }
         }
         if (active && recordState.containsValue("需要登录")) {
@@ -559,7 +538,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
         }
         LibraryCards(overview, recordState, !clearing, show, select, cover)
         TextButton(enabled = !clearing, onClick = { open(Page("我的豆列","https://www.douban.com/mine/doulists")) }) {
-            Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(18.dp))
+            Icon(Glyph.OpenInNew, null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("我的豆列")
         }
@@ -601,7 +580,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
             }) { Text(if (clearingImages) "正在清理…" else "清除图片缓存") }
             if (cacheMessage.isNotBlank()) Text(cacheMessage, style = MaterialTheme.typography.bodySmall)
             DisplayInfo()
-            Text("$appName  0.27.0", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
+            Text("$appName  ${com.github.bumblebee202111.doubean.BuildConfig.VERSION_NAME}", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceVariant)
         }
     }
