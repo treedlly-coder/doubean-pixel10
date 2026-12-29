@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -25,7 +26,7 @@ import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import kotlinx.coroutines.*
 
 @Composable
-private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->Unit) {
+private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->Unit, compact:Boolean=false) {
     val dark=DoubeanTheme.isDark
     val main=slot==0
     val base=when(slot) {
@@ -39,7 +40,7 @@ private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->
     Surface(onClick={ select(item) },modifier=modifier,shape=shape,color=paint,
         contentColor=if(dark) Color(0xFFFFF7F0) else Color(0xFF2D251E)) {
         CompositionLocalProvider(LocalPosterTint provides tint) {
-            if (main) Box(Modifier.fillMaxSize()) {
+            if (main && !compact) Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=12.dp),
                     verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text("今日推荐",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Black,
@@ -81,6 +82,15 @@ private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->
 @Composable
 internal fun BookShowcase(books:List<Title>,select:(Title)->Unit) {
     val scale=LocalDensity.current.fontScale.coerceIn(1f,2f)
+    val window=LocalConfiguration.current
+    if (window.screenHeightDp<520 && window.screenWidthDp>=600) {
+        Row(Modifier.fillMaxWidth().height(128.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            books.forEachIndexed { i,book ->
+                BookChoice(book,i,Modifier.weight(1f).fillMaxHeight(),select,compact=true)
+            }
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().height((264*scale).dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         BookChoice(books.first(),0,Modifier.weight(1.04f).fillMaxHeight(),select)
         if (books.size>1) Column(Modifier.weight(1f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -95,7 +105,8 @@ internal fun BookShowcase(books:List<Title>,select:(Title)->Unit) {
 internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,ready:Boolean,refresh:Int,select:(Title)->Unit) {
     val colors=MaterialTheme.colorScheme
     val fontScale=LocalDensity.current.fontScale.coerceIn(1f,2f)
-    Box(Modifier.fillMaxWidth().height((220*fontScale).dp).clip(RoundedCornerShape(28.dp))
+    val compact=LocalConfiguration.current.screenHeightDp<520
+    Box(Modifier.fillMaxWidth().height(if (compact) 128.dp else (220*fontScale).dp).clip(RoundedCornerShape(28.dp))
         .background(colors.primary)) {
         HorizontalPager(state,Modifier.fillMaxSize()) { index ->
             val item=rows.getOrNull(index) ?: return@HorizontalPager
@@ -121,13 +132,13 @@ internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,read
                 Artwork(item,null,Modifier.fillMaxSize(),ContentScale.Crop)
                 if (scene!=null) AsyncImage(scene,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(tone,tone.copy(alpha=.76f),tone.copy(alpha=.32f)))))
-                Row(Modifier.fillMaxSize().padding(start=18.dp,end=18.dp,top=14.dp,bottom=28.dp),verticalAlignment=Alignment.CenterVertically,
+                Row(Modifier.fillMaxSize().padding(start=18.dp,end=18.dp,top=if (compact) 6.dp else 14.dp,bottom=if (compact) 20.dp else 28.dp),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                        Text(item.section.label,style=MaterialTheme.typography.labelLarge,color=Color.White,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(if (compact) 2.dp else 8.dp)) {
+                        if (!compact) Text(item.section.label,style=MaterialTheme.typography.labelLarge,color=Color.White,maxLines=1,overflow=TextOverflow.Ellipsis)
                         Text(item.title,LocalTransition.current(item.page+"#title",Modifier),
-                            style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,
-                            maxLines=2,overflow=TextOverflow.Ellipsis,color=Color.White)
+                            style=if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,
+                            maxLines=if (compact) 1 else 2,overflow=TextOverflow.Ellipsis,color=Color.White)
                         val line=listOfNotNull(item.score.takeIf { it.isNotBlank() }?.let { "★ "+it },item.year.takeIf { it.isNotEmpty() }).joinToString("  ·  ")
                         if (line.isNotEmpty()) Text(line,color=Color(0xFFFFDF91),style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }

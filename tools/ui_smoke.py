@@ -213,7 +213,12 @@ try:
     adb('shell','wm','user-rotation','lock','1')
     time.sleep(2)
     find('电影测试1')
+    find('★ 8.6')
     screen('cinema-wide-large')
+    find('图书',True)
+    for i in (1,2,3):
+        find('图书测试'+str(i))
+    screen('books-wide-large')
 finally:
     adb('shell','wm','user-rotation','free')
     adb('shell','settings','put','system','font_scale','1.0')
