@@ -1,0 +1,82 @@
+name: Publish Doujiang v0.26.0
+on:
+  push:
+    branches: ["pixel10/0.26"]
+    paths: [".github/workflows/publish-026.yml"]
+permissions:
+  contents: write
+  actions: read
+concurrency: publish-doujiang-026
+jobs:
+  publish:
+    if: github.repository == 'treedlly-coder/doubean-pixel10' && github.event.before == '2f3cbdab4124994ff1c2c1a280037e6450f94ccb'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v0.26.0
+      BUILD: a611a2893363cb5e7757938934ab0c326c037bc3
+      RUN_ID: "52413517499"
+      ARTIFACT_ID: "18099672627"
+      APK: Doubean-0.26.0-arm64-v8a.apk
+      ARCHIVE: Doubean-0.26.0-arm64-v8a.zip
+      APK_HASH: 820b7d47f2ba658a80ac87b8d1aaa4c29fd297b6b5b409ebd7424c7a20ed872b
+      ZIP_HASH: edb8b4be22cf433454b35af0e061f7a4438124d9cb0e1a2b316ae40b5056a66c
+    steps:
+      - name: Check target and signed build
+        run: |
+          set -euo pipefail
+          api="repos/$GH_REPO"
+          gh api "$api/git/matching-refs/tags/$TAG" | jq -e --arg tag "refs/tags/$TAG" 'all(.[]; .ref != $tag)'
+          for check in 52413517528 52413517552 52413517473 52413517499 52413517382; do
+            gh api "$api/actions/runs/$check" | jq -e --arg sha "$BUILD" '.head_sha == $sha and .head_branch == "pixel10/0.26" and .conclusion == "success"'
+          done
+          gh api "$api/actions/runs/52428829369" | jq -e --arg sha "2f3cbdab4124994ff1c2c1a280037e6450f94ccb" '.head_sha == $sha and .head_branch == "pixel10/0.26" and .conclusion == "success"'
+          gh api "$api/actions/runs/$RUN_ID/artifacts" | jq -e --argjson id "$ARTIFACT_ID" --arg hash "sha256:$ZIP_HASH" 'any(.artifacts[]; .id == $id and .digest == $hash and .expired == false)'
+          gh api "$api/actions/artifacts/$ARTIFACT_ID/zip" > "$ARCHIVE"
+          echo "$ZIP_HASH  $ARCHIVE" | sha256sum -c -
+          unzip -p "$ARCHIVE" "$APK" > "$APK"
+          echo "$APK_HASH  $APK" | sha256sum -c -
+          unzip -p "$ARCHIVE" SHA256SUMS | sha256sum -c -
+          sha256sum "$APK" "$ARCHIVE" > SHA256SUMS
+      - name: Publish verified binaries at the original build commit
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          ## 豆浆 0.26.0 · Pixel 10
+
+          [下载签名 APK](https://github.com/treedlly-coder/doubean-pixel10/releases/download/v0.26.0/Doubean-0.26.0-arm64-v8a.apk) · 最低 Android 16 · arm64-v8a。沿用 0.25.0 的包名与签名证书。ZIP 包含同一 APK 和校验文件。
+
+          ### 发现页
+          - 图书采用一张主推荐和两张副卡。电影和电视剧支持横滑海报，首张可显示剧照，超时后可手动刷新。网格不重复展示推荐内容。
+          - 年度榜单、分类探索和筛选条放在推荐下方。书、影、剧分别保留筛选位置。短屏横向布局收紧推荐区，改善大字号下的标题显示。
+
+          ### 合入 0.25.1 修复
+          - 改进联合署名识别、图书版次查询和候选提示。补充影视资料，改进剧透折叠和详情与评论切换。
+          - 识别返回正常 HTTP 状态的验证页，避免误触发后续搜索。评分仍需保存并确认。
+
+          ### 验证与限制
+          [签名构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52413517499)、[界面回归](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52413517552)、[公开数据](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52413517473)、[Android 账号模拟](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52413517382)和 [Chromium 表单模拟](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52413517528)均通过。模拟器完成 103 个界面检查点，包括 155% 字号横竖屏。
+
+          [覆盖安装测试](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52428829369)使用 Android 16 模拟器，安装正式版 0.25.0，开启壁纸取色后覆盖升级到此签名包。升级成功，取色设置保留。
+
+          此为个人使用版。应用提交 [a611a28](https://github.com/treedlly-coder/doubean-pixel10/commit/a611a2893363cb5e7757938934ab0c326c037bc3) 经过三轮自审和 Gemini Neon 高静态复审。签名 APK 的 SHA-256 为 `820b7d47f2ba658a80ac87b8d1aaa4c29fd297b6b5b409ebd7424c7a20ed872b`，附件 SHA256SUMS 包含 APK 与 ZIP 的校验值。
+
+          验证范围限于静态复审、CI 自动化和模拟数据测试、公开接口只读校验、API 36 模拟器离线未登录覆盖升级。未在 Pixel 10 真机或 Android 17 环境实测。未验证真实登录态与缓存迁移、豆瓣账号切换及真实评分写入与回读、预测性返回手势中途取消、120 Hz 与自适应刷新率表现，也未测试横屏 200% 字号。
+
+          横屏 200% 字号下标题可能截断。电影与电视剧分别记录剧照请求受限状态，切换栏目时另一栏仍可能发起请求。星级分布接口若在成功响应中返回限流码，仍可能请求桌面详情页。部分作品缺少剧照或完整署名，候选版次仍需核对。
+          NOTES
+          gh release create "$TAG" "$APK" "$ARCHIVE" SHA256SUMS --target "$BUILD" --title "豆浆 0.26.0 · Pixel 10" --notes-file notes.md --latest
+      - name: Verify published tag and public downloads
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$BUILD"
+          gh release view "$TAG" --json url,isDraft,isPrerelease,assets --jq '{url,isDraft,isPrerelease,files:[.assets[].name]}'
+          mkdir check
+          cd check
+          for f in "$APK" "$ARCHIVE" SHA256SUMS; do
+            curl --fail --silent --show-error --location --retry 4 --retry-all-errors "https://github.com/$GH_REPO/releases/download/$TAG/$f" -o "$f"
+          done
+          cmp SHA256SUMS ../SHA256SUMS
+          sha256sum -c SHA256SUMS
