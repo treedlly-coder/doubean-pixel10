@@ -24,13 +24,13 @@ jobs:
         run: |
           set -euo pipefail
           api="repos/$GH_REPO"
-          gh api "$api/actions/runs/52451941651" | jq -e '.head_sha=="b09a027e987e8d5e01bcd2cf88cebbcdfbc6dcc9" and .conclusion=="success"'
-          gh api "$api/actions/artifacts/18115672027/zip" > signed.zip
-          echo "9965d8bfc93ef56e917ca5549804d8f3102755aa8ddf3cb1bbae14ce6c2bf486  signed.zip" | sha256sum -c -
+          gh api "$api/actions/runs/52454622928" | jq -e '.head_sha=="30d9ce45ca354e7c6a96da12c3ca7a52fb197888" and .conclusion=="success"'
+          gh api "$api/actions/artifacts/18116189631/zip" > signed.zip
+          echo "1785e169ccd63945f2f79912e7f6c076e4ebb4b0e3d72d1007af7afa63aa15b3  signed.zip" | sha256sum -c -
           unzip -p signed.zip Doubean-0.30.0-arm64-v8a.apk > new.apk
           gh release download v0.27.0 -p Doubean-0.27.0-arm64-v8a.apk -O old.apk
           echo "29fc626519b6d839303b6fbefa5c48289ecbc0fcec082082879cecbba207e9e8  old.apk" | sha256sum -c -
-          echo "70c68d10c95743024d97106b4257a160cfaf14cc9a91683acca0164545c57e32  new.apk" | sha256sum -c -
+          echo "29d94b13807879e63ceddb52d6a232575fa7104b478a6141baee735c1f3cc81d  new.apk" | sha256sum -c -
           for file in old.apk new.apk; do
             "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose --print-certs "$file" > cert.txt
             grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' cert.txt
