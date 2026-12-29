@@ -69,6 +69,9 @@ jobs:
           def tap(n):
               x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
               adb('shell','input','tap',(x+r)//2,(y+b)//2)
+          def center(n):
+              x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
+              return (y+b)//2
           def find(label):
               for _ in range(7):
                   time.sleep(.7)
@@ -78,14 +81,15 @@ jobs:
                   try: root=ET.fromstring(adb('exec-out','cat',path))
                   except ET.ParseError: continue
                   for n in root.iter('node'):
-                      if label in (n.get('text'),n.get('content-desc')) or (label=='switch' and n.get('class')=='android.widget.Switch'):
+                      if label in (n.get('text'),n.get('content-desc')) or (label=='switch' and n.get('checkable')=='true' and abs(center(n)-target_y)<55):
                           return n
+              print([(n.get('class'),n.get('text'),n.get('bounds'),n.get('checkable'),n.get('checked')) for n in root.iter('node') if n.get('package')==app])
               raise AssertionError(label)
           app='com.github.bumblebee202111.doubean.pixel10'
           adb('shell','am','start','-W','-n',app+'/com.github.bumblebee202111.doubean.MainActivity')
           tap(find('我的'))
           tap(find('设置'))
-          find('跟随系统壁纸取色')
+          target_y=center(find('跟随系统壁纸取色'))
           switch=find('switch')
           if sys.argv[1]=='old':
               assert switch.get('checked')=='false'
@@ -98,8 +102,10 @@ jobs:
           app=com.github.bumblebee202111.doubean.pixel10
           adb install old.apk
           adb shell dumpsys package "$app" | grep 'versionCode=250000'
-          python3 check.py old
+          pref=0
+          python3 check.py old && pref=1
           adb install -r new.apk
           adb shell dumpsys package "$app" | grep 'versionCode=260000'
+          test "$pref" = 1
           python3 check.py new
           echo 'PASS signed 0.25.0 to 0.26.0 install -r with persisted preference'
