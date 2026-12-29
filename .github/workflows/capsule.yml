@@ -75,7 +75,15 @@ jobs:
           adb install -r app/build/outputs/apk/debug/*.apk
           adb logcat -c
           adb shell am start -W -n com.github.bumblebee202111.doubean.pixel10.test/com.github.bumblebee202111.doubean.MainActivity
-          python3 tools/capsule_check.py "$PROBE_VERSION"
+          result=0
+          python3 tools/capsule_check.py "$PROBE_VERSION" || result=1
+          adb shell pm clear com.github.bumblebee202111.doubean.pixel10.test
+          adb shell wm size 810x1330
+          sleep 2
+          adb logcat -c
+          adb shell am start -W -n com.github.bumblebee202111.doubean.pixel10.test/com.github.bumblebee202111.doubean.MainActivity --ez slowCinema true
+          python3 tools/capsule_check.py "$PROBE_VERSION" slow
+          exit "$result"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

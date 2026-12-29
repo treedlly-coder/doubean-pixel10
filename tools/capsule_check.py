@@ -25,6 +25,41 @@ def viewport():
     rects=[tuple(map(int,re.findall(r'\d+',n.get('bounds')))) for n in dump().iter('node')
            if n.get('scrollable')=='true' and n.get('package','').endswith('.pixel10.test')]
     return max((b for x,y,r,b in rects if b-y>700),default=0)
+def verify_live_read():
+    # The normal WebView and account.js load books, then await a delayed movie
+    # fetch. All checks below happen before the pending fetch can return.
+    find('今日推荐')
+    tap(find('我的','bounds'))
+    find('去登录',True)
+    assert until(lambda s:'GET MOVIE done' in s,30), 'book response must be processed before movie read'
+    assert 'proof=ACTIVE' in logs() and 'complete=BOOK error=null' in logs()
+    assert logs().count('GET BOOK ')==3
+    time.sleep(.5)
+    screen('pending-movie')
+    adb('shell','input','swipe',545,981,545,319,570)
+    moved=until(lambda s:'scrolled=true' in s,2)
+    screen('pending-scroll')
+    mode=adb('shell','settings','get','secure','navigation_mode').decode().strip()
+    if mode=='2':
+        adb('shell','input','swipe',1,688,485,688,435)
+    else:
+        adb('shell','input','keyevent','4')
+    returned=until(lambda s:'tab=0' in s.split('GET MOVIE done')[-1],4)
+    screen('pending-back')
+    print('MEASURE movie pending scroll',moved,'navigation mode',mode,'returned',returned,flush=True)
+    if not previous:
+        assert moved and returned and 'complete=MOVIE' not in logs()
+        assert logs().count('GET MOVIE ')==1
+        find('今日推荐')
+        print('PASS native account scroll and system back while account.js is awaiting a film response',flush=True)
+if len(sys.argv)>2 and sys.argv[2]=='slow':
+    try:
+        verify_live_read()
+    finally:
+        screen('slow-end')
+        print(logs(),flush=True)
+        print(adb('logcat','-d','-s','AndroidRuntime:E').decode()[-1000:])
+    sys.exit(0)
 try:
     find('今日推荐')
     left, right=find('发现','bounds'),find('我的','bounds')

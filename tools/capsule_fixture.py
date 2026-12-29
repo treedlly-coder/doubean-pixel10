@@ -12,12 +12,30 @@ assert 'android.permission.INTERNET' not in manifest.read_text()
 # A WebView URL navigation must be allowed locally. The emulator has its
 # network interfaces switched off and every login request is served in memory.
 manifest.write_text(permissions)
+main=root/'MainActivity.kt'
+hook="        super.onCreate(savedInstanceState)"
+assert main.read_text().count(hook)==1
+main.write_text(main.read_text().replace(hook,hook+'\n        slowCinema=intent.getBooleanExtra("slowCinema",false)') + '\ninternal var slowCinema = false\n')
 shelf=root/'ui/Shelf.kt'
 s=shelf.read_text()
 assert s.count('if (true) AccountState.ACTIVE')==1
 s=s.replace('if (true) AccountState.ACTIVE','if (prefs.getBoolean("verified", false)) AccountState.ACTIVE')
 anchor='    var tab by rememberSaveable { mutableIntStateOf(0) }'
 assert s.count(anchor)==1
+# Observe native scroll state without adding a pointer handler.
+panel='    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())'
+assert s.count(panel)==1
+s=s.replace(panel,"""
+    val observedScroll = rememberScrollState()
+    LaunchedEffect(observedScroll) {
+        snapshotFlow { observedScroll.value > 60 }.collect { moved ->
+            android.util.Log.i("CapsuleTest","scrolled="+moved+" max="+observedScroll.maxValue)
+        }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(observedScroll)""")
+anchor="recordResult(checking,issue)"
+assert s.count(anchor)==1
+s=s.replace(anchor,anchor+'\n                    android.util.Log.i("CapsuleTest","complete="+checking+" error="+issue?.code)')
 shelf.write_text(s.replace(anchor,anchor+'''
     LaunchedEffect(tab) { android.util.Log.i("CapsuleTest","tab="+tab) }'''))
 # Load only a synthetic profile in the app's own WebView, exercising the normal
@@ -41,7 +59,7 @@ s=s.replace(anchor,anchor+'\n                            android.util.Log.i("Cap
 anchor='    LaunchedEffect(browser) {'
 assert s.count(anchor)==1
 s=s.replace(anchor,anchor+'''
-        if (summary) {
+        if (summary && !com.github.bumblebee202111.doubean.slowCinema) {
             browser.loadDataWithBaseURL("https://m.douban.com/mine/", "<html><body>Local</body></html>", "text/html","UTF-8",null)
             browser.setOnTouchListener { _, event ->
                 if (event.action == 0) android.util.Log.i("CapsuleTest","reader intercepted touch")
@@ -59,4 +77,34 @@ s=s.replace(anchor,anchor+'''
             }
             return@LaunchedEffect
         }''')
-account.write_text(s)
+# Second scenario runs the production reader and JS until a delayed film
+# response, after a populated book response has made the account scrollable.
+head,tail=s.split("internal fun ShelfReader(",1)
+anchor="        browser.webViewClient = object : WebViewClient() {"
+assert tail.count(anchor)==1
+tail=tail.replace(anchor,anchor+"""
+            override fun shouldInterceptRequest(v:WebView,req:WebResourceRequest): WebResourceResponse {
+                val uri=req.url
+                val body=when (uri.path) {
+                    "/mine/" -> {
+                        val wait=if (section==Section.MOVIE)
+                            "<script>const getLocal=fetch.bind(window); window.fetch=async(...a)=>{const r=await getLocal(...a); await new Promise(ok=>setTimeout(ok,12000));return r}</script>"
+                            else ""
+                        "<html><body><div class='user-info'><a href='/people/123/'>Fixture</a></div>"+wait+"</body></html>"
+                    }
+                    "/rexxar/api/v2/user/123/interests" -> {
+                        check(req.method=="GET" && uri.getQueryParameter("count")=="3")
+                        val state=uri.getQueryParameter("status")
+                        android.util.Log.i("CapsuleTest","GET "+section+" "+state)
+                        val item=org.json.JSONObject().put("id",when(state){"done"->"902"; "doing"->"903";else->"904"})
+                            .put("type",section.site).put("title","Fixture")
+                        val row=org.json.JSONObject().put("status",state).put("subject",item)
+                        org.json.JSONObject().put("total",1).put("start",0)
+                            .put("interests",org.json.JSONArray().put(row)).toString()
+                    }
+                    else -> ""
+                }
+                return WebResourceResponse(if(req.isForMainFrame) "text/html" else "application/json","UTF-8",body.byteInputStream())
+            }
+""")
+account.write_text(head+"internal fun ShelfReader("+tail)
