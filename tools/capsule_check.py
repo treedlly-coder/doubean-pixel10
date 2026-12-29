@@ -21,6 +21,26 @@ def dump():
     xml='/data/local/tmp/nav.xml'
     adb('shell','uiautomator','dump',xml)
     return ET.fromstring(adb('exec-out','cat',xml))
+def close_stalled_launcher(tree):
+    # Android 17 can show the launcher's cold-boot ANR repeatedly after "Wait".
+    # Close only that launcher on this disposable AVD, never an app under test.
+    nodes=list(tree.iter('node'))
+    if not any(n.get('text')=="Pixel Launcher isn't responding" for n in nodes): return False
+    assert not any("isn't responding" in (n.get('text') or '') and n.get('text')!="Pixel Launcher isn't responding" for n in nodes)
+    button=next(n for n in nodes if n.get('text')=='Close app')
+    tap(tuple(map(int,re.findall(r'\d+',button.get('bounds')))))
+    print('MEASURE dismissed stalled Pixel Launcher on the AVD',flush=True)
+    time.sleep(2)
+    return True
+def prepare():
+    for _ in range(4):
+        tree=dump()
+        if close_stalled_launcher(tree): continue
+        if any(n.get('text')=='今日推荐' for n in tree.iter('node')):
+            return
+        time.sleep(1)
+    screen('cold-boot')
+    raise AssertionError('launcher did not yield to the application')
 def enter_account(right):
     # Only before any login or reader activity, allow the emulator launcher
     # to settle. Never dismiss a Doubean ANR. Never retry the tap being tested.
@@ -28,7 +48,8 @@ def enter_account(right):
         if 'tab=1' in logs(): break
         tree=dump()
         prompts={n.get('text','') for n in tree.iter('node')}
-        if prompts & {"Pixel Launcher isn't responding","System UI isn't responding","Process system isn't responding"}:
+        if close_stalled_launcher(tree): continue
+        if prompts & {"System UI isn't responding","Process system isn't responding"}:
             print("MEASURE system dialog before login",flush=True)
             wait=next(n for n in tree.iter('node') if n.get('text')=='Wait')
             tap(tuple(map(int,re.findall(r'\d+',wait.get('bounds')))))
@@ -51,6 +72,7 @@ def viewport():
 def verify_live_read():
     # The normal WebView and account.js load books, then await a delayed movie
     # fetch. All checks below happen before the pending fetch can return.
+    prepare()
     find('今日推荐')
     enter_account(find('我的','bounds'))
     assert until(lambda s:'GET MOVIE done' in s,30), 'book response must be processed before movie read'
@@ -83,6 +105,7 @@ if len(sys.argv)>2 and sys.argv[2]=='slow':
         print(adb('logcat','-d','-s','AndroidRuntime:E').decode()[-1000:])
     sys.exit(0)
 try:
+    prepare()
     find('今日推荐')
     left, right=find('发现','bounds'),find('我的','bounds')
     lower=viewport()
