@@ -1,0 +1,105 @@
+name: Verify signed 0.25 to 0.26 update
+on:
+  push:
+    branches: ["pixel10/0.26"]
+    paths: [".github/workflows/upgrade-026.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Bind both binaries and compare certificates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          api="repos/$GH_REPO"
+          gh api "$api/actions/runs/52413517499" | jq -e '.head_sha=="a611a2893363cb5e7757938934ab0c326c037bc3" and .conclusion=="success"'
+          gh api "$api/actions/artifacts/18099672627/zip" > signed.zip
+          echo "edb8b4be22cf433454b35af0e061f7a4438124d9cb0e1a2b316ae40b5056a66c  signed.zip" | sha256sum -c -
+          unzip -p signed.zip Doubean-0.26.0-arm64-v8a.apk > new.apk
+          gh release download v0.25.0 -p Doubean-0.25.0-arm64-v8a.apk -O old.apk
+          echo "031f27faa1513f54fe620733c8c9b4dfae36fafdf237789dd085a8b380b568f7  old.apk" | sha256sum -c -
+          echo "820b7d47f2ba658a80ac87b8d1aaa4c29fd297b6b5b409ebd7424c7a20ed872b  new.apk" | sha256sum -c -
+          for file in old.apk new.apk; do
+            "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose --print-certs "$file" > cert.txt
+            grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' cert.txt
+            grep -Fx 'Number of signers: 1' cert.txt
+            grep -F 'certificate SHA-256 digest: 4e7de63872d89021d12e6cad6d4c988f9d235425fb50963e4126f51ef439441b' cert.txt
+          done
+      - name: Set up API 36
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          image="system-images;android-36;google_apis;x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" "emulator" "$image" >/dev/null
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name shelf --package "$image" --device pixel_7 --path "$ANDROID_AVD_HOME/shelf.avd"
+          test -f "$ANDROID_AVD_HOME/shelf.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/shelf.avd\ntarget=android-36\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/shelf.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          "$ANDROID_HOME/platform-tools/adb" version
+          if [[ ! -w /dev/kvm ]]; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
+      - name: Upgrade existing installation and verify a saved setting without logging in
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -avd shelf -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 -memory 2048 > "$RUNNER_TEMP/emu.log" 2>&1 &
+          trap 'adb emu kill >/dev/null || true' EXIT
+          sleep 5
+          kill -0 "$!" || { tail -35 "$RUNNER_TEMP/emu.log"; exit 1; }
+          timeout 120 adb wait-for-device || { tail -30 "$RUNNER_TEMP/emu.log"; exit 1; }
+          timeout 150 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          sleep 8
+          adb shell wm size 810x1800
+          adb shell wm density 315
+          adb shell input keyevent 82
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell getprop ro.product.cpu.abilist
+          cat > check.py <<'PY'
+          import re, sys, subprocess, time, xml.etree.ElementTree as ET
+          def adb(*args):
+              return subprocess.check_output(['adb',*map(str,args)],timeout=22)
+          def tap(n):
+              x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
+              adb('shell','input','tap',(x+r)//2,(y+b)//2)
+          def find(label):
+              for _ in range(7):
+                  time.sleep(.7)
+                  path='/data/local/tmp/ui.xml'
+                  adb('shell','rm','-f',path)
+                  adb('shell','uiautomator','dump',path)
+                  try: root=ET.fromstring(adb('exec-out','cat',path))
+                  except ET.ParseError: continue
+                  for n in root.iter('node'):
+                      if label in (n.get('text'),n.get('content-desc')) or (label=='switch' and n.get('class')=='android.widget.Switch'):
+                          return n
+              raise AssertionError(label)
+          app='com.github.bumblebee202111.doubean.pixel10'
+          adb('shell','am','start','-W','-n',app+'/com.github.bumblebee202111.doubean.MainActivity')
+          tap(find('我的'))
+          tap(find('设置'))
+          find('跟随系统壁纸取色')
+          switch=find('switch')
+          if sys.argv[1]=='old':
+              assert switch.get('checked')=='false'
+              tap(switch)
+          assert find('switch').get('checked')=='true'
+          print('PASS',sys.argv[1],'dynamic color enabled')
+          adb('shell','input','keyevent','3')
+          time.sleep(2)
+          PY
+          app=com.github.bumblebee202111.doubean.pixel10
+          adb install old.apk
+          adb shell dumpsys package "$app" | grep 'versionCode=250000'
+          python3 check.py old
+          adb install -r new.apk
+          adb shell dumpsys package "$app" | grep 'versionCode=260000'
+          python3 check.py new
+          echo 'PASS signed 0.25.0 to 0.26.0 install -r with persisted preference'
