@@ -83,6 +83,34 @@ find('最近标记')
 adb('shell','input','tap',left[0]+18,(left[1]+left[3])//2)
 find('今日推荐')
 print('UI OK compact centered tabs and both outer taps', left, right,flush=True)
+# Read through to a second page, reverse direction and reopen. No new context history.
+find('图书测试3',True)
+find('评论',True)
+find('连续短评1')
+screen('reading-start')
+def comment_requests(first):
+    return adb('logcat','-d','-s','FixtureComments:I').decode().count('page id=3 latest=false start='+str(first))
+for _ in range(5):
+    adb('shell','input','swipe',410,1440,410,400,430)
+    time.sleep(.8)
+    if comment_requests(10): break
+assert comment_requests(10)==1, 'expected exactly one next-page request'
+screen('reading')
+adb('shell','input','swipe',410,520,410,1200,500)
+find('热门短评')
+screen('reading-back')
+adb('shell','input','keyevent','4')
+find('详情')
+find('我的标记')
+adb('shell','input','keyevent','4')
+find('图书测试3',True)
+find('评论',True)
+find('连续短评1')
+assert comment_requests(0)==1, 'expected an in-memory hit on the first public page'
+print('UI OK first page reused and one additional page fetched',flush=True)
+adb('shell','input','keyevent','4')
+find('我的标记')
+adb('shell','input','keyevent','4')
 find('分类探索',True)
 find('探索图书')
 adb('shell','input','keyevent','4')
@@ -239,33 +267,6 @@ adb('shell','input','keyevent','4')
 find('今日推荐')
 assert abs(find('文学','center')-chip_x)<=8, 'chip jumped after back'
 print('UI OK chip position retained',chip_x,flush=True)
-# Read through to a second page, reverse direction and reopen. No new context history.
-find('图书测试3',True)
-find('评论',True)
-find('连续短评1')
-def comment_requests(first):
-    return adb('logcat','-d','-s','FixtureComments:I').decode().count('page id=3 latest=false start='+str(first))
-for _ in range(5):
-    adb('shell','input','swipe',410,1440,410,400,430)
-    time.sleep(.8)
-    if comment_requests(10): break
-assert comment_requests(10)==1, 'expected exactly one next-page request'
-screen('reading')
-adb('shell','input','swipe',410,520,410,1200,500)
-find('热门短评')
-screen('reading-back')
-adb('shell','input','keyevent','4')
-find('详情')
-find('我的标记')
-adb('shell','input','keyevent','4')
-find('图书测试3',True)
-find('评论',True)
-find('连续短评1')
-assert comment_requests(0)==1, 'expected an in-memory hit on the first public page'
-print('UI OK first page reused and one additional page fetched',flush=True)
-adb('shell','input','keyevent','4')
-find('我的标记')
-adb('shell','input','keyevent','4')
 find('我的',True)
 find('最近标记')
 screen('library')

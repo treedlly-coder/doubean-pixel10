@@ -205,7 +205,9 @@ internal fun rememberCommentList(
                                 if (revealed.remove(c.id)==null) revealed[c.id]=true
                             }
                         }
-                        item(key="tail") {
+                        // The loading/empty state must not anchor the viewport to the footer
+                        // when comments replace it. Only real comments keep a stable ID.
+                        item {
                             when {
                                 feed.busy && source.isEmpty() -> ReadingPlaceholder()
                                 feed.busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
