@@ -300,7 +300,8 @@ async function main(){
     await page.setContent('<div class="nav-user-account"><a href="/people/reader/">读者'+suffix+'</a></div>')
     assert.equal((await execute({...req,stage:'home'})).profile.name,'读者')
     await page.setContent('<div class="nav-user-account"><a href="/people/reader/">我'+suffix+'</a></div>')
-    assert.equal((await execute({...req,stage:'home'})).profile.name,'')
+    // The DOM fallback omits both optional fields when the only text is the menu action.
+    assert.deepEqual((await execute({...req,stage:'home'})).profile,{})
   }
   await page.setContent('<div class="nav-user-account"><a class="bn-more"><span>读者的帐号</span></a><a href="/people/reader/">我的豆瓣</a></div>')
   assert.equal((await execute({...req,stage:'home'})).profile.name,'读者')
