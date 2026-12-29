@@ -143,12 +143,23 @@ try:
         now=[n for n in dump().iter('node') if n.get('text')=='图书测试4']
         assert not now or int(re.findall(r'\d+',now[0].get('bounds'))[1])<before[1]-60
         screen('through')
-        for _ in range(4):
+        # Fling distance varies with the AVD. Require a settled end from the
+        # actual grid, independently of the measured label and tab positions.
+        def at_grid_end(log):
+            return log.rsplit('gridEnd=',1)[-1].startswith('true ')
+        for _ in range(8):
             adb('shell','input','swipe',660,1420,660,320,360)
-            time.sleep(.7)
+            if until(at_grid_end,1.6): break
+        assert at_grid_end(logs()), 'book grid did not settle at the end'
         last=find('图书测试18','bounds')
+        middle=find('图书测试17','bounds')
+        ratings=[tuple(map(int,re.findall(r'\d+',n.get('bounds'))))
+                 for n in dump().iter('node') if (n.get('text') or '').strip()=='8.6']
         screen('last')
         assert last[3]<left[1],(last,left)
+        assert middle[3]<left[1] and at_grid_end(logs()),(middle,left)
+        assert ratings and middle[3]<=max(b[3] for b in ratings)<left[1], (ratings,left)
+        print('MEASURE last center title and rating bottom',middle,max(b[3] for b in ratings),flush=True)
         print('PASS swipe from side of capsule, last row visible above capsule',last,flush=True)
 finally:
     screen('end')

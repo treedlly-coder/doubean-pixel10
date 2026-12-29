@@ -23,6 +23,21 @@ s=s.replace('if (true) AccountState.ACTIVE','if (prefs.getBoolean("verified", fa
 tab_anchor='    var tab by rememberSaveable { mutableIntStateOf(0) }'
 assert s.count(tab_anchor)==1
 # Observe native scroll state without adding a pointer handler.
+grid_anchor='        LazyVerticalGrid(columns = GridCells.Fixed(3), state = grid,'
+assert s.count(grid_anchor)==1
+s=s.replace(grid_anchor,"""
+        if (active && section == Section.BOOK && key.lane == 0) {
+            LaunchedEffect(grid) {
+                snapshotFlow {
+                    !grid.isScrollInProgress && grid.canScrollBackward && !grid.canScrollForward
+                }.collect { atEnd ->
+                    val info = grid.layoutInfo
+                    android.util.Log.i("CapsuleTest","gridEnd="+atEnd+" items="+info.totalItemsCount+
+                        " lastIndex="+info.visibleItemsInfo.lastOrNull()?.index)
+                }
+            }
+        }
+"""+grid_anchor)
 panel='    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())'
 assert s.count(panel)==1
 s=s.replace(panel,"""
