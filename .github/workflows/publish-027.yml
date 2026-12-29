@@ -9,7 +9,7 @@ permissions:
 concurrency: publish-doujiang-027
 jobs:
   publish:
-    if: github.repository == 'treedlly-coder/doubean-pixel10' && github.event.before == '7772e63b53364d43c7ddb46d6e99338fc99c34b0'
+    if: github.repository == 'treedlly-coder/doubean-pixel10' && github.event.before == '8d35a2a070da1e35fd96009452648946f33775f3'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -74,7 +74,10 @@ jobs:
 
           V3 签名证书 SHA-256 为 `4e7de63872d89021d12e6cad6d4c988f9d235425fb50963e4126f51ef439441b`。附件 SHA256SUMS 提供两份文件的校验值。
           NOTES
-          gh release create "$TAG" "$APK" "$ARCHIVE" SHA256SUMS --target "$BUILD" --title "豆浆 0.27.0 · Pixel 10" --notes-file notes.md --latest
+          # Create the tag separately and verify the target before creating a release.
+          gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$BUILD" --jq .object.sha
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$BUILD"
+          gh release create "$TAG" --verify-tag "$APK" "$ARCHIVE" SHA256SUMS --target "$BUILD" --title "豆浆 0.27.0 · Pixel 10" --notes-file notes.md --latest
       - name: Verify published tag and public downloads
         run: |
           set -euo pipefail
