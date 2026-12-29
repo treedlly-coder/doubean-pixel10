@@ -16,7 +16,7 @@ if sys.argv[1] == 'prepare':
         if event=='commit':
             patch(details,needle,'} else { '+report+'; exit() }')
         else:
-            patch(details,needle,report+'\n                '+needle)
+            patch(details,needle,report+'\n'+('            ' if event=='cancel' else '                ')+needle)
     sys.exit(0)
 
 assert sys.argv[1]=='verify'
@@ -35,18 +35,18 @@ assert mode=='2', 'gesture navigation required'
 find('图书测试1',True)
 find('5星，占比48.2%')
 time.sleep(1)
-for width in [46,64,80]:
-    drag(width,850)
-    events=logs()
-    if 'commit leaving=true' in events:
-        raise AssertionError('short swipe committed unexpectedly: '+events[-300:])
-    if 'cancel leaving=true' in events and 'progress leaving=true' in events:
-        break
-else:
-    raise AssertionError('no cancellation observed: '+logs()[-450:])
+# A short monotonic swipe can still cross SystemUI's commit threshold. Drag back
+# to the edge and explicitly cancel the pointer stream after progress was delivered.
+events=[('DOWN',1),('MOVE',42),('MOVE',125),('MOVE',204),('MOVE',115),('MOVE',42),('MOVE',2),('CANCEL',2)]
+adb('shell','set -e; '+'; sleep 0.12; '.join('input touchscreen motionevent '+op+' '+str(x)+' 890' for op,x in events))
+time.sleep(1.4)
+observed=logs()
+print(observed[-740:],flush=True)
+assert 'progress leaving=true' in observed and 'cancel leaving=true' in observed,observed[-480:]
+assert 'commit leaving=true' not in observed
 find('1星，占比1.4%')
 screen('cancel-detail')
-print('PASS partial edge swipe progressed then cancelled, detail still interactive',flush=True)
+print('PASS reversed edge swipe progressed then cancelled, detail still interactive',flush=True)
 find('查看大图',True)
 find('关闭大图')
 drag(525,510)
