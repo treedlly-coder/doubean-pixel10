@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.github.bumblebee202111.doubean.data.*
 import com.github.bumblebee202111.doubean.feature.login.Page
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -71,12 +72,15 @@ internal fun DetailsScreen(
     val exit: () -> Unit = {
         when {
             review != null -> review = null
-            pager.currentPage == 1 -> { scope.launch { pager.animateScrollToPage(0) } }
+            // Start immediately so a second back sees the destination even before the midpoint.
+            pager.targetPage == 1 -> {
+                scope.launch(start = CoroutineStart.UNDISPATCHED) { pager.animateScrollToPage(0) }
+            }
             else -> back()
         }
     }
     PredictiveBackHandler(enabled = visible && !zoom) { events ->
-        val leaving = review == null && pager.currentPage == 0
+        val leaving = review == null && pager.targetPage == 0
         try {
             events.collect { event ->
                 if (leaving) seek(event.progress) else scale.snapTo(1f - event.progress * .055f)
