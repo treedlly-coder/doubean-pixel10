@@ -1,0 +1,72 @@
+"""Use the same physical taps on the previous and fixed app via the Android input service."""
+import sys
+from pathlib import Path
+# Reuse the exact same view dump/tap helpers on both builds.
+exec(Path('tools/ui_smoke.py').read_text().split("\nfind('图书测试1')",1)[0])
+previous=sys.argv[1]=='previous'
+def logs():
+    return adb('logcat','-d','-s','CapsuleTest:I').decode()
+def until(test,seconds=8):
+    end=time.monotonic()+seconds
+    while time.monotonic()<end:
+        if test(logs()): return True
+        time.sleep(.2)
+    return False
+def tap(bounds):
+    x,y,r,b=bounds
+    adb('shell','input','tap',(x+r)//2,(y+b)//2)
+def at_home():
+    return until(lambda log:'tab=0' in log.split('pending BOOK')[-1],5)
+def dump():
+    xml='/data/local/tmp/nav.xml'
+    adb('shell','uiautomator','dump',xml)
+    return ET.fromstring(adb('exec-out','cat',xml))
+def viewport():
+    rects=[tuple(map(int,re.findall(r'\d+',n.get('bounds')))) for n in dump().iter('node')
+           if n.get('scrollable')=='true' and n.get('package','').endswith('.pixel10.test')]
+    return max((b for x,y,r,b in rects if b-y>700),default=0)
+try:
+    find('今日推荐')
+    left, right=find('发现','bounds'),find('我的','bounds')
+    lower=viewport()
+    print('MEASURE list bottom',lower,'tab bounds',left,right,flush=True)
+    screen('discovery')
+    tap(right)
+    find('去登录',True)
+    assert until(lambda s:'pending BOOK' in s,24), 'waiting for verified fixture login'
+    screen('during')
+    assert 'reply' not in logs()
+    tap(left)
+    changed=at_home()
+    print('MEASURE discovered during read',changed,flush=True)
+    screen('tap')
+    if not previous:
+        assert changed and 'reply' not in logs() and until(lambda s:'disposed' in s), 'tab must interrupt the pending read'
+        assert 'attached=false' in logs() and 'intercepted touch' not in logs()
+        find('今日推荐')
+        tap(right)
+        assert until(lambda s:s.count('pending BOOK')==2,12)
+        adb('shell','input','keyevent','4')
+        assert until(lambda s:s.count('disposed')==2 and s.count('tab=0')>=3)
+        assert 'reply' not in logs()
+        find('今日推荐')
+        print('PASS login return and second read can leave by tab and by back before reply',flush=True)
+        assert lower>=1798, 'the viewport must extend to the screen bottom'
+        x=left[0]//2
+        y=(left[1]+left[3])//2
+        before=find('图书测试4','bounds')
+        adb('shell','input','swipe',x,y,x,y-460,760)
+        time.sleep(1)
+        now=[n for n in dump().iter('node') if n.get('text')=='图书测试4']
+        assert not now or int(re.findall(r'\d+',now[0].get('bounds'))[1])<before[1]-60
+        screen('through')
+        for _ in range(4):
+            adb('shell','input','swipe',660,1420,660,320,360)
+            time.sleep(.7)
+        last=find('图书测试18','bounds')
+        screen('last')
+        assert last[3]<left[1],(last,left)
+        print('PASS swipe from side of capsule, last row visible above capsule',last,flush=True)
+finally:
+    print(logs(),flush=True)
+    print(adb('logcat','-d','-s','AndroidRuntime:E').decode()[-1000:])
