@@ -1,0 +1,143 @@
+name: Verify signed 0.30.1 to 0.9.0 update
+on:
+  push:
+    branches: ["pixel10/0.9"]
+    paths: [".github/workflows/upgrade-09.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [36, 37]
+    env:
+      TARGET_API: ${{ matrix.sdk }}
+    timeout-minutes: 12
+    steps:
+      - name: Bind both binaries and compare certificates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          api="repos/$GH_REPO"
+          gh api "$api/actions/runs/52472766774" | jq -e '.head_sha=="d934f296cd07733332c257752368419398c3c0db" and .conclusion=="success"'
+          gh api "$api/actions/artifacts/18123334767/zip" > signed.zip
+          echo "7eabb38210189613c7ab17aa67650a4dedabfef9c302f4810ec43df31caf340c  signed.zip" | sha256sum -c -
+          unzip -p signed.zip Doubean-0.9.0-arm64-v8a.apk > new.apk
+          gh api "$api/actions/runs/52459171196" | jq -e '.head_sha=="f4952b152b31d82871160145d85dff79a35121ee" and .conclusion=="success"'
+          gh api "$api/actions/artifacts/18119530490/zip" > old.zip
+          echo "e8e3b438584ba53be2906e7850ef4b19db9854655433ae8f7ffb49c4f6110de6  old.zip" | sha256sum -c -
+          unzip -p old.zip Doubean-0.30.1-arm64-v8a.apk > old.apk
+          echo "52838bc799ba2d81e8d65738d0d9fc1ca92cc182449f6ffffed9776213972e66  old.apk" | sha256sum -c -
+          echo "339bba79b2a33f959421f2b0bf6c26376189830f09b234bcf89c4f3360ceeccc  new.apk" | sha256sum -c -
+          for file in old.apk new.apk; do
+            "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose --print-certs "$file" > cert.txt
+            grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' cert.txt
+            grep -Fx 'Number of signers: 1' cert.txt
+            grep -F 'certificate SHA-256 digest: 4e7de63872d89021d12e6cad6d4c988f9d235425fb50963e4126f51ef439441b' cert.txt
+          done
+      - name: Set up the requested Android system image
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          image="system-images;android-36;google_apis;x86_64"
+          if [ "$TARGET_API" = 37 ]; then
+            "$sdk" --list > "$RUNNER_TEMP/packages.txt"
+            image=$(awk '$1 ~ /^system-images;android-37([.]0)?;google_apis;x86_64$/ {print $1; exit}' "$RUNNER_TEMP/packages.txt")
+            if [ -z "$image" ]; then
+              grep 'system-images;android-37' "$RUNNER_TEMP/packages.txt" || true
+              echo 'No API 37 x86_64 Google APIs emulator available'
+              exit 1
+            fi
+          fi
+          echo "Selected $image"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" "emulator" "$image" >/dev/null
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name shelf --package "$image" --device pixel_7 --path "$ANDROID_AVD_HOME/shelf.avd"
+          test -f "$ANDROID_AVD_HOME/shelf.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/shelf.avd\ntarget=%s\n' "$ANDROID_AVD_HOME" "$(cut -d';' -f2 <<< "$image")" > "$ANDROID_AVD_HOME/shelf.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          "$ANDROID_HOME/platform-tools/adb" version
+          if [[ ! -w /dev/kvm ]]; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
+      - name: Upgrade existing installation and verify a saved setting without logging in
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -avd shelf -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 -memory 2048 > "$RUNNER_TEMP/emu.log" 2>&1 &
+          trap 'adb emu kill >/dev/null || true' EXIT
+          sleep 5
+          kill -0 "$!" || { tail -35 "$RUNNER_TEMP/emu.log"; exit 1; }
+          timeout 120 adb wait-for-device || { tail -30 "$RUNNER_TEMP/emu.log"; exit 1; }
+          timeout 150 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          sleep 18
+          sdk=$(adb shell getprop ro.build.version.sdk | tr -d "\r")
+          test "$sdk" = "$TARGET_API"
+          echo "PASS running API $sdk"
+          adb shell wm size 810x1800
+          adb shell wm density 315
+          adb shell input keyevent 82
+          adb shell wm dismiss-keyguard
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell getprop ro.product.cpu.abilist
+          cat > check.py <<'PY'
+          import re, sys, subprocess, time, xml.etree.ElementTree as ET
+          def adb(*args):
+              return subprocess.check_output(['adb',*map(str,args)],timeout=22)
+          def tap(n):
+              x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
+              adb('shell','input','tap',(x+r)//2,(y+b)//2)
+          def center(n):
+              x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
+              return (y+b)//2
+          def find(label):
+              root=ET.Element("hierarchy")
+              for _ in range(14):
+                  time.sleep(.7)
+                  path='/data/local/tmp/ui.xml'
+                  adb('shell','rm','-f',path)
+                  adb('shell','uiautomator','dump',path)
+                  try: root=ET.fromstring(adb('exec-out','cat',path))
+                  except ET.ParseError: continue
+                  # Ignore only a diagnosed cold boot system dialog, never an app failure.
+                  if any(n.get('text') in {"Pixel Launcher isn't responding", "System UI isn't responding",
+                                            "Process system isn't responding"} for n in root.iter('node')):
+                      tap(next(n for n in root.iter('node') if n.get('text')=='Wait'))
+                      print('Waited for launcher or system UI')
+                      continue
+                  for n in root.iter('node'):
+                      if n.get('package')!=app: continue
+                      if label in (n.get('text'),n.get('content-desc')) or (label=='switch' and n.get('checkable')=='true' and abs(center(n)-target_y)<55):
+                          return n
+              print([(n.get('class'),n.get('text'),n.get('bounds'),n.get('checkable'),n.get('checked')) for n in root.iter('node') if n.get('package')==app])
+              print([n.get('package') for n in root.iter('node')][:8])
+              print(adb('logcat','-d','-s','AndroidRuntime:E').decode()[-1200:])
+              raise AssertionError(label)
+          app='com.github.bumblebee202111.doubean.pixel10'
+          adb('shell','am','start','-W','-n',app+'/com.github.bumblebee202111.doubean.MainActivity')
+          tap(find('我的'))
+          tap(find('设置'))
+          target_y=center(find('跟随系统壁纸取色'))
+          switch=find('switch')
+          if sys.argv[1]=='old':
+              assert switch.get('checked')=='false'
+              tap(switch)
+          assert find('switch').get('checked')=='true'
+          print('PASS',sys.argv[1],'dynamic color enabled')
+          adb('shell','input','keyevent','3')
+          time.sleep(2)
+          PY
+          app=com.github.bumblebee202111.doubean.pixel10
+          adb install old.apk
+          adb shell dumpsys package "$app" | grep 'versionCode=300001'
+          python3 check.py old
+          adb install -r new.apk
+          adb shell dumpsys package "$app" | grep 'versionCode=900000'
+          python3 check.py new
+          echo 'PASS signed 0.30.1 to 0.9.0 install -r with persisted preference'
