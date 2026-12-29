@@ -20,8 +20,8 @@ shelf=root/'ui/Shelf.kt'
 s=shelf.read_text()
 assert s.count('if (true) AccountState.ACTIVE')==1
 s=s.replace('if (true) AccountState.ACTIVE','if (prefs.getBoolean("verified", false)) AccountState.ACTIVE')
-anchor='    var tab by rememberSaveable { mutableIntStateOf(0) }'
-assert s.count(anchor)==1
+tab_anchor='    var tab by rememberSaveable { mutableIntStateOf(0) }'
+assert s.count(tab_anchor)==1
 # Observe native scroll state without adding a pointer handler.
 panel='    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())'
 assert s.count(panel)==1
@@ -36,7 +36,7 @@ s=s.replace(panel,"""
 anchor="recordResult(checking,issue)"
 assert s.count(anchor)==1
 s=s.replace(anchor,anchor+'\n                    android.util.Log.i("CapsuleTest","complete="+checking+" error="+issue?.code)')
-shelf.write_text(s.replace(anchor,anchor+'''
+shelf.write_text(s.replace(tab_anchor,tab_anchor+'''
     LaunchedEffect(tab) { android.util.Log.i("CapsuleTest","tab="+tab) }'''))
 # Load only a synthetic profile in the app's own WebView, exercising the normal
 # proof, callback and close path without any login, cookies or remote page.
