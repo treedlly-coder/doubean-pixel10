@@ -89,20 +89,23 @@ internal fun rememberCommentList(
             verticalArrangement=Arrangement.spacedBy(14.dp)) {
             item(key="filters") {
                 Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    Segments(listOf("热门短评","最新","长评"),order) { filters.order=it }
+                    Segments(listOf("热门短评",if (feeds[1].chronological) "最新" else "按时间","长评"),order) { filters.order=it }
                     if (order!=2) {
-                        val chips=listOf(0 to "全部",Comments.GOOD to "好评",3 to "中评",Comments.POOR to "差评",
+                        val chips=listOf(Comments.GOOD to "好评",3 to "中评",Comments.POOR to "差评",
                             5 to "5 星",4 to "4 星",2 to "2 星",1 to "1 星")
                         val index=chips.indexOfFirst { it.first==stars }.coerceAtLeast(0)
                         val strip=rememberLazyListState()
                         LaunchedEffect(stars) {
-                            if (stars==0) strip.scrollToItem(0) else if (strip.layoutInfo.visibleItemsInfo.none { it.index==index &&
+                            if (stars in listOf(0,Comments.GOOD,3,Comments.POOR)) strip.scrollToItem(0) else if (strip.layoutInfo.visibleItemsInfo.none { it.index==index &&
                                     it.offset>=0 && it.offset+it.size<=strip.layoutInfo.viewportEndOffset })
                                 strip.scrollToItem(index.coerceAtLeast(0))
                         }
-                        LazyRow(state=strip,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                            items(chips) { (n,label) ->
-                                FilterChip(stars==n,{filters.filter(n)},label={Text(label)})
+                        Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                            FilterChip(stars==0,{filters.filter(0)},label={Text("全部")})
+                            LazyRow(state=strip,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                                items(chips) { (n,label) ->
+                                    FilterChip(stars==n,{filters.filter(n)},label={Text(label)})
+                                }
                             }
                         }
                         val mode=when {
@@ -170,11 +173,14 @@ internal fun rememberCommentList(
         // Load once per scroll towards the end. Never chase missing filtered matches.
         LaunchedEffect(position,selected,stars,stop) {
             if (order==2 || !selected || stars!=0 || stop!=null) return@LaunchedEffect
+            var scrolled=false
             snapshotFlow { position.isScrollInProgress }.collect { moving ->
-                if (!moving && position.lastScrolledForward && feed.rows.size>=8 &&
+                if (moving) scrolled=true
+                if (scrolled && !moving && position.lastScrolledForward && feed.rows.size>=8 &&
                     feed.problem==null && feed.next!=null && !feed.busy &&
                     (position.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0)>=feed.rows.size-1)
                     feed.more()
+                if (!moving) scrolled=false
             }
         }
     }

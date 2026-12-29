@@ -14,7 +14,7 @@ internal object Comments {
     suspend fun load(title: Title, start: Int, latest:Boolean=false): CommentPage = withContext(Dispatchers.IO) {
         require(title.id.matches(Regex("[0-9]{1,16}")) && start >= 0)
         val kind = title.section.name.lowercase()
-        val url = "https://m.douban.com/rexxar/api/v2/$kind/${title.id}/interests?start=$start&count=20&order_by=${if(latest) "time" else "hot"}"
+        val url = "https://m.douban.com/rexxar/api/v2/$kind/${title.id}/interests?start=$start&count=20&order_by=${if(latest) "latest" else "hot"}"
         parse(Catalog.get(url, "https://m.douban.com/$kind/subject/${title.id}/"), start)
     }
 
@@ -23,8 +23,9 @@ internal object Comments {
     fun spoiler(body:String)=listOf("剧透","剧洩","剧泄","泄底","劇透","剧 透","涉及结局","结局是","透露关键情节","spoiler")
         .any { body.contains(it,ignoreCase=true) }
 
-    fun newestFirst(rows:List<ShortComment>) = rows.isNotEmpty() && rows.all { it.time.length>=10 } &&
-        rows.zipWithNext().all { (a,b) -> a.time>=b.time }
+    private val ShortComment.stamp get()=time.ifBlank { date }.replace('T',' ')
+    fun newestFirst(rows:List<ShortComment>) = rows.isNotEmpty() && rows.all { it.stamp.length>=10 } &&
+        rows.zipWithNext().all { (a,b) -> a.stamp>=b.stamp }
 
     fun filtered(rows:List<ShortComment>,stars:Int,recent:Boolean):List<ShortComment> {
         val selected=when(stars) {
@@ -33,7 +34,7 @@ internal object Comments {
             POOR -> rows.filter { it.stars in 1..2 }
             else -> rows.filter { it.stars==stars }
         }
-        return if (recent) selected.sortedByDescending { it.time.ifBlank { it.date } } else selected
+        return if (recent) selected.sortedByDescending { it.stamp } else selected
     }
 
     fun parse(raw: String, start: Int): CommentPage {

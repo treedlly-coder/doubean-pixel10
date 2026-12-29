@@ -267,7 +267,7 @@ internal fun DetailsScreen(
                                     }
                                 }
                                 if (data.cast.isNotEmpty()) panel(key="cast") {
-                                    val thisPerson:(PersonRef)->Unit={person=it}
+                                    val showPerson:(PersonRef)->Unit={person=it}
                                     Text("演职员", style = MaterialTheme.typography.titleLarge)
                                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         contentPadding = PaddingValues(vertical = 10.dp)) {
@@ -278,7 +278,7 @@ internal fun DetailsScreen(
                                                     person.role.contains("演员") || "饰" in person.role -> "演员"
                                                     else -> "影人"
                                                 }
-                                                thisPerson(PersonRef(person.name,role,person.avatar,origin=subject))
+                                                showPerson(PersonRef(person.name,role,person.avatar,origin=subject))
                                             }, horizontalAlignment = Alignment.CenterHorizontally) {
                                                 Box(Modifier.size(66.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiaryContainer),
                                                     contentAlignment = Alignment.Center) {

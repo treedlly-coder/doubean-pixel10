@@ -28,6 +28,8 @@ class Version27Test {
         assertEquals(3,Comments.filtered(rows,3,true).single().stars)
         assertFalse(Comments.newestFirst(rows))
         assertTrue(Comments.newestFirst(rows.reversed()))
+        assertFalse(Comments.newestFirst(listOf(rows[0].copy(date=""))))
+        assertFalse(Comments.newestFirst(listOf(rows[1].copy(time="2026-12-21 13:00:00"),rows[1].copy(time="2026-12-21 16:00:00"))))
         val row=Comments.parse("""{"interests":[{"id":1,"is_spoiler":1,"comment":"不显示","user":{"avatar":"https://bad.org/a"}}]}""",0).rows.single()
         assertTrue(row.spoiler)
         assertNull(row.avatar)
@@ -49,6 +51,11 @@ class Version27Test {
         val hint=Hint("张三","",true,false,"123")
         val html="<h1>张三</h1><div id='intro'><div class='all'>简介</div></div>"
         assertEquals("简介",People.parse(html,hint).bio)
+        val mobile="<title>张三 - 豆瓣</title><meta name='description' content='"+"资料".repeat(20)+"'>"
+        assertEquals("资料".repeat(20),People.parse(mobile,hint).bio)
+        val book=Hints.parse(true,"""[{"type":"a","title":"李白","en_name":"Li Bai","pic":"https://img1.doubanio.com/p.jpg","url":"https://book.douban.com/author/123/","id":"123"}]""").single()
+        assertNotNull(book.portrait)
+        assertEquals("Li Bai",book.alias)
         assertThrows(java.io.IOException::class.java) { People.parse(html,hint.copy(label="张")) }
         assertThrows(SiteCheck::class.java) { People.parse("<title>安全验证</title>"+html,hint) }
     }

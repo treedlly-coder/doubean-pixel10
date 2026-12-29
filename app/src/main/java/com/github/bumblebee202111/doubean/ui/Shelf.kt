@@ -389,6 +389,10 @@ private fun Browse(
     var feed by remember(key) {
         mutableStateOf(Feed(cache[key].orEmpty(), loading = true))
     }
+    fun reload() {
+        discovery.lastAttempt=null
+        refresh++
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     val lane = remember(key) { section.channels[key.lane] }
     val heading = when (lane.sort) {
@@ -447,7 +451,7 @@ private fun Browse(
     val entries = remember(feed.titles, key) {
         if (key.lane != 0) lane.arrange(feed.titles) else feed.titles.filterNot { it in featured }
     }
-    PullToRefreshBox(isRefreshing = feed.loading && refresh > 0, onRefresh = { if (!feed.loading && !paging) { discovery.lastAttempt=null; refresh++ } },
+    PullToRefreshBox(isRefreshing = feed.loading && refresh > 0, onRefresh = { if (!feed.loading && !paging) reload() },
         modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(columns = GridCells.Fixed(3), state = grid,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
@@ -473,14 +477,14 @@ private fun Browse(
                             Section.MOVIE -> "热映电影"
                             Section.TV -> "热播剧集"
                         } else heading, Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        IconButton(enabled = !feed.loading && !paging, onClick = { refresh++ }) { Icon(Icons.Rounded.Refresh, "刷新") }
+                        IconButton(enabled = !feed.loading && !paging, onClick = ::reload) { Icon(Icons.Rounded.Refresh, "刷新") }
                         IconButton(onClick = { open(Page(heading, target)) }) {
                             Icon(Icons.AutoMirrored.Rounded.OpenInNew, "栏目原页")
                         }
                     }
                     feed.error?.let { message ->
                         Text(message)
-                        TextButton(onClick = { refresh++ }) { Text("重试") }
+                        TextButton(onClick = ::reload) { Text("重试") }
                     }
                 }
             }

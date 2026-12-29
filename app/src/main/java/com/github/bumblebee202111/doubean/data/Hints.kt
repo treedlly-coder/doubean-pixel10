@@ -28,7 +28,8 @@ internal object Hints {
                 val title=entry.field("title")
                 if (!id.matches(Regex("[0-9]{1,16}")) || title.isBlank()) continue
                 if (entry.field("url").substringBefore('?').trimEnd('/')!="https://$host.douban.com/$path/$id") continue
-                add(Hint(title.take(110),entry.field("sub_title").take(90),person,book,id,stillUrl(entry.field("img"))))
+                add(Hint(title.take(110),entry.field("sub_title").ifBlank { entry.field("en_name") }.take(90),person,book,id,
+                    Catalog.artwork(entry).firstNotNullOfOrNull(::stillUrl)))
             }
         }.distinctBy { it.person to it.id }
     }
@@ -38,7 +39,7 @@ internal object Hints {
         parse(book,Catalog.get(base+"j/subject_suggest?q="+URLEncoder.encode(term,"UTF-8"),base))
     }
     // Keep numeric titles such as "1917" and "神奇女侠 1984" searchable as written.
-    fun keyword(query:String)=Regex("""^(.+?)\s+[(（]((?:18|19|20)\d{2})[)）]$""")
+    fun keyword(query:String)=Regex("""^(.+?)\s*[(（]((?:18|19|20)\d{2})[)）]$""")
         .matchEntire(query)?.groupValues?.get(1)?.trim() ?: query
     fun prioritize(raw:List<Title>,query:String,tips:List<Hint>):List<Title> {
         val term=keyword(query)

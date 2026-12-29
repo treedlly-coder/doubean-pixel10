@@ -16,6 +16,7 @@ internal object People {
         rejectVerificationPage(html)
         val doc=Jsoup.parse(html)
         val heading=doc.selectFirst("h1, .personage-name, .celebrity-info .name")?.text().orEmpty().trim()
+            .ifBlank { doc.title().substringBefore(" - ").substringBefore(" (豆瓣").substringBefore("｜").trim() }
         val labels=listOf(hint.label,hint.alias).filter(String::isNotBlank)
         if (labels.none { n -> heading==n || heading.startsWith(n+" ") || heading.endsWith(" "+n) })
             throw IOException("Unconfirmed person")
@@ -25,8 +26,13 @@ internal object People {
         val fields=doc.select("#headline .info li, .personage-info li").map { it.text() }
             .filter { it.substringBefore("：").substringBefore(":").trim() in setOf("职业","出生地","出生日期","生卒日期","国籍","外文名") }
             .distinct().take(5)
-        return Biography(hint.alias,photo?.attr("src")?.let(::stillUrl) ?: hint.portrait,
-            fields.joinToString("\n"),intro?.wholeText()?.trim()?.take(6000).orEmpty())
+        val preview=doc.selectFirst("meta[property=og:description], meta[name=description]")?.attr("content").orEmpty().trim()
+        val image=doc.selectFirst("meta[property=og:image]")?.attr("content")?.let(::stillUrl)
+        val description=intro?.wholeText()?.trim().orEmpty().ifBlank {
+            preview.takeIf { it.length>=25 && "下载豆瓣" !in it && "打开App" !in it }.orEmpty()
+        }
+        return Biography(hint.alias,photo?.attr("src")?.let(::stillUrl) ?: hint.portrait ?: image,
+            fields.joinToString("\n"),description.take(6000))
     }
 
     suspend fun biography(who:PersonRef):Biography = withContext(Dispatchers.IO) {

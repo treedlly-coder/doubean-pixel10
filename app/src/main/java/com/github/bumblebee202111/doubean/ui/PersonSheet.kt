@@ -78,7 +78,7 @@ internal fun PersonSheet(who:PersonRef,close:()->Unit,pick:(Title)->Unit) = key(
                 }
             }
             who.origin?.let { item("origin"){Text("来自《${it.title}》",style=MaterialTheme.typography.labelLarge,color=colors.primary)} }
-            if (!bio?.info.isNullOrBlank()) item("facts") { Text(bio?.info.orEmpty(),style=MaterialTheme.typography.bodyMedium) }
+            if (!bio?.info.isNullOrBlank()) item("facts") { Text(bio.info,style=MaterialTheme.typography.bodyMedium) }
             if (intro.isNotBlank()) item("bio") {
                 Surface(shape=MaterialTheme.shapes.large,color=colors.surfaceContainerHigh,
                     onClick={expanded=!expanded}) {
