@@ -39,7 +39,6 @@ def find(label, tap=False, seek_row=None):
                     if r-x<46 or x<30 or r>780:
                         break
                 if tap=='bounds':
-                    assert node.get('clickable')=='true', (label,node.attrib)
                     return tuple(map(int,re.findall('[0-9]+',node.get('bounds'))))
                 if tap=='center':
                     x,y,r,b=map(int,re.findall('[0-9]+',node.get('bounds')))
@@ -76,7 +75,14 @@ right=find('我的','bounds')
 # At 810 px, half of the safe width less two 2dp internal edge insets.
 assert 390<=right[2]-left[0]<=410 and abs(left[0]-(810-right[2]))<=3, (left,right)
 assert min(left[3]-left[1],right[3]-right[1])>=93, (left,right)
-print('UI OK compact centered tabs', left, right,flush=True)
+# Compose exposes a labelled descendant and a selectable parent. Exercise both
+# inactive destinations far outside the icon, including returning to discovery.
+assert abs(left[2]-right[0])<=1 and abs((left[2]-left[0])-(right[2]-right[0]))<=1
+adb('shell','input','tap',right[2]-18,(right[1]+right[3])//2)
+find('最近标记')
+adb('shell','input','tap',left[0]+18,(left[1]+left[3])//2)
+find('今日推荐')
+print('UI OK compact centered tabs and both outer taps', left, right,flush=True)
 find('分类探索',True)
 find('探索图书')
 adb('shell','input','keyevent','4')
