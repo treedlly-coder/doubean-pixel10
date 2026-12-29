@@ -34,6 +34,7 @@ try:
     tap(right)
     find('去登录',True)
     assert until(lambda s:'pending BOOK' in s,24), 'waiting for verified fixture login'
+    assert 'proof=ACTIVE' in logs()
     screen('during')
     assert 'reply' not in logs()
     tap(left)
@@ -68,5 +69,6 @@ try:
         assert last[3]<left[1],(last,left)
         print('PASS swipe from side of capsule, last row visible above capsule',last,flush=True)
 finally:
+    screen('end')
     print(logs(),flush=True)
     print(adb('logcat','-d','-s','AndroidRuntime:E').decode()[-1000:])
