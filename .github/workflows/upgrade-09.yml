@@ -24,16 +24,16 @@ jobs:
         run: |
           set -euo pipefail
           api="repos/$GH_REPO"
-          gh api "$api/actions/runs/52472766774" | jq -e '.head_sha=="d934f296cd07733332c257752368419398c3c0db" and .conclusion=="success"'
-          gh api "$api/actions/artifacts/18123334767/zip" > signed.zip
-          echo "7eabb38210189613c7ab17aa67650a4dedabfef9c302f4810ec43df31caf340c  signed.zip" | sha256sum -c -
+          gh api "$api/actions/runs/52475951760" | jq -e '.head_sha=="7bdc1325025f6fb5fd0c2ad602871ce42ab22bab" and .conclusion=="success"'
+          gh api "$api/actions/artifacts/18124949804/zip" > signed.zip
+          echo "008a4226faf43e200aca3280654decccdcb99de4f0a62420cc73983bb7d54258  signed.zip" | sha256sum -c -
           unzip -p signed.zip Doubean-0.9.0-arm64-v8a.apk > new.apk
           gh api "$api/actions/runs/52459171196" | jq -e '.head_sha=="f4952b152b31d82871160145d85dff79a35121ee" and .conclusion=="success"'
           gh api "$api/actions/artifacts/18119530490/zip" > old.zip
           echo "e8e3b438584ba53be2906e7850ef4b19db9854655433ae8f7ffb49c4f6110de6  old.zip" | sha256sum -c -
           unzip -p old.zip Doubean-0.30.1-arm64-v8a.apk > old.apk
           echo "52838bc799ba2d81e8d65738d0d9fc1ca92cc182449f6ffffed9776213972e66  old.apk" | sha256sum -c -
-          echo "339bba79b2a33f959421f2b0bf6c26376189830f09b234bcf89c4f3360ceeccc  new.apk" | sha256sum -c -
+          echo "bf3b7e06bee8e44cbb697ee71686ef07b7b58d6ae7f66bfc9cb8529353c2210a  new.apk" | sha256sum -c -
           for file in old.apk new.apk; do
             "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose --print-certs "$file" > cert.txt
             grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' cert.txt
@@ -105,11 +105,16 @@ jobs:
                   adb('shell','uiautomator','dump',path)
                   try: root=ET.fromstring(adb('exec-out','cat',path))
                   except ET.ParseError: continue
-                  # Ignore only a diagnosed cold boot system dialog, never an app failure.
-                  if any(n.get('text') in {"Pixel Launcher isn't responding", "System UI isn't responding",
-                                            "Process system isn't responding"} for n in root.iter('node')):
-                      tap(next(n for n in root.iter('node') if n.get('text')=='Wait'))
-                      print('Waited for launcher or system UI')
+                  # In this disposable emulator, close only a stalled Pixel Launcher.
+                  # A Doubean failure must never be hidden behind a retry.
+                  prompts=[n.get('text','') for n in root.iter('node') if "isn't responding" in n.get('text','')]
+                  if prompts:
+                      permitted={"Pixel Launcher isn't responding", "System UI isn't responding", "Process system isn't responding"}
+                      assert set(prompts) <= permitted, prompts
+                      action='Close app' if prompts==["Pixel Launcher isn't responding"] else 'Wait'
+                      tap(next(n for n in root.iter('node') if n.get('text')==action))
+                      print('Waited for launcher or system UI',prompts,action)
+                      time.sleep(1)
                       continue
                   for n in root.iter('node'):
                       if n.get('package')!=app: continue
