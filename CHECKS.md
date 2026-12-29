@@ -6,6 +6,14 @@
 - 记录版本号、受审提交、实际使用的模型及配置、审核结论和问题处理结果。重点核对登录验证、个人记录隔离、标记与评分、界面回归和覆盖升级。
 - 无法接入 Gemini 或无法确认指定配置时，标记为「未提交」，并准备可交给 Gemini 的审核包。已发送但未收到结论时标记为「待反馈」。自查、构建成功和自动化测试不能替代 Gemini 的审核结论。
 
+## 0.27.0 验证范围
+
+- [受审提交](https://github.com/treedlly-coder/doubean-pixel10/commit/d8aaaa6a13e9f2ce064f56736be92b1c5c197b3b) 的版本代码为 270000，最低 API 36，目标 API 37。沿用 0.26.0 应用 ID 和 V3 证书。只发布 [签名构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52441143349)产物 18111531576，APK SHA-256 为 `29fc626519b6d839303b6fbefa5c48289ecbc0fcec082082879cecbba207e9e8`，ZIP 为 `aa810ef1b5c78b8183ef0a549d3100c9f436b4fb86a69edb7a48814acaee6dc7`。
+- 三轮自审覆盖账号和请求限制、评论及返回导航、签名与升级。浏览器表单 52441143408、Android 模拟 52441143367 均通过，8 个模拟评分用例分别只发起一次提交。[覆盖安装](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52441976166)在 Android 16 模拟器离线未登录状态从 0.26.0 升级后保留了取色设置。
+- Gemini Neon 高首审暂缓。旧候选 52438865400 在评论页连续快速返回时停留在详情。已改为按目标页判断返回方向，在连续两次按键间不等待。[最终回归](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52441143372)通过 135 个检查点，覆盖受限短评、快速返回、人物、横屏 200% 字号。Gemini Neon 高最终复核结果为通过，快速返回问题已修复，无剩余 P0 或 P1 阻断项，准予按下列限制发布个人版。
+- [公开只读测试](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52438380384)在取得 20 条热门图书短评后请求最新短评收到 HTTP 403，随即停止。此项未通过，后续仅用模拟数据验证受限时的提示与本地排序。真实最新列表、各来源人物简介和长评解析尚未完整验证。长评失败提示较笼统，人物匹配及繁体加年份搜索可能漏项。
+- 尚未实测 Pixel 10、Android 17、120 Hz、预测性返回中断、已登录态覆盖升级、真实登录和账号切换、实际评分写入和回读。
+
 ## 0.26.0 验证范围
 
 - [应用及签名构建提交](https://github.com/treedlly-coder/doubean-pixel10/commit/a611a2893363cb5e7757938934ab0c326c037bc3) 版本代码 260000，最低 API 36，目标 API 37，沿用 0.25.0 的应用 ID 和 V3 签名证书。仅发布 [原构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52413517499) 产物 18099672627，APK SHA-256 为 `820b7d47f2ba658a80ac87b8d1aaa4c29fd297b6b5b409ebd7424c7a20ed872b`。
