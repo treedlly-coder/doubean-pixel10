@@ -6,6 +6,16 @@
 - 记录版本号、受审提交、实际使用的模型及配置、审核结论和问题处理结果。重点核对登录验证、个人记录隔离、标记与评分、界面回归和覆盖升级。
 - 无法接入 Gemini 或无法确认指定配置时，标记为「未提交」，并准备可交给 Gemini 的审核包。已发送但未收到结论时标记为「待反馈」。自查、构建成功和自动化测试不能替代 Gemini 的审核结论。
 
+## 0.9.1 个人试用验证
+
+- [应用提交 90b73f7](https://github.com/treedlly-coder/doubean-pixel10/commit/90b73f7f7bd7dbded0529765ad752b2c776368d3) 来自 pixel10/0.9。首包 036c265 仅作开发测试。自审时调整弹窗触觉的窗口归属、清图后头像重取时机和备用图刷新逻辑。此后只增加测试和文档，应用源码未变。
+- 第一轮核对账号和网络。91 个 JVM 测试通过，覆盖相同地址不同来源、并发读者取消、限流异常、同账号重新登录和迟到的头像回调。另有 94 项本地检查、14 项页面识别、7 项会话跳转检查通过。[浏览器测试](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52493586700)覆盖图书和影视的通用头像描述、同账号链接昵称、空列表、身份不符、验证和限流。[Android WebView 测试](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52493586701)的模拟概览读取三组记录，零次写入。八种模拟评分场景每种只提交一次并回读。
+- 第二轮核对界面。[Android 16 Compose 回归](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52493586985)有 196 个 UI 检查点，另检查会话头像只解码一次、评分分布返回高亮、筛选清除、手动重试图片和三类系统触觉调用。[Android 17 导航](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52493586802)验证账号读取中切页、滚动和侧滑返回。810 × 1800 下末行中间评分下沿为 1611，胶囊按钮上沿为 1643。[Android 17 手势专项](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52494878350)验证侧滑取消、关闭大图、逐层返回与清除图片缓存。初测的单向短滑被系统识别为返回，改用明确的折返和取消动作验证。
+- 第三轮核对[签名构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52493586812)和安装包。产物 18133141680，APK 共 3,707,213 字节。版本代码 900001，应用 ID、ABI 范围、目标 API 和签名与 0.9.0 一致。核对 V3 签名、对齐、校验清单、CRC、内嵌提交及账号和评分脚本。[Android 16 和 17 原包升级](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52494567023)均从 0.9.0 覆盖到 0.9.1，保留壁纸取色开关。独立测试程序从已安装应用中读取自适应图标，在两套系统上核对 432 像素彩色和单色前景、96 像素彩色小图的杯口、双侧和底部。
+- APK SHA-256 为 `bfc23fe1857aa89bc1ecf1145eb2dff64cdb4ce79082512b105b18f064badd41`，ZIP 为 `09a27f91cb1e735e36e297c360841e1e6a153a3d71132a8adb56c29486f62e0a`。
+- 账号、评分和异常测试均为模拟数据。升级测试使用未登录的原签名包。仍需 Pixel 10 真机核对带登录态升级、真实头像、账号切换、验证流程、评分写入和回读、振感、横屏开孔和高刷新率表现。
+- Gemini Neon 高核对五份文本的末尾标记、应用提交和 APK、ZIP 校验值后，对 90b73f7 的原签名包给出个人覆盖试用通过结论，P0、P1 和交付前必修问题均为零。外审采用源码、截图和测试记录，未独立运行 APK。保留四项 P2 观察，供下一版复测。大图重试成功后，底层详情海报可能仍停留在占位图。横屏开孔处，顶栏与头图边缘可能有色差。主动重读资料且头像地址改变时，可能重复请求一次。进程被系统回收后直接恢复到「我的」时，可能短暂显示未登录。另记录原有局限，横屏 200% 字号时发现页胶囊会轻微覆盖部分操作区，个别分段选择器未使用统一触觉，异常网页中的换行仍可能影响昵称回退。以上不阻断个人试用。
+
 ## 0.9.0 个人试用验证
 
 - [应用提交 7bdc132](https://github.com/treedlly-coder/doubean-pixel10/commit/7bdc1325025f6fb5fd0c2ad602871ce42ab22bab) 以 0.30.1 为基线。版本代码从 300001 升到 900000。应用 ID、API 36 下限、API 37 目标及 arm64 架构沿用旧版。[签名构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52475951760)产物 18124949804，APK 共 3,690,829 字节。APK SHA-256 为 `bf3b7e06bee8e44cbb697ee71686ef07b7b58d6ae7f66bfc9cb8529353c2210a`，ZIP 为 `008a4226faf43e200aca3280654decccdcb99de4f0a62420cc73983bb7d54258`。
