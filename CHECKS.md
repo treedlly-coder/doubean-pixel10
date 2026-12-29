@@ -6,6 +6,25 @@
 - 记录版本号、受审提交、实际使用的模型及配置、审核结论和问题处理结果。重点核对登录验证、个人记录隔离、标记与评分、界面回归和覆盖升级。
 - 无法接入 Gemini 或无法确认指定配置时，标记为「未提交」，并准备可交给 Gemini 的审核包。已发送但未收到结论时标记为「待反馈」。自查、构建成功和自动化测试不能替代 Gemini 的审核结论。
 
+## 0.95 个人试用验证
+
+- [应用提交 a7dc1c4](https://github.com/treedlly-coder/doubean-pixel10/commit/a7dc1c4bc0a4a2f94831e87f095483ea6f2297be) 生成本次唯一交付包。版本代码 950000，最低 API 36，目标 API 37，包名 com.github.bumblebee202111.doubean.pixel10。交付前另有 263752b 构建，仅用于对照编译配置。各轮界面测试均从相同的应用源码和资源出发，在临时副本中注入离线数据。签名包使用原始应用代码和实采编译配置。签名后应用目录保持不变。
+- 第一轮核对请求与账号。在 [Android 构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52523010101) 中通过 96 个 JVM 测试。初测错误地要求协程返回同一异常对象，后改为核对异常类型、状态码和请求次数。另有 94 项本地检查、14 项模拟页面标记和 7 项会话跳转检查通过。[浏览器模拟](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52521347668)通过图书和影视的头像、昵称、身份和拒绝流程。[Android WebView](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52521347773)覆盖八个模拟评分用例，均只发出一次提交并回读。
+- 第二轮核对交互。[Android 16 界面](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52521347732)通过 196 个检查点，包括筛选、连续快速返回、横屏 200% 字号和图片重试。[Android 17 导航](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52522623454)验证资料加载中点按「发现」返回、系统侧滑、末行与底部导航间距。首次遇到冷启动空界面树和一次滑动未返回，补充重读空树及系统日志，用与详情测试一致的单次手势复测通过，未确定首次侧滑未返回的原因。[Android 17 手势及限制测试](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52523297725)覆盖详情、大图、长评侧滑取消和逐层返回，单次下拉触发一次阈值反馈。网页 403 后进入评论单独请求一次短评，429 后热门和最新均无新请求。初测共用模拟条目地址导致命中短评缓存，改为两个独立条目后复测通过。[图像与屏幕专项](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52523596335)验证大图重试带动底图恢复，初次进入和更换头像地址各解码一次。开启模拟圆形开孔，向左、向右横屏核对了顶栏边距，另检查夜间长评截图。
+- 第三轮核对优化包与升级。[Android 17 断网采集](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52521570352)从真实运行的 ART 记录筛出 284 条规则，其中 24 个类、260 个方法。R8 映射和 DEX 校验确认包内编译配置包含应用启动与界面类型。加入配置前后的 classes.dex 相同。[签名构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52523010101)产物 18144987906，APK 共 3,723,597 字节。核对 V3 证书、对齐、ZIP 清单、CRC、内嵌提交、账号与评分脚本。[原签名覆盖验证](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52523759254)在 Android 16 和 17 分别从 0.9.1 离线升级，动态取色设置保留。两个系统均接受了 ART 配置并通过 speed-profile 编译，彩色与单色图标描边检查也通过。
+- APK SHA-256 为 `9e323972a3ffcded5dd2dfbc21ebb5b828bece94be63f9f1a424512e09ea9ad1`，ZIP 为 `8cc449e995200687f09a92bf50886d2fe998bd0407ec67dedcbc668e0893b664`。
+- 账号、登录、评分及错误场景使用模拟数据。原包升级未登录。尚待 Pixel 10 真机验证已登录升级、真实头像与换号、真实评分回读、网页验证、弱网、屏幕开孔、振感、实际刷新率、耗电和启动耗时。
+- Gemini Neon 高已核对五份材料的末尾标记、五张模拟器截图、完整提交号及两份校验值。同意交付原签名 APK 和 ZIP 供 Pixel 10 个人覆盖试用。P0、P1 均为零，无交付前必修项。外审基于变更、关键源码及测试证据，未独立运行 APK。
+
+### 0.95 非阻断项
+
+- 网页补充或评分分布先被拒绝，随后短评也受限时，可能同时显示两条含义冲突的提示。评分分布被拒后，长评页可能只说明前一步的失败。
+- 主资料显示后若立刻切入评论，限流结果到达前可能已经发出一次短评请求。收到 429 后会取消在途请求并停止继续加载。
+- 长评侧滑预览没有显示评论页顶部切换条。完成返回时可能轻微跳动，取消回弹时露出的边缘可能接收点击。
+- 若刷新账号资料的同时清除图片缓存，失败头像的重试状态可能未更新。
+- 账号读取中侧滑返回的首次异常尚未定因。Activity 重建时可能短暂显示占位，需在真机复测。
+- 本次采集覆盖启动、分类、滚动、详情、评论、长评和搜索，未专门覆盖个人页、大图、筛选、探索与年度榜单。侧载后的编译时机由系统决定，不保证首次启动就有可测提升。
+
 ## 0.9.1 个人试用验证
 
 - [应用提交 90b73f7](https://github.com/treedlly-coder/doubean-pixel10/commit/90b73f7f7bd7dbded0529765ad752b2c776368d3) 来自 pixel10/0.9。首包 036c265 仅作开发测试。自审时调整弹窗触觉的窗口归属、清图后头像重取时机和备用图刷新逻辑。此后只增加测试和文档，应用源码未变。
