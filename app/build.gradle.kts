@@ -8,8 +8,8 @@ android {
     compileSdk = libs.versions.compileSdk.get().toInt()
     defaultConfig {
         applicationId = "com.github.bumblebee202111.doubean.pixel10"
-        versionName = "0.30.1"
-        versionCode = 300001
+        versionName = "0.9.0"
+        versionCode = 900000
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         ndk { abiFilters += listOf("arm64-v8a") }

@@ -27,6 +27,13 @@ data class MarkDraft(val status: String, val stars: Int = 0) {
     }
 }
 internal data class Record(val title: Title, val stars: Int, val time: String = "", val status: String = "")
+internal data class AccountProfile(val owner: String, val name: String = "", val avatar: String? = null) {
+    val displayId get() = owner.removePrefix("uid:")
+    fun withFallback(other: AccountProfile?): AccountProfile {
+        if (owner.isBlank() || owner != other?.owner) return this
+        return copy(name = name.ifBlank { other.name }, avatar = avatar ?: other.avatar)
+    }
+}
 internal data class RecordPage(val rows: List<Record>, val next: Int,
     val counts: Map<String,Int> = emptyMap(), val owner: String = "",
     val name: String = "", val avatar: String? = null)
@@ -89,9 +96,16 @@ internal object AccountData {
 
     private fun trustedImage(url: String): String? =
         Catalog.artwork(JSONObject().put("img",url)).firstOrNull()?.takeIf {
-            val host = it.toHttpUrlOrNull()?.host.orEmpty()
-            host.endsWith(".doubanio.com") || host.endsWith(".douban.com")
+            val uri = it.toHttpUrlOrNull() ?: return@takeIf false
+            uri.port == 443 && (uri.host.endsWith(".doubanio.com") || uri.host.endsWith(".douban.com"))
         }
+
+    fun profile(json: JSONObject, desktopOwner: String? = null): AccountProfile? {
+        val owner = desktopOwner ?: json.field("owner").takeIf { it.matches(Regex("[0-9]{1,20}")) } ?: return null
+        val data = json.optJSONObject("profile")
+        val name = data?.field("name").orEmpty().filterNot { it.isISOControl() }.trim().take(60)
+        return AccountProfile(owner, name, trustedImage(data?.field("avatar").orEmpty()))
+    }
 
     internal fun rows(json: JSONObject, section: Section, start: Int): RecordPage {
         val array = json.optJSONArray("rows") ?: throw SessionProblem("parse")
@@ -111,8 +125,7 @@ internal object AccountData {
             }
         }.distinctBy { it.title.id }
         if (array.length() > 0 && items.isEmpty()) throw SessionProblem("links")
-        val owner = json.field("owner").takeIf { it.matches(Regex("[0-9]{1,20}")) }.orEmpty()
-        val profile = json.optJSONObject("profile")?.takeIf { owner.isNotEmpty() }
+        val profile = profile(json)
         val counts = buildMap {
             for (state in listOf("wish","do","collect")) {
                 val total = json.optJSONObject("counts")?.opt(state) as? Int ?: continue
@@ -120,7 +133,7 @@ internal object AccountData {
             }
         }
         return RecordPage(items, json.optInt("next",0).takeIf { it > start && items.isNotEmpty() } ?: 0,
-            counts, owner, profile?.field("name").orEmpty().take(60), trustedImage(profile?.field("avatar").orEmpty()))
+            counts, profile?.owner.orEmpty(), profile?.name.orEmpty(), profile?.avatar)
     }
 
     suspend fun read(context: Context, item: Title) = decode(call(context, item.section,

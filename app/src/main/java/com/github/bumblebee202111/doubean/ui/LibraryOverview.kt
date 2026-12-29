@@ -20,6 +20,8 @@ import com.github.bumblebee202111.doubean.feature.login.*
 
 internal class Overview {
     private var owner: String? = null
+    var profile by mutableStateOf<AccountProfile?>(null)
+        private set
     val shelves = mutableStateMapOf<Section, RecordPage>()
     val marks = mutableStateMapOf<String,PersonalRating>()
     val personal = mutableStateMapOf<Pair<Section,String>,PersonalState>()
@@ -43,6 +45,7 @@ internal class Overview {
 
     fun clear() {
         owner = null
+        profile = null
         shelves.clear()
         marks.clear()
         personal.clear()
@@ -50,15 +53,17 @@ internal class Overview {
         requested = false
     }
 
+    // Fresh profile responses override individual fields. Stale list data
+    // may fill gaps only if the complete owner key is identical.
+    fun identify(next: AccountProfile, direct: Boolean = true) {
+        if (next.owner.isBlank() || (owner != null && owner != next.owner)) clear()
+        owner = next.owner
+        if (next.owner.isBlank()) return
+        profile = if (direct) next.withFallback(profile) else profile?.withFallback(next) ?: next
+    }
+
     fun accept(section: Section, page: RecordPage) {
-        // Never merge across accounts, or join an anonymous desktop response to another profile.
-        if (page.owner.isEmpty() || (owner != null && owner != page.owner)) {
-            shelves.clear()
-            marks.clear()
-            personal.clear()
-            pending.clear()
-        }
-        owner = page.owner
+        identify(AccountProfile(page.owner,page.name,page.avatar), direct=false)
         page.rows.filter { it.status in states }.forEach { record ->
             marks[record.title.page] = PersonalRating(record.stars, record.status)
         }
@@ -73,12 +78,22 @@ internal class Overview {
 }
 
 @Composable
-internal fun ProfileIcon(profile: RecordPage?) {
+internal fun ProfileIcon(profile: AccountProfile?, refresh: Int) {
     val colors = MaterialTheme.colorScheme
     Rosette(colors.primary, 82.dp) {
-        Icon(Glyph.AutoStories, null, Modifier.size(38.dp), tint = colors.onPrimary)
+        val initial = profile?.name?.takeIf { it.isNotBlank() }?.let { it.substring(0, it.offsetByCodePoints(0,1)) }
+        if (initial != null) Text(initial,style=MaterialTheme.typography.headlineMedium,color=colors.onPrimary)
+        else Icon(Glyph.AutoStories, null, Modifier.size(38.dp), tint = colors.onPrimary)
         if (profile?.avatar != null) {
-            AsyncImage(profile.avatar, null, Modifier.size(68.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+            val context=androidx.compose.ui.platform.LocalContext.current
+            key(profile.owner,profile.avatar,refresh) {
+                val image=remember(context) {
+                    coil3.request.ImageRequest.Builder(context).data(profile.avatar)
+                        .diskCachePolicy(coil3.request.CachePolicy.DISABLED)
+                        .memoryCachePolicy(coil3.request.CachePolicy.DISABLED).build()
+                }
+                AsyncImage(image, "豆瓣头像", Modifier.size(68.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+            }
         }
     }
 }

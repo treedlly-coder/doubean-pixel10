@@ -114,15 +114,16 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
         }
     } else hints[tab==1].orEmpty()
     val effective=Hints.effective(query, feeds[tab==1]?.term ?: feeds[tab!=1]?.term)
-    val rows = remember(tab,books,films,effective,tips,options) {
+    val ranked = remember(tab,books,films,effective,tips) {
         val visible =
         when (tab) {
             0 -> SubjectSearch.ranked(effective,books,films)
             1 -> books
             else -> films.filter { it.section == Section.entries[tab-1] }
         }
-        options.applyTo(Hints.prioritize(visible,effective,tips),true)
+        Hints.prioritize(visible,effective,tips)
     }
+    val rows = remember(ranked,options) { options.applyTo(ranked,true) }
     val groups = sources
     val fetching = restriction == null && groups.any { it in tasks.keys || it !in feeds.keys }
     val failures = groups.filter { feeds[it]?.failure != null && it !in tasks.keys }
@@ -146,7 +147,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
         if (!SubjectSearch.isIsbn(query)) FilterChip(people,{ focus.clearFocus();people=!people;state.requestScrollToItem(0) },
             label={Text("人物")},leadingIcon={Icon(Glyph.Person,null,Modifier.size(16.dp))})
-        Text(options.label.ifBlank { "长按条目快速标记" },Modifier.weight(1f).padding(horizontal=9.dp),
+        Text(options.label.ifBlank { "长按条目快速标记" }.let { if (options==Facets()) it else "已加载中 ${rows.size}/${ranked.size} · $it" },Modifier.weight(1f).padding(horizontal=9.dp),
             style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
         TextButton(onClick={focus.clearFocus();sheet=true}) {
             Icon(Glyph.Tune,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text("筛选")
@@ -184,6 +185,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
             if (limited) Text("仅获取到部分结果，试试完整名称或原名",style=MaterialTheme.typography.bodyMedium)
         }
         items(rows,key={ it.page },contentType={ "title" }) { row ->
+            val year = remember(row) { row.releaseYear?.toString() }
             Surface(modifier=Modifier.clip(MaterialTheme.shapes.large).combinedClickable(
                 onClick={ pick(row) },onLongClickLabel="快速标记",onLongClick={
                     focus.clearFocus()
@@ -201,13 +203,14 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
                             style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis)
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             Surface(shape=MaterialTheme.shapes.small,color=MaterialTheme.colorScheme.secondaryContainer) {
-                                Text(row.section.title, Modifier.padding(horizontal=7.dp,vertical=3.dp),style=MaterialTheme.typography.labelMedium)
+                                Text(listOfNotNull(row.section.title,year).joinToString(" · "), Modifier.padding(horizontal=7.dp,vertical=3.dp),style=MaterialTheme.typography.labelMedium)
                             }
                             if (row.score.isNotBlank()) Text("★ "+row.score,color=MaterialTheme.colorScheme.primary,
                                 style=MaterialTheme.typography.titleSmall)
                             if (row.votes>0) Text("${row.votes} 人",style=MaterialTheme.typography.labelSmall)
                         }
-                        if (row.subtitle.isNotBlank()) Text(row.subtitle,style=MaterialTheme.typography.bodySmall,
+                        val meta = row.subtitle.removePrefix("$year / ").trim()
+                        if (meta.isNotBlank()) Text(meta,style=MaterialTheme.typography.bodySmall,
                             color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=3,overflow=TextOverflow.Ellipsis)
                     }
                 }
@@ -235,7 +238,11 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
                         }
                     }
                     rows.isEmpty() && failures.isEmpty() && !limited ->
-                        Text("未找到相关条目，试试原名、作者或其他分类")
+                        if (ranked.isNotEmpty() && options!=Facets())
+                            TextButton(onClick={ filters[tab].value=Facets(); state.requestScrollToItem(0) }) {
+                                Text("已加载条目中无匹配，清除筛选")
+                            }
+                        else Text("未找到相关条目，试试原名、作者或其他分类")
                     rows.isNotEmpty() && failures.isEmpty() && !limited ->
                         Text("共 ${rows.size} 条", style=MaterialTheme.typography.labelMedium)
                 }

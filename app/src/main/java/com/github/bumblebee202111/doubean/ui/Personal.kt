@@ -2,6 +2,8 @@ package com.github.bumblebee202111.doubean.ui
 
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -152,10 +154,12 @@ internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier
             Text("暂无「${label(book,status)}」记录", Modifier.padding(vertical = 32.dp))
         }
         error?.let { problem ->
-            AccountHelp(problem,section.site,"https://${section.site}.douban.com/mine/",open) { reload() }
-            if (problem.code in setOf("mobile","profile","redirect","destination","titles","shelf","links","paging","parse")) {
-                FilledTonalButton(onClick = { desktop = !desktop; reload() }) {
-                    Text(if (desktop) "通过移动站读取" else if (book) "通过读书站读取" else "通过电影站读取")
+            Column(Modifier.heightIn(max=168.dp).verticalScroll(rememberScrollState())) {
+                AccountHelp(problem,section.site,"https://${section.site}.douban.com/mine/",open) { reload() }
+                if (problem.code in setOf("mobile","profile","redirect","destination","titles","shelf","links","paging","parse")) {
+                    FilledTonalButton(onClick = { desktop = !desktop; reload() }) {
+                        Text(if (desktop) "通过移动站读取" else if (book) "通过读书站读取" else "通过电影站读取")
+                    }
                 }
             }
         }
@@ -196,9 +200,23 @@ internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier
 }
 
 @Composable
+internal fun CompactMark(book:Boolean, mark:PersonalRating?, expand:()->Unit) {
+    Surface(onClick=expand, shape=MaterialTheme.shapes.extraLarge, color=MaterialTheme.colorScheme.surfaceContainer) {
+        Row(Modifier.fillMaxWidth().heightIn(min=52.dp).padding(horizontal=16.dp,vertical=8.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Icon(Glyph.BookmarkBorder,null,tint=MaterialTheme.colorScheme.primary)
+            Text("我的标记",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+            Text(mark?.let { label(book,it.status) + if (it.stars>0) " · ★ "+it.stars else "" } ?: "展开",
+                style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
+            Icon(Glyph.ExpandMore,"展开我的标记")
+        }
+    }
+}
+
+@Composable
 internal fun rememberRatingPanel(
     subject: Title, active: Boolean, visible: Boolean, open: (Page) -> Unit, verified: () -> Unit,
-    saved: (PersonalRating) -> Unit, tint: State<Color?>, overview:Overview, writing:(Boolean)->Unit = {}
+    saved: (PersonalRating) -> Unit, tint: State<Color?>, overview:Overview, collapse:(()->Unit)?=null, writing:(Boolean)->Unit = {}
 ): @Composable () -> Unit {
     val book = subject.section == Section.BOOK
     val context = LocalContext.current
@@ -308,6 +326,9 @@ internal fun rememberRatingPanel(
             Column(Modifier.fillMaxWidth().padding(horizontal=14.dp, vertical=10.dp),verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("我的标记", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    if (collapse!=null && pending==null && !saving) {
+                        IconButton(onClick=collapse) { Icon(Glyph.ExpandLess,"收起我的标记") }
+                    }
                     Text(when {
                         saving -> "正在保存…"
                         loading -> "正在核对…"

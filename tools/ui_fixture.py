@@ -34,7 +34,7 @@ patch(base/'data/Catalog.kt','suspend fun landing(section: Section) = withContex
       '''suspend fun landing(section: Section) = samples(section)
     private suspend fun original(section: Section) = withContext(Dispatchers.IO) {''')
 patch(base/'data/Details.kt', '        val type = item.section.name.lowercase()', '''        if (item.id.isNotBlank()) return Details("8.6", "海上的风浪逐渐平息，人们终于看见了家乡的灯火。".repeat(8),
-            if (item.section==Section.BOOK) listOf("作者  李明","出版社  测试出版社","页数  224","出版时间  2022") else listOf("类型  冒险","导演  张林","地区  中国","集数  12"),
+            if (item.section==Section.BOOK) listOf("作者  李明","出版社  测试出版社","ISBN  9780000000002","页数  224","出版时间  2022") else listOf("类型  冒险","导演  张林","地区  中国","集数  12"),
             listOf(Review("123","测试长评","作者")), votes = 625042,
             contents="第一章",authorIntro="介绍",
             distribution = listOf(0.014,0.026,0.113,0.365,0.482),
@@ -54,6 +54,7 @@ patch(base/'data/Comments.kt','        require(title.id.matches', '''        and
         return@withContext CommentPage(listOf(ShortComment("1","读者","模拟短评","2026-01-01",4,1),ShortComment("2","影迷","模拟隐藏剧透","2026-01-02",5,1,spoiler=true)),null)
         require(title.id.matches''')
 patch(base/'feature/login/AccountData.kt','        val writing = args.optString("op") == "commit"', '''        check(args.optString("op")=="read")
+        android.util.Log.i("FixtureMark","requested")
         return JSONObject().put("status","wish").put("stars",0)
         val writing = args.optString("op") == "commit"''')
 patch(base/'feature/login/AccountPage.kt','    val respond by rememberUpdatedState(result)', '''    LaunchedEffect(section, status) {
@@ -112,5 +113,5 @@ patch(base/'data/Details.kt','        if (item.section==Section.BOOK || !item.id
 patch(base/"data/People.kt","        val hint=who.hint","""        if (who.name=="李明") android.util.Log.i("FixtureBlocked","biography")
         if (who.name.isNotBlank()) return@withContext Biography(bio="模拟人物简介")
         val hint=who.hint""")
-patch(base/"data/Details.kt","        require(review.id.matches","""        if (review.id=="123") return@withContext listOf("第一段公开长评","第二段测试正文")
+patch(base/"data/Details.kt","        require(review.id.matches","""        if (review.id=="123") return@withContext listOf(ReviewBlock("第一段公开长评"),ReviewBlock("第二段测试正文",BlockKind.QUOTE))+List(28) { ReviewBlock("测试段落"+it) }
         require(review.id.matches""")

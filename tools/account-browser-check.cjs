@@ -231,6 +231,54 @@ async function main(){
   empty=false
   assert.equal((await execute(mobileReq)).rows.length,1)
   console.log(site,'mobile records, resumption and HTTP cases passed')
+  const avatar='https://img1.doubanio.com/icon/u456.jpg'
+  let profileCode=200, profileBody={id:'456',name:'空书架读者',avatar:{large:avatar}}, recordReads=0,profileReads=0
+  await page.route(mobile+'/people/456/',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:'<main></main>'}))
+  await page.route(mobile+'/rexxar/api/v2/user/456',route=>{
+    assert.equal(route.request().method(),'GET')
+    profileReads++
+    return route.fulfill({status:profileCode,json:profileBody})
+  })
+  await page.route(mobile+'/rexxar/api/v2/user/456/interests?*',route=>{
+    recordReads++
+    const state=new URL(route.request().url()).searchParams.get("status")
+    const user=state==='done'?{name:'名单读者',id:'456'}:{id:'456',large_avatar:avatar}
+    const interests=empty?[]:[{status:state,subject:{id:'789',title:'作品'},user}]
+    return route.fulfill({json:{interests,total:interests.length,start:0}})
+  })
+  await page.goto(mobile+'/people/456/')
+  const probe={...mobileReq,profileOnly:true,summary:true}
+  empty=true
+  assert.deepEqual((await execute(probe)).profile,{name:'空书架读者',avatar})
+  assert.equal(recordReads,0)
+  assert.equal(profileReads,1)
+  assert.deepEqual((await execute({...mobileReq,summary:true})).rows,[])
+  empty=false
+  assert.deepEqual((await execute({...mobileReq,summary:true})).profile,{name:'名单读者',avatar})
+  assert.equal(profileReads,1)
+  profileBody={id:'999',name:'其他人'}
+  assert.equal((await execute(probe)).error,'destination')
+  for (const [code,expected] of [[401,'login'],[403,'denied'],[429,'limited']]) {
+    profileCode=code
+    assert.equal((await execute(probe)).error,expected)
+    profileCode=200
+    profileBody={code}
+    assert.equal((await execute(probe)).error,expected)
+  }
+  profileBody={banned:1}
+  assert.equal((await execute(probe)).error,'site')
+  profileBody={id:'456',avatar:'https://example.com/icon.jpg'}
+  await page.setContent('<div class="comment"><div class="user-info"><a href="/people/456/">其他人</a></div></div>')
+  assert.deepEqual((await execute(probe)).profile,{name:'',avatar:''})
+  await page.setContent('<div class="profile-header"><h1>移动页读者</h1><img class="avatar" src="'+avatar+'"></div>')
+  assert.deepEqual((await execute(probe)).profile,{name:'移动页读者',avatar})
+  assert.equal(recordReads,6)
+  await page.goto(origin+'/mine/')
+  await page.setContent('<div id="db-usr-profile"><a href="/people/reader/"><img alt="站内用户" src="'+avatar+'"></a></div>')
+  const home=await execute({...req,stage:'home'})
+  assert.deepEqual(home.profile,{name:'站内用户',avatar})
+  assert.equal(saved,7)
+  console.log(site,'separate numeric profile, empty lists, mismatch, split fields, verified headers and limits passed')
   await page.close()
   console.log(site,'Chromium offline integration passed')
  }

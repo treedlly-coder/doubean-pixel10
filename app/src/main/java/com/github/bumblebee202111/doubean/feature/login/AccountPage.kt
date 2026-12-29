@@ -19,6 +19,8 @@ import kotlinx.coroutines.withContext
 import android.webkit.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.*
@@ -361,9 +363,12 @@ private data class Loaded(val url: String, val status: Int = 200, val generation
 @Composable
 internal fun ShelfReader(
     section: Section, status: String, start: Int, interactive: Boolean, desktopFirst: Boolean = false, summary: Boolean = false,
-    verificationInset: Dp = 0.dp, identityCheck: () -> Unit = {}, result: (RecordPage?, SessionProblem?) -> Unit
+    verificationInset: Dp = 0.dp, identityCheck: () -> Unit = {},
+    profileOnly: Boolean = false, onProfile: (AccountProfile) -> Unit = {},
+    result: (RecordPage?, SessionProblem?) -> Unit
 ) {
     val context = LocalContext.current
+    val deliverProfile by rememberUpdatedState(onProfile)
     val resetIdentity by rememberUpdatedState(identityCheck)
     val respond by rememberUpdatedState(result)
     val events = remember { Channel<Loaded>(Channel.CONFLATED) }
@@ -381,6 +386,7 @@ internal fun ShelfReader(
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 javaScriptCanOpenWindowsAutomatically = false
                 cacheMode = WebSettings.LOAD_NO_CACHE
+                if (!interactive) blockNetworkImage = true
                 safeBrowsingEnabled = true
                 useWideViewPort = true
                 loadWithOverviewMode = true
@@ -401,20 +407,22 @@ internal fun ShelfReader(
         // Keep the same page alive if a user-opened list needs verification.
         Column(if (prompt != null) Modifier.fillMaxSize().imePadding().padding(bottom = verificationInset) else Modifier.fillMaxWidth().height(1.dp)) {
             prompt?.let { issue ->
-                Text(issue.hint, style = MaterialTheme.typography.bodyMedium)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(domain, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
-                    if (issue.code == "login" && !desktopFirst && target == "https://m.douban.com/mine/") {
+                Column(Modifier.heightIn(max=148.dp).verticalScroll(rememberScrollState())) {
+                    Text(issue.hint, style = MaterialTheme.typography.bodyMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(domain, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+                        if (issue.code == "login" && !desktopFirst && target == "https://m.douban.com/mine/") {
+                            TextButton(enabled = !pending, onClick = {
+                                pending = true
+                                target = "https://${section.site}.douban.com/mine/"
+                                browser.loadUrl(target)
+                            }) { Text(if (section.site == "movie") "电影站" else "读书站") }
+                        }
                         TextButton(enabled = !pending, onClick = {
                             pending = true
-                            target = "https://${section.site}.douban.com/mine/"
                             browser.loadUrl(target)
-                        }) { Text(if (section.site == "movie") "电影站" else "读书站") }
+                        }) { Text("继续读取") }
                     }
-                    TextButton(enabled = !pending, onClick = {
-                        pending = true
-                        browser.loadUrl(target)
-                    }) { Text("继续读取") }
                 }
             }
             AndroidView(factory = { browser },modifier = Modifier.fillMaxWidth().weight(1f)
@@ -426,6 +434,7 @@ internal fun ShelfReader(
         var generation = 0
         var response = 200
         var route: String? = null
+        var desktopProfile: AccountProfile? = null
         var desktopTried = desktopFirst
         var mainTried = false
         var redirects = 0
@@ -521,6 +530,7 @@ internal fun ShelfReader(
                     // A challenge can switch the signed-in account. Resolve /mine/ again,
                     // even when the browser redirects back to the previous profile.
                     route = null
+                    desktopProfile = null
                     args.remove("route")
                     prompt = null
                     navigate(desktop)
@@ -533,6 +543,26 @@ internal fun ShelfReader(
                     else -> "home"
                 }
                 args.put("stage",stage)
+                args.remove("boundAlias")
+                args.remove("boundId")
+                if (stage == "mobile" && summary && section == Section.BOOK) {
+                    val query = org.json.JSONObject(args.toString()).put("profileOnly",true)
+                    val identity = withTimeoutOrNull(6500L) {
+                        runAccountScript(browser,page.url,js,query)
+                    } ?: throw SessionProblem("timeout")
+                    if (generation != page.generation || browser.url != page.url) continue
+                    val issue = identity.optString("error","")
+                    if (issue == "mobile" && !desktopTried) {
+                        desktopTried = true
+                        navigate(desktop)
+                        continue
+                    }
+                    if (issue.isNotBlank()) throw SessionProblem(issue)
+                    val profile = AccountData.profile(identity) ?: throw SessionProblem("destination")
+                    deliverProfile(profile)
+                    if (profileOnly) return RecordPage(emptyList(),0,owner=profile.owner,name=profile.name,avatar=profile.avatar)
+                    args.put("boundAlias",identity.optString("alias","")).put("boundId",profile.owner)
+                }
                 val data = withTimeoutOrNull(14000L) {
                     runAccountScript(browser, page.url, js, args)
                 } ?: throw SessionProblem("timeout")
@@ -554,6 +584,11 @@ internal fun ShelfReader(
                 if (stage == "home") {
                     val path = data.optString("route")
                     val url = WebPolicy.shelfUrl(site,path,status,start) ?: throw SessionProblem("profile")
+                    val id = AccountData.desktopOwner(site,path,status,start)
+                    val profile = AccountData.profile(data,id) ?: throw SessionProblem("profile")
+                    desktopProfile = profile
+                    deliverProfile(profile)
+                    if (profileOnly) return RecordPage(emptyList(),0,owner=id,name=profile.name,avatar=profile.avatar)
                     route = path
                     args.put("route",path)
                     desktopTried = true
@@ -563,7 +598,8 @@ internal fun ShelfReader(
                 }
                 val records = AccountData.rows(data,section,start)
                 val bound = if (stage == "records") records.copy(
-                    owner = AccountData.desktopOwner(site,route,status,start)
+                    owner = AccountData.desktopOwner(site,route,status,start),
+                    name = desktopProfile?.name.orEmpty(), avatar = desktopProfile?.avatar
                 ) else records
                 return bound
             }

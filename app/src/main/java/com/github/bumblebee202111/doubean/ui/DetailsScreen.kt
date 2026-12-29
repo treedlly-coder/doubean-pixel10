@@ -15,6 +15,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
@@ -145,49 +146,59 @@ internal fun DetailsScreen(
             scope.launch { pager.animateScrollToPage(index) }
         }
     }
-    val rating = rememberRatingPanel(subject, active, visible, open, verified, saved, tint, overview)
+    var markExpanded by remember(subject) { mutableStateOf(false) }
+    var showCopy by remember(subject) { mutableStateOf(false) }
+    var toolsVisible by remember(review?.id) { mutableStateOf(true) }
+    val rating = if (markExpanded) rememberRatingPanel(subject,active,visible,open,verified,saved,tint,overview,
+        collapse={markExpanded=false}) else null
+    if (showCopy && visible) WorkCopySheet(displayed,current) { showCopy=false }
     var expanded by androidx.compose.runtime.saveable.rememberSaveable(subject.page) { mutableStateOf(false) }
     var overflow by remember(subject) { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize().graphicsLayer { scaleX = scale.value; scaleY = scale.value }) {
         val barColor=if (!collapsed && pager.currentPage==0 && review==null) background else colors.surface
-        Column(Modifier.background(colors.surface).navigationBarsPadding()
+        Column(Modifier.background(colors.surface).statusBarsPadding().navigationBarsPadding()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-            Row(Modifier.fillMaxWidth().background(barColor).statusBarsPadding().padding(horizontal=4.dp),
-                verticalAlignment=Alignment.CenterVertically) {
-                IconButton(onClick=exit) { Icon(Glyph.ArrowBack,"返回") }
-                val label=when {
-                    review!=null -> "长评"
-                    collapsed || pager.currentPage==1 -> subject.title
-                    else -> subject.section.title
-                }
-                Crossfade(label,modifier=Modifier.weight(1f),label="收起标题") {
-                    Text(it,style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
-                }
-                if (compactScore!=null && (collapsed || pager.currentPage==1 || review!=null)) {
-                    Text(compactScore, maxLines=1, color=colors.primary, fontWeight=FontWeight.Bold,
-                        style=MaterialTheme.typography.labelLarge, modifier=Modifier.padding(horizontal=4.dp))
-                }
-                if (review==null) IconButton(onClick={
-                    scope.launch {
-                        pager.scrollToPage(0)
-                        list.requestScrollToItem(DetailSlot.Mark.ordinal,-(64*view.resources.displayMetrics.density).toInt())
+            androidx.compose.animation.AnimatedVisibility(visible=review==null || toolsVisible) {
+                Row(Modifier.fillMaxWidth().background(barColor).padding(horizontal=4.dp),
+                    verticalAlignment=Alignment.CenterVertically) {
+                    IconButton(onClick=exit) { Icon(Glyph.ArrowBack,"返回") }
+                    val label=when {
+                        review!=null -> "长评"
+                        collapsed || pager.currentPage==1 -> subject.title
+                        else -> subject.section.title
                     }
-                }) { Icon(Glyph.BookmarkBorder,"跳到我的标记") }
-                IconButton(onClick={
-                    val send=Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT,"《"+subject.title+"》 "+subject.page)
-                    try { context.startActivity(Intent.createChooser(send,null)) }
-                    catch (_:android.content.ActivityNotFoundException) {
-                        android.widget.Toast.makeText(context,"未找到可分享的应用",android.widget.Toast.LENGTH_SHORT).show()
+                    Crossfade(label,modifier=Modifier.weight(1f),label="收起标题") {
+                        Text(it,modifier=if (it==subject.title) Modifier.combinedClickable(
+                            onLongClickLabel="复制作品信息",onLongClick={showCopy=true},onClick={showCopy=true}) else Modifier,
+                            style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
-                }) { Icon(Glyph.Share,"分享条目") }
-                IconButton(onClick={open(Page(subject.title,subject.page))}) {
-                    Icon(Glyph.OpenInNew,"豆瓣原页")
+                    if (compactScore!=null && (collapsed || pager.currentPage==1 || review!=null)) {
+                        Text(compactScore, maxLines=1, color=colors.primary, fontWeight=FontWeight.Bold,
+                            style=MaterialTheme.typography.labelLarge, modifier=Modifier.padding(horizontal=4.dp))
+                    }
+                    if (review==null) IconButton(onClick={
+                        markExpanded=true
+                        scope.launch {
+                            pager.scrollToPage(0)
+                            list.requestScrollToItem(DetailSlot.Mark.ordinal,-(64*view.resources.displayMetrics.density).toInt())
+                        }
+                    }) { Icon(Glyph.BookmarkBorder,"跳到我的标记") }
+                    IconButton(onClick={
+                        val send=Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_TEXT,"《"+subject.title+"》 "+subject.page)
+                        try { context.startActivity(Intent.createChooser(send,null)) }
+                        catch (_:android.content.ActivityNotFoundException) {
+                            android.widget.Toast.makeText(context,"未找到可分享的应用",android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }) { Icon(Glyph.Share,"分享条目") }
+                    IconButton(onClick={open(Page(subject.title,subject.page))}) {
+                        Icon(Glyph.OpenInNew,"豆瓣原页")
+                    }
                 }
             }
             val article = review
             if (article != null) {
-                Article(subject, article, { restriction = it }) {
+                Article(subject,article,toolsVisible,{toolsVisible=it},{restriction=it}) {
                     open(Page("豆瓣长评","https://"+subject.section.site+".douban.com/review/"+article.id+"/"))
                 }
             } else {
@@ -203,7 +214,7 @@ internal fun DetailsScreen(
                             verticalArrangement=Arrangement.spacedBy(10.dp)) {
                             for (slot in DetailSlot.entries) when (slot) {
                                 DetailSlot.Hero -> item(key=slot) {
-                                    SubjectHeader(displayed,result,tint,background,cover,{zoom=true},{sheet=true}) { author ->
+                                    SubjectHeader(displayed,result,tint,background,cover,{zoom=true},{sheet=true},{showCopy=true}) { author ->
                                         person=PersonRef(author,"作者",origin=subject,
                                             intro=result?.authorIntro.orEmpty().takeIf {
                                                 Companions.names(result?.fact("作者").orEmpty()).size==1
@@ -223,7 +234,12 @@ internal fun DetailsScreen(
                                         }
                                     }
                                 }
-                                DetailSlot.Mark -> item(key=slot) { Box(Modifier.padding(horizontal=16.dp)) { rating() } }
+                                DetailSlot.Mark -> item(key=slot) {
+                                    Box(Modifier.padding(horizontal=16.dp)) {
+                                        if (rating!=null) rating()
+                                        else CompactMark(book, overview.marks[subject.page]) { markExpanded=true }
+                                    }
+                                }
                             }
                             val data = result
                             if (data != null && paused!=null) panel(key="pausedDetails") {
@@ -334,50 +350,6 @@ internal fun DetailsScreen(
         }
     }
     if (zoom) PosterViewer(displayed) { zoom = false }
-}
-
-@Composable
-private fun Article(subject: Title, review: Review, limit: (String)->Unit, original:()->Unit) {
-    var size by remember(review.id) { mutableIntStateOf(1) }
-    val list=rememberLazyListState()
-    var paragraphs by remember { mutableStateOf<List<String>?>(null) }
-    var failed by remember(review.id) { mutableStateOf<Exception?>(null) }
-    var reload by remember { mutableIntStateOf(0) }
-    LaunchedEffect(review.id, reload) {
-        failed = null
-        try { paragraphs = DetailsSource.read(subject, review) }
-        catch (cancel: CancellationException) { throw cancel }
-        catch (e: Exception) {
-            failed = e
-            if (e.accessLimited()) limit(e.readMessage())
-        }
-    }
-    val ink=MaterialTheme.colorScheme
-    LinearProgressIndicator(progress={
-        val count=list.layoutInfo.totalItemsCount
-        if (count==0 || paragraphs==null) 0f else if (!list.canScrollForward) 1f
-        else list.firstVisibleItemIndex.toFloat()/count
-    },modifier=Modifier.fillMaxWidth())
-    LazyColumn(state=list,contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        item { Text(review.heading,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold) }
-        item {
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Text(review.author,Modifier.weight(1f),color=ink.primary)
-                TextButton(enabled=size>0,onClick={ size-- }) { Text("小字") }
-                TextButton(enabled=size<3,onClick={ size++ }) { Text("大字") }
-                TextButton(onClick=original) { Text("原文") }
-            }
-        }
-        val failure = failed
-        if (failure != null) item {
-            Text(failure.readMessage(),color=ink.onSurfaceVariant)
-            if (!failure.accessLimited()) TextButton(onClick={reload++}) { Text("重试") }
-        }
-        else if (paragraphs==null) item { ReadingPlaceholder() }
-        items(paragraphs.orEmpty()) {
-            Text(it,style=MaterialTheme.typography.bodyLarge,fontSize=(15+size*2).sp,lineHeight=(26+size*3).sp)
-        }
-    }
 }
 
 @Composable

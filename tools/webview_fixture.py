@@ -37,10 +37,14 @@ class MainActivity : ComponentActivity() {
                     } else case = 12
                 }
             } else if (case == 11) {
-                ShelfReader(Section.BOOK,"collect",0,false,summary=true) { records, error ->
+                ShelfReader(Section.BOOK,"collect",0,false,summary=true,onProfile={ info ->
+                    check(info.owner=="123" && info.name=="Reader" && info.avatar=="https://img1.doubanio.com/test.jpg")
+                    check(Fixture.summaryPages==0)
+                    Fixture.profileFirst=true
+                }) { records, error ->
                     val ok = records?.rows?.singleOrNull()?.title?.title == "Summary" &&
                         records.counts == mapOf("wish" to 0,"do" to 0,"collect" to 1) &&
-                        Fixture.summaryPages == 3 && Fixture.posts == 0 && error == null
+                        Fixture.profileFirst && Fixture.summaryPages == 3 && Fixture.posts == 0 && error == null
                     android.util.Log.i("ShelfTest","silent summary ok=$ok reads="+Fixture.summaryPages+" issue="+error?.code)
                     if (ok) android.util.Log.i("ShelfTest","ALL_OK")
                     case = 12
@@ -112,6 +116,7 @@ internal object Fixture {
     var promptSeen = false
     @Volatile var posts = 0
     @Volatile var summaryPages = 0
+    @Volatile var profileFirst = false
     @Volatile var reads = 0
     @Volatile var homes = 0
     fun response(req: WebResourceRequest): WebResourceResponse {
@@ -125,6 +130,10 @@ internal object Fixture {
             status == 403 -> "Access denied"
             scenario == 11 && path == "/mine/" ->
                 "<div class='user-info'><a href='/people/123/'>Profile</a></div>"
+            scenario == 11 && path == "/rexxar/api/v2/user/123" -> {
+                check(req.method=="GET")
+                org.json.JSONObject().put("id","123").put("name","Reader").put("avatar","https://img1.doubanio.com/test.jpg").toString()
+            }
             scenario == 11 && path == "/rexxar/api/v2/user/123/interests" -> {
                 check(req.method=="GET" && req.url.getQueryParameter("count")=="3")
                 summaryPages++

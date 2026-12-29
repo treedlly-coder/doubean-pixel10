@@ -28,10 +28,12 @@ private fun List<String>.line()=filter(String::isNotBlank).distinct().joinToStri
 
 @Composable
 internal fun SubjectHeader(item:Title,info:Details?,tint:MutableState<Color?>,background:Color,
-    cover:@Composable (Title,Modifier)->Unit,zoom:()->Unit,versions:()->Unit,author:(String)->Unit) {
+    cover:@Composable (Title,Modifier)->Unit,zoom:()->Unit,versions:()->Unit,copyInfo:()->Unit,author:(String)->Unit) {
     val colors=MaterialTheme.colorScheme
     val book=item.section==Section.BOOK
     val titleStyle=MaterialTheme.typography.headlineSmall.copy(fontWeight=FontWeight.Bold)
+    val titleModifier = LocalTransition.current(item.page+"#title",Modifier)
+        .combinedClickable(onClick=copyInfo,onLongClickLabel="复制作品信息",onLongClick=copyInfo)
     val poster:@Composable (Dp)->Unit = { size ->
         CompositionLocalProvider(LocalPosterTint provides tint) {
             cover(item,Modifier.width(size).aspectRatio(.70f).shadow(6.dp,RoundedCornerShape(12.dp))
@@ -47,7 +49,7 @@ internal fun SubjectHeader(item:Title,info:Details?,tint:MutableState<Color?>,ba
             verticalAlignment=Alignment.CenterVertically) {
             poster(116.dp)
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                Text(item.title,LocalTransition.current(item.page+"#title",Modifier),style=titleStyle)
+                Text(item.title,titleModifier,style=titleStyle)
                 val by=fact("作者")
                 val date=listOf(fact("出版时间"),fact("页数").cleanPages()).line()
                 if (by.isNotEmpty()) {
@@ -69,17 +71,19 @@ internal fun SubjectHeader(item:Title,info:Details?,tint:MutableState<Color?>,ba
     } else {
         Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(background,colors.surface)))) {
             val scene=info?.backdrop
-            if (scene!=null) AsyncImage(scene,null,Modifier.fillMaxWidth().height(246.dp),contentScale=ContentScale.Crop)
-            else if (item.image!=null) AsyncImage(item.image,null,Modifier.fillMaxWidth().height(246.dp).alpha(.30f),
-                contentScale=ContentScale.Crop,alignment=Alignment.TopCenter)
+            var failed by remember(scene) { mutableStateOf(false) }
+            if (scene!=null && !failed) AsyncImage(scene,null,Modifier.fillMaxWidth().height(246.dp),
+                contentScale=ContentScale.Crop,onError={failed=true})
+            else if (item.image!=null) Artwork(item,null,Modifier.fillMaxWidth().height(246.dp).alpha(.30f),ContentScale.Crop)
             Box(Modifier.fillMaxWidth().height(246.dp).background(Brush.verticalGradient(
                 listOf(background.copy(alpha=.65f),background.copy(alpha=.22f),colors.surface))))
             Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=10.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)) {
                 poster(138.dp)
-                Text(item.title,LocalTransition.current(item.page+"#title",Modifier),style=titleStyle,
+                Text(item.title,titleModifier,style=titleStyle,
                     textAlign=TextAlign.Center)
                 val details=listOf(fact("上映").take(4).takeIf { it.toIntOrNull()!=null } ?: item.year,
+                    fact("导演").takeIf { it.isNotBlank() }?.let { "导演 "+it }.orEmpty(),
                     fact("地区").replace(" / "," "),fact("类型").replace(" / "," "),
                     fact("集数").let { if (it.toIntOrNull()!=null) "$it 集" else it }).line().ifBlank { fallback }
                 if (details.isNotBlank()) Text(details,style=MaterialTheme.typography.bodyMedium,

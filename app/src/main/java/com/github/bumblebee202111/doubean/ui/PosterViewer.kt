@@ -128,8 +128,9 @@ internal val LocalPosterTint = compositionLocalOf<MutableState<Color?>?> { null 
 
 @Composable
 internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifier, contentScale: ContentScale) {
-    val sources = remember(item) { item.posters }
-    var index by remember(sources) { mutableIntStateOf(0) }
+    val sources = remember(item.image,item.alternatives) { item.posters }
+    // Adding an alternative while the detail fills in must not restart a failed primary.
+    var index by remember(item.page,item.image) { mutableIntStateOf(0) }
     val url = sources.getOrNull(index) ?: return
     key(url) {
         val tint = LocalPosterTint.current

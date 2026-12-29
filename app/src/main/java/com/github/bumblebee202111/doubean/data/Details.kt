@@ -20,6 +20,9 @@ data class Details(
     val backdrop:String?=null, val work:String?=null
 )
 
+internal enum class BlockKind { TEXT, HEADING, QUOTE }
+internal data class ReviewBlock(val text: String, val kind: BlockKind = BlockKind.TEXT)
+
 internal object DetailsSource {
     // A lead still and the next detail screen use the same anonymous subject endpoint.
     private val previews = PreviewCache<String, String>(2, 60_000)
@@ -214,19 +217,53 @@ internal object DetailsSource {
             contents = doc.selectFirst("#dir_${item.id}_full, #dir_${item.id}_short")?.wholeText()?.trim().orEmpty())
     }
 
-    suspend fun read(item: Title, review: Review): List<String> = withContext(Dispatchers.IO) {
+    suspend fun read(item: Title, review: Review): List<ReviewBlock> = withContext(Dispatchers.IO) {
         require(review.id.matches(Regex("[0-9]{1,16}")))
         val url = "https://${item.section.site}.douban.com/review/${review.id}/"
-        paragraphs(Catalog.get(url, item.page))
+        articleBlocks(Catalog.get(url, item.page))
     }
 
-    fun paragraphs(html: String): List<String> {
+    fun paragraphs(html: String) = articleBlocks(html).map { it.text }
+
+    fun articleBlocks(html: String): List<ReviewBlock> {
         val article = Jsoup.parse(html).selectFirst(".review-content, [property=v:description]")
             ?: throw IOException("No review")
         article.select("script,style,noscript,button,.report,.copyright,.review-actions").remove()
-        article.select("p,h1,h2,h3,h4,blockquote,li,div").forEach { it.after("<br>") }
-        val lines = article.wholeText().lines().map { it.trim() }.filter { it.isNotBlank() }
-        if (lines.isEmpty()) throw IOException("Empty review")
-        return lines
+        val result = mutableListOf<ReviewBlock>()
+        val buf = StringBuilder()
+        val headings = setOf("h1","h2","h3","h4","h5","h6")
+        val blocks = headings + setOf("p","li","div","blockquote","br","section")
+        var quote = 0
+        var heading = 0
+        fun flush() {
+            val kind = when {
+                heading>0 -> BlockKind.HEADING
+                quote>0 -> BlockKind.QUOTE
+                else -> BlockKind.TEXT
+            }
+            if (buf.isEmpty()) return
+            buf.lines().map(String::trim).filter(String::isNotBlank).forEach { result.add(ReviewBlock(it,kind)) }
+            buf.clear()
+        }
+        // A single traversal preserves text between inline tags and avoids
+        // duplicating nested <p> in quotes or moving captions out of order.
+        article.traverse(object : org.jsoup.select.NodeVisitor {
+            override fun head(node: org.jsoup.nodes.Node, depth: Int) {
+                val tag=node.nodeName()
+                if (tag in blocks) flush()
+                if (tag=="blockquote") quote++
+                if (tag in headings) heading++
+                if (node is org.jsoup.nodes.TextNode) buf.append(node.wholeText)
+            }
+            override fun tail(node: org.jsoup.nodes.Node, depth: Int) {
+                val tag=node.nodeName()
+                if (tag in blocks) flush()
+                if (tag=="blockquote") quote--
+                if (tag in headings) heading--
+            }
+        })
+        flush()
+        if (result.isEmpty()) throw IOException("Empty review")
+        return result
     }
 }

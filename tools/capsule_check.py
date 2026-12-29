@@ -78,6 +78,9 @@ def verify_live_read():
     assert until(lambda s:'GET MOVIE done' in s,30), 'book response must be processed before movie read'
     assert 'proof=ACTIVE' in logs() and 'complete=BOOK error=null' in logs()
     assert logs().count('GET BOOK ')==3
+    if not previous:
+        assert logs().count('PROFILE ')==1
+        assert logs().index('PROFILE BOOK')<logs().index('GET BOOK done')
     time.sleep(.5)
     screen('pending-movie')
     adb('shell','input','swipe',545,981,545,319,570)

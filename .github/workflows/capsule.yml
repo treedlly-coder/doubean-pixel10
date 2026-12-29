@@ -1,7 +1,7 @@
 name: Navigation during account loading
 on:
   push:
-    branches: ["pixel10/0.30"]
+    branches: ["pixel10/0.9"]
     paths: [".github/workflows/capsule.yml", "tools/capsule_fixture.py", "tools/capsule_check.py", "app/src/main/java/**/ui/CompactNavigation.kt", "app/src/main/java/**/ui/Shelf.kt", "app/src/main/java/**/feature/login/AccountPage.kt"]
   workflow_dispatch:
 permissions:
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [previous, current]
+        version: [current]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

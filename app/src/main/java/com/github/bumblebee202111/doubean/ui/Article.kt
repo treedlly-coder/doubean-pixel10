@@ -1,0 +1,113 @@
+package com.github.bumblebee202111.doubean.ui
+
+import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.github.bumblebee202111.doubean.data.*
+import kotlinx.coroutines.CancellationException
+
+@Composable
+internal fun Article(subject:Title, review:Review, toolsVisible:Boolean, showTools:(Boolean)->Unit,
+                     limit:(String)->Unit, original:()->Unit) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("appearance",0) }
+    var size by remember { mutableIntStateOf(prefs.getInt("article_size",1).coerceIn(0,3)) }
+    var airy by remember { mutableStateOf(prefs.getBoolean("article_airy",false)) }
+    fun resize(n:Int) {
+        size=n.coerceIn(0,3)
+        prefs.edit().putInt("article_size",size).apply()
+    }
+    val list = remember(review.id) { LazyListState() }
+    var paragraphs by remember(review.id) { mutableStateOf<List<ReviewBlock>?>(null) }
+    var failed by remember(review.id) { mutableStateOf<Exception?>(null) }
+    var reload by remember(review.id) { mutableIntStateOf(0) }
+    LaunchedEffect(review.id, reload) {
+        failed = null
+        try { paragraphs = DetailsSource.read(subject, review) }
+        catch (cancel: CancellationException) { throw cancel }
+        catch (e: Exception) {
+            failed = e
+            if (e.accessLimited()) limit(e.readMessage())
+        }
+    }
+    val visible by rememberUpdatedState(toolsVisible)
+    val toggle by rememberUpdatedState(showTools)
+    val threshold = with(LocalDensity.current) { 24.dp.toPx() }
+    val motion = remember(list,threshold) {
+        object : NestedScrollConnection {
+            var traveled=0f
+            override fun onPostScroll(consumed:Offset, available:Offset, source:NestedScrollSource):Offset {
+                if (source!=NestedScrollSource.UserInput) return Offset.Zero
+                if (consumed.y*traveled<0f) traveled=0f
+                traveled+=consumed.y
+                if (!list.canScrollBackward || traveled>threshold) toggle(true)
+                else if (traveled < -threshold) toggle(false)
+                return Offset.Zero
+            }
+        }
+    }
+    val ink=MaterialTheme.colorScheme
+    LinearProgressIndicator(progress={
+        val count=list.layoutInfo.totalItemsCount
+        if (count==0 || paragraphs==null) 0f else if (!list.canScrollForward) 1f
+        else list.firstVisibleItemIndex.toFloat()/count
+    },modifier=Modifier.fillMaxWidth())
+    if (toolsVisible) {
+        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp), horizontalArrangement=Arrangement.SpaceBetween) {
+            TextButton(enabled=size>0,onClick={resize(size-1)}) { Text("小字") }
+            TextButton(enabled=size<3,onClick={resize(size+1)}) { Text("大字") }
+            TextButton(onClick={
+                airy=!airy
+                prefs.edit().putBoolean("article_airy",airy).apply()
+            }) { Text(if (airy) "行距宽松" else "行距适中") }
+            TextButton(onClick=original) { Text("原文") }
+        }
+    }
+    LazyColumn(state=list, modifier=Modifier.fillMaxSize().nestedScroll(motion)
+        .pointerInput(review.id) {
+            // Observe short, unconsumed taps. Text selection and flings keep priority.
+            awaitEachGesture {
+                val down=awaitFirstDown(requireUnconsumed=true)
+                val up=waitForUpOrCancellation()
+                if (up!=null && up.uptimeMillis-down.uptimeMillis < viewConfiguration.longPressTimeoutMillis &&
+                    (up.position-down.position).getDistance() < viewConfiguration.touchSlop) toggle(!visible)
+            }
+        },contentPadding=PaddingValues(horizontal=20.dp,vertical=16.dp),
+        verticalArrangement=Arrangement.spacedBy(if (airy) 20.dp else 14.dp)) {
+        item { Text(review.heading,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold) }
+        if (review.author.isNotBlank()) item { Text(review.author,color=ink.primary,style=MaterialTheme.typography.titleSmall) }
+        val failure = failed
+        if (failure != null) item {
+            Text(failure.readMessage(),color=ink.onSurfaceVariant)
+            if (!failure.accessLimited()) TextButton(onClick={reload++}) { Text("重试") }
+        } else if (paragraphs==null) item { ReadingPlaceholder() }
+        items(paragraphs.orEmpty(),contentType={it.kind}) { block ->
+            val body = (15+size*2).sp
+            val height = (25+size*3+if (airy) 5 else 0).sp
+            SelectionContainer {
+                when (block.kind) {
+                    BlockKind.HEADING -> Text(block.text,Modifier.padding(top=8.dp),
+                        fontSize=(18+size*2).sp,lineHeight=height,fontWeight=FontWeight.Bold)
+                    BlockKind.QUOTE -> Surface(shape=RoundedCornerShape(16.dp),color=ink.surfaceContainer) {
+                        Text(block.text,Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=10.dp),
+                            fontSize=body,lineHeight=height,color=ink.onSurfaceVariant)
+                    }
+                    BlockKind.TEXT -> Text(block.text,style=MaterialTheme.typography.bodyLarge,fontSize=body,lineHeight=height)
+                }
+            }
+        }
+    }
+}

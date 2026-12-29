@@ -137,7 +137,7 @@ internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,read
             }
             Box(Modifier.fillMaxSize().clickable { select(item) }) {
                 // Do not keep a full-size poster behind an opaque still.
-                var failed by remember(item.page,scene) { mutableStateOf(false) }
+                var failed by remember(item.page,scene,refresh) { mutableStateOf(false) }
                 if (scene==null || failed) Artwork(item,null,Modifier.fillMaxSize(),ContentScale.Crop)
                 else AsyncImage(scene,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop,
                     onError={ failed=true })

@@ -33,7 +33,7 @@ s=s.replace(panel,"""
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(observedScroll)""")
-anchor="recordResult(checking,issue)"
+anchor="                    recordResult(checking,issue)"
 assert s.count(anchor)==1
 s=s.replace(anchor,anchor+'\n                    android.util.Log.i("CapsuleTest","complete="+checking+" error="+issue?.code)')
 shelf.write_text(s.replace(tab_anchor,tab_anchor+'''
@@ -91,6 +91,11 @@ tail=tail.replace(anchor,anchor+"""
                             "<script>const getLocal=fetch.bind(window); window.fetch=async(...a)=>{const r=await getLocal(...a); await new Promise(ok=>setTimeout(ok,12000));return r}</script>"
                             else ""
                         "<html><body><div class='user-info'><a href='/people/123/'>Fixture</a></div>"+wait+"</body></html>"
+                    }
+                    "/rexxar/api/v2/user/123" -> {
+                        check(req.method=="GET")
+                        android.util.Log.i("CapsuleTest","PROFILE "+section)
+                        org.json.JSONObject().put("id","123").put("name","Example").toString()
                     }
                     "/rexxar/api/v2/user/123/interests" -> {
                         check(req.method=="GET" && uri.getQueryParameter("count")=="3")

@@ -16,6 +16,47 @@ function documentIssue() {
     return null
 }
 
+// Optional display fields are independent. Never take an image or display name
+// from an unrelated recommendation or the first /people/ link on the page.
+function displayFields(user) {
+    const first = (...values) => values.find(v=>typeof v==='string' && v.trim())?.trim() || ''
+    const pic = user?.avatar
+    const images=[user?.large_avatar, user?.avatar_large, pic?.large, pic?.normal, pic?.url, pic]
+    const avatar=images.find(value=>{
+        if (typeof value!=='string' || value.length>500 || !/^(?:https?:)?\/\//i.test(value)) return false
+        try {
+            const u=new URL(value,'https://m.douban.com/')
+            return !u.username && !u.password && !u.port && /\.(douban|doubanio)\.com$/.test(u.hostname)
+        } catch { return false }
+    })
+    return {name:first(user?.name,user?.nickname).slice(0,60),avatar:avatar||''}
+}
+function headerFields(id) {
+    if (!document.querySelectorAll) return {}
+    const matches=[...document.querySelectorAll('#db-usr-profile,.nav-user-account,.user-info,.user-profile,.profile-header')]
+    for (const box of matches) {
+        if (box.closest('.comment,.review,.feed,.recommendations,.subject-list,.grid-view')) continue
+        const anchors=[...box.querySelectorAll('a[href*="/people/"]')].filter(a=>{
+            try {
+                const url=new URL(a.getAttribute('href'),location.href)
+                return [location.origin,'https://www.douban.com'].includes(url.origin) &&
+                    !url.username && !url.password && url.pathname.replace(/\/$/,'')==='/people/'+id
+            } catch { return false }
+        })
+        const ownPage=location.pathname.replace(/\/$/,'')==='/people/'+id
+        if (!anchors.length && !(ownPage && box.matches('#db-usr-profile,.profile-header,.user-profile'))) continue
+        const image=anchors.map(a=>a.querySelector('img')).find(Boolean) ||
+            box.querySelector('.avatar img,img.avatar,.userface img,img.userface,.pic img')
+        const name = box.querySelector('.nickname,.user-name,.name,h1')?.textContent ||
+            image?.alt || anchors.find(a=>a.textContent.trim())?.textContent || ''
+        const profile=displayFields({name:name.replace(/\s+/g,' ').trim(),
+            avatar:image?.getAttribute('data-src')||image?.getAttribute('data-original')||image?.getAttribute('src')})
+        if (/^(我的豆瓣|我的主页|个人主页|我的帐号|我的账号|豆瓣账号|账户|头像|我的|豆瓣)$/.test(profile.name)) profile.name=''
+        if (profile.name || profile.avatar) return profile
+    }
+    return {}
+}
+
 // Read only the signed-in mobile profile reached by the app's own /mine/ navigation.
 // No account identifiers, page contents, credentials or request headers are logged.
 async function mobileShelf(q) {
@@ -42,20 +83,46 @@ async function mobileShelf(q) {
     if (q.route && q.route !== '/people/' + name + '/' + q.status) return {error:'destination'}
     const root = '/rexxar/api/v2/user/'
     const read = async path => {
-        const res = await fetch(path, {mode:'same-origin', credentials:'same-origin', cache:'no-store', redirect:'error'})
+        const res = await fetch(path, {mode:'same-origin', credentials:'same-origin', cache:'no-store', redirect:'manual',
+            ...(q.profileOnly ? {signal:AbortSignal.timeout(4500)} : {})})
+        if (res.type==='opaqueredirect') return {error:'site'}
         if (!res.ok) return {error:({401:'login',403:'denied',429:'limited'})[res.status] || 'mobile'}
-        const data = await res.json()
-        return data && !data.code ? data : {error:'mobile'}
+        const raw = await res.text()
+        if (/^\s*</.test(raw) && /captcha|安全验证|访问验证|异常请求|禁止访问|sec\.douban\.com|登录豆瓣|豆瓣登录/i.test(raw)) return {error:'site'}
+        let data
+        try { data=JSON.parse(raw) } catch { return {error:'mobile'} }
+        if (data && !['','false','0','null'].includes(String(data.banned??'').toLowerCase())) return {error:'site'}
+        if (Number(data?.code)) return {error:({401:'login',403:'denied',429:'limited'})[data.code] || 'mobile'}
+        return data || {error:'mobile'}
     }
     try {
-        let id=name, owner=null
-        if (!/^[0-9]{1,20}$/.test(id)) {
-            const user = await read(root + encodeURIComponent(name))
-            if (user.error) return {error:user.error}
-            if (user.uid && String(user.uid)!==name) return {error:'destination'}
-            id=String(user.id)
-            owner=user
-            if (!/^[0-9]{1,20}$/.test(id)) return {error:'mobile'}
+        const numeric=/^[0-9]{1,20}$/.test(name)
+        let id=name
+        const profile = {name:'',avatar:''}
+        function fill(user) {
+            const values = displayFields(user)
+            profile.name ||= values.name
+            profile.avatar ||= values.avatar
+        }
+        // Only reuse a binding issued by the native reader for this exact
+        // loaded document. No mapping survives a redirect, tab or account change.
+        if (q.boundAlias===name && /^[0-9]{1,20}$/.test(q.boundId) && !numeric && !q.profileOnly) {
+            id=q.boundId
+        } else if (q.profileOnly || !numeric) {
+            let user
+            try { user=await read(root+encodeURIComponent(name)) }
+            catch { user={error:'mobile'} }
+            if (user.error && (!numeric || user.error!=='mobile')) return {error:user.error}
+            if (!user.error) {
+                if (numeric ? String(user.id)!==name : String(user.uid)!==name) return {error:'destination'}
+                id=String(user.id)
+                if (!/^[0-9]{1,20}$/.test(id)) return {error:'mobile'}
+                fill(user)
+            }
+        }
+        if (q.profileOnly) {
+            fill(headerFields(name))
+            return {owner:id,alias:name,profile,rows:[],next:0}
         }
         const summary = q.summary===true && q.start===0 && q.status==='collect'
         async function pageFor(state, offset, count) {
@@ -68,7 +135,7 @@ async function mobileShelf(q) {
                 const item = mark?.subject
                 if (!item || !/^[0-9]{1,16}$/.test(String(item.id)) || !item.title) continue
                 if (mark.user?.id && String(mark.user.id)!==id) return {error:'destination'}
-                if (String(mark.user?.id)===id && !owner?.name) owner=mark.user
+                if (String(mark.user?.id)===id) fill(mark.user)
                 if (mark.status && mark.status!==state) return {error:'destination'}
                 if (item.type && !(q.site==='book' ? item.type==='book' : ['tv','movie'].includes(item.type))) continue
                 const rating = Number(mark.rating?.value)
@@ -96,9 +163,6 @@ async function mobileShelf(q) {
             }
             first.next=0
         }
-        const profile=owner && String(owner.id)===id ? {
-            name:String(owner.name||'').slice(0,60),avatar:String(owner.avatar||owner.large_avatar||'').slice(0,500)
-        } : {}
         return {...first,counts,profile,owner:id}
     } catch { return {error:q.summary?'summary':'mobile'} }
 }
@@ -137,7 +201,7 @@ function shelfPage(q, origin) {
         if (!found.size) lookup('.article h2 a[href],.article .hd a[href], .article .pl a[href], .user-info a[href], .user-profile a[href],.aside .user-info a[href], #db-nav-book a[href], #db-nav-movie a[href],#book h2 a[href],#movie h2 a[href]', true)
         if (found.size !== 1) return {error:'profile'}
         const uid = Array.from(found)[0]
-        return {route:'/people/' + uid + '/' + q.status}
+        return {route:'/people/' + uid + '/' + q.status,profile:headerFields(uid)}
     }
     if (here.origin !== origin || !me || me[2] !== q.status || here.pathname.replace(/[/]$/,'') !== q.route)
         return {error:'destination'}

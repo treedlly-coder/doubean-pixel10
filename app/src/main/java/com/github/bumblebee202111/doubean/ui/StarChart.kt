@@ -29,7 +29,7 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:A
         }
         return
     }
-    LaunchedEffect(growth) { if (growth.value<1f) growth.animateTo(1f,tween(320)) }
+    LaunchedEffect(growth) { if (growth.value<1f) growth.animateTo(1f,tween(280,easing=LinearEasing)) }
     val large=LocalDensity.current.fontScale>1.28f
     val scoreText=remember(valid) { "%.1f".format(Locale.ROOT,valid) }
     val left=lerp(colors.surface,colors.tertiaryContainer,.68f)
@@ -64,8 +64,9 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:A
                         val ink=if (star==peak) colors.primary else colors.primary.copy(alpha=.67f)
                         Canvas(Modifier.weight(1f).height(9.dp).clip(CircleShape).background(ink.copy(alpha=.12f))) {
                             val r=size.height/2
-                            drawRoundRect(ink,size=size.copy(width=size.width*fraction.toFloat()*
-                                (growth.value*1.28f-(5-star)*.07f).coerceIn(0f,1f)),
+                            val t=((growth.value-(5-star)*.045f)/.82f).coerceIn(0f,1f)
+                            val eased=1f-(1f-t)*(1f-t)*(1f-t)
+                            drawRoundRect(ink,size=size.copy(width=size.width*fraction.toFloat()*eased),
                                 cornerRadius=androidx.compose.ui.geometry.CornerRadius(r,r))
                         }
                         Text(percent,Modifier.widthIn(min=44.dp),style=MaterialTheme.typography.labelMedium,

@@ -80,6 +80,9 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
     val recordState = remember { mutableStateMapOf<Section, String>() }
     val overview = model.overview
     var verifyRecords by remember { mutableStateOf(false) }
+    var profileOnly by remember { mutableStateOf(false) }
+    var profileIssue by remember { mutableStateOf<String?>(null) }
+    var avatarAttempt by remember { mutableIntStateOf(0) }
     var sessionVerified by remember { mutableStateOf(false) }
     val updateAccount: (AccountState) -> Unit = { state ->
         if (state != AccountState.UNKNOWN) {
@@ -87,6 +90,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
             sessionVerified = state == AccountState.ACTIVE
             if (!sessionVerified) {
                 verifyRecords = false
+                profileIssue = null
                 recordState.clear()
                 overview.clear()
             }
@@ -95,16 +99,18 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
     }
     fun recordResult(type: Section, issue: SessionProblem?) {
         if (issue == null) updateAccount(AccountState.ACTIVE)
-        if (issue?.code == "login") {
+        if (issue?.code in setOf("login","destination","site")) {
             // One subdomain asking for login is not proof the entire session ended.
             sessionVerified = false
             overview.clear()
             overview.requested = true
+            recordState.clear()
         }
         recordState[type] = when (issue?.code) {
             null -> "已读取"
             "login" -> "需要登录"
             "site" -> "需要验证"
+            "destination" -> "请核对账号"
             "denied" -> "访问受限 403"
             "limited" -> "请求过多 429"
             "mobile" -> "移动页异常"
@@ -116,6 +122,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
     LaunchedEffect(tab, library, selected, page, account) {
         if (tab != 1 || library != null || selected != null || page != null) {
             verifyRecords = false
+            profileOnly = false
         } else if (account == AccountState.ACTIVE && !overview.requested && !verifyRecords) {
             checkType = Section.BOOK
             verifyRecords = true
@@ -126,6 +133,8 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
         if (WebPolicy.parse(next.url) != null) {
             verifyRecords = false
             // A user can change accounts on a first-party page.
+            profileIssue = null
+            sessionVerified = false
             recordState.clear()
             overview.clear()
             page = next
@@ -171,7 +180,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
             searching -> exitSearch()
             library != null -> library = null
             tab==0 -> landing.mode=Mode.HOME
-            else -> tab = 0
+            else -> { verifyRecords = false; tab = 0 }
         }
     }
     Surface(Modifier.fillMaxSize()) {
@@ -212,6 +221,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                     } else {
                         NavigationFrame(tab, searching, { index ->
                             focus.clearFocus()
+                            verifyRecords = false
                             library = null
                             tab = index
                         }) {
@@ -239,8 +249,18 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                 AccountPanel(account, sessionVerified, recordState, verifyRecords, open,
                                     { type, code -> status = code; library = type }, overview,
                                     { selected = it }, cover, dynamic, palette,
-                                    { overview.clear(); recordState.clear()
-                                        checkType = Section.BOOK; verifyRecords = true }) {
+                                    profileIssue, avatarAttempt, { justProfile ->
+                                        if (!justProfile) {
+                                            val known = overview.profile
+                                            overview.clear()
+                                            known?.let { overview.identify(it) }
+                                            recordState.clear()
+                                        }
+                                        profileOnly = justProfile
+                                        profileIssue = null
+                                        checkType = Section.BOOK
+                                        verifyRecords = true
+                                    }) {
                                     history.value.replace(emptyList())
                                     updateAccount(AccountState.SIGNED_OUT)
                                 }
@@ -321,10 +341,35 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                 delay(180)
                 ready = true
             }
-            if (ready) key(checking) {
-                ShelfReader(checking, "collect", 0, false, summary = true) { result, issue ->
-                    if (!verifyRecords || checking != checkType || tab != 1 ||
-                        page != null || selected != null || library != null) return@ShelfReader
+            if (ready) key(checking,profileOnly) {
+                val justProfile = profileOnly
+                fun stillHere() = verifyRecords && checking == checkType && tab == 1 &&
+                    page == null && selected == null && library == null && justProfile == profileOnly
+                ShelfReader(checking, "collect", 0, false, summary = true, profileOnly=justProfile,
+                    onProfile={ identity ->
+                        if (stillHere()) {
+                            if (overview.profile?.owner != identity.owner) recordState.clear()
+                            overview.identify(identity)
+                            profileIssue = null
+                        }
+                    }) { result, issue ->
+                    if (!stillHere()) return@ShelfReader
+                    if (justProfile) {
+                        if (issue?.code in setOf("login","destination","site")) recordResult(checking,issue)
+                        if (issue == null) {
+                            updateAccount(AccountState.ACTIVE)
+                            avatarAttempt++
+                        }
+                        profileIssue = when (issue?.code) {
+                            "denied","limited" -> "资料访问受限，稍后再试"
+                            "login","site","destination" -> "请先核验登录"
+                            null -> if (result?.name.isNullOrBlank()) "暂未取得昵称" else null
+                            else -> "资料更新失败，稍后再试"
+                        }
+                        verifyRecords = false
+                        profileOnly = false
+                        return@ShelfReader
+                    }
                     result?.let { overview.accept(checking,it) }
                     recordResult(checking,issue)
                     if (checking == Section.BOOK && issue == null) {
@@ -495,7 +540,8 @@ private fun Browse(
 private fun AccountPanel(account: AccountState, sessionVerified: Boolean, recordState: Map<Section, String>,
                          checking: Boolean, open: (Page) -> Unit, show: (Section,String) -> Unit,
                          overview: Overview, select: (Title) -> Unit, cover: @Composable (Title,Modifier) -> Unit,
-                         dynamic: Boolean, palette: (Boolean) -> Unit, refresh: () -> Unit, onCleared: () -> Unit) {
+                         dynamic: Boolean, palette: (Boolean) -> Unit, profileIssue: String?, avatarAttempt: Int,
+                         refresh: (Boolean) -> Unit, onCleared: () -> Unit) {
     val appName = stringResource(R.string.app_name)
     var confirm by remember { mutableStateOf(false) }
     val viewContext=androidx.compose.ui.platform.LocalContext.current.applicationContext
@@ -513,30 +559,37 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
             Text("我的", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
             IconButton(onClick = { settings = true }) { Icon(Glyph.Settings, "设置") }
         }
-        val profile = overview.shelves.values.firstOrNull { it.name.isNotBlank() || it.avatar != null }
+        val profile = overview.profile.takeIf { active && !clearing }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            ProfileIcon(profile)
+            ProfileIcon(profile,avatarAttempt)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (active) profile?.name.orEmpty().ifBlank { "豆瓣账号" } else "登录豆瓣",
+                Text(if (active) profile?.name.orEmpty().ifBlank {
+                    if (checking) "正在读取资料…" else "豆瓣账号"
+                } else "登录豆瓣",
                     maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (active && sessionVerified) Icon(Glyph.Verified, null, Modifier.size(19.dp).padding(end = 3.dp), tint = colors.primary)
+                    if (active && sessionVerified && profile!=null) Icon(Glyph.Verified, null, Modifier.size(19.dp).padding(end = 3.dp), tint = colors.primary)
                     Text(when {
                         clearing -> "正在退出…"
-                        checking -> "正在更新收藏…"
-                        active && sessionVerified -> "已登录"
-                        active -> "已保留上次登录"
+                        profile!=null -> "豆瓣 ID  "+profile.displayId
+                        checking -> "正在核对账号"
+                        active -> "暂未取得个人资料"
                         else -> "登录后查看片单、书架和个人评分"
-                    }, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    }, maxLines=2, overflow=TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                }
+                if (active && !checking && !clearing && (profile?.name.isNullOrBlank() || profile?.avatar==null || profileIssue!=null)) {
+                    profileIssue?.let { Text(it, style=MaterialTheme.typography.bodySmall,color=colors.error) }
+                    TextButton(onClick={ refresh(true) }) { Text("重新读取资料") }
                 }
             }
             if (active) {
                 if (checking) LoadingIndicator(Modifier.size(36.dp))
-                else IconButton(enabled = enabled, onClick = refresh) { Icon(Glyph.Refresh, "刷新收藏", tint = colors.primary) }
+                else IconButton(enabled = enabled, onClick = { refresh(false) }) { Icon(Glyph.Refresh, "刷新收藏", tint = colors.primary) }
             }
         }
-        if (active && recordState.containsValue("需要登录")) {
+        if (active && recordState.values.any { it in setOf("需要登录","需要验证","请核对账号") }) {
             FilledTonalButton(enabled = enabled, onClick = check) { Text("检查登录") }
         }
         if (!active) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -563,6 +616,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
                 Switch(checked = dynamic, onCheckedChange = palette)
             }
             HorizontalDivider()
+            if (active) TextButton(enabled=enabled,onClick={settings=false; refresh(true)}) { Text("刷新账号资料") }
             TextButton(enabled = enabled, onClick = { settings = false; check() }) { Text("检查登录") }
             TextButton(enabled = enabled, onClick = { settings = false; login() }) { Text(if (active) "重新登录" else "登录豆瓣") }
             TextButton(enabled = enabled, onClick = { settings = false; confirm = true }) {
@@ -597,6 +651,8 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
         confirmButton = { TextButton(onClick = {
             confirm = false
             clearing = true
+            overview.clear()
+            onCleared()
             WebStorage.getInstance().deleteAllData()
             CookieManager.getInstance().removeAllCookies {
                 val manager = CookieManager.getInstance()
@@ -608,7 +664,6 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
                         android.widget.Toast.makeText(viewContext,"清除状态未能写入磁盘，请重启核对",android.widget.Toast.LENGTH_LONG).show()
                     } finally {
                         clearing = false
-                        onCleared()
                     }
                 }
             }
