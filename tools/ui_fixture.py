@@ -29,7 +29,8 @@ patch(base/'data/Details.kt', '        val type = item.section.name.lowercase()'
             related = listOf(Catalog.samples(item.section)[1]),
             cast = listOf(Credit("测试导演","导演",null)))
         val type = item.section.name.lowercase()''')
-patch(base/'data/Comments.kt','        require(title.id.matches', '''        if (latest) return@withContext CommentPage(listOf(
+patch(base/'data/Comments.kt','        require(title.id.matches', '''        if (latest && title.id=="2") throw CatalogHttp(403)
+        if (latest) return@withContext CommentPage(listOf(
             ShortComment("11","今天","最新测试短评","2026-12-29",5,2),
             ShortComment("12","昨天","中评测试","2026-12-28",3,2),
             ShortComment("13","读者","差评测试","2026-12-27",2,1)),null)

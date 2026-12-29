@@ -80,7 +80,9 @@ internal fun rememberCommentList(
     }
     return {
         val stars=filters.stars
-        val filtered=remember(feed.rows,order,stars) { Comments.filtered(feed.rows,stars,order==1) }
+        val localOnly=(restricted!=null || blocked) && feeds[1].rows.isEmpty()
+        val source=if (order==1 && localOnly) feeds[0].rows else feed.rows
+        val filtered=remember(source,order,stars) { Comments.filtered(source,stars,order==1) }
         val reviews=details?.reviews.orEmpty()
         val position=filters.positions[order]
         val colors=MaterialTheme.colorScheme
@@ -89,7 +91,7 @@ internal fun rememberCommentList(
             verticalArrangement=Arrangement.spacedBy(14.dp)) {
             item(key="filters") {
                 Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    Segments(listOf("热门短评",if (feeds[1].chronological) "最新" else "按时间","长评"),order) { filters.order=it }
+                    Segments(listOf("热门短评",if (!localOnly && feeds[1].chronological) "最新" else "按时间","长评"),order) { filters.order=it }
                     if (order!=2) {
                         val chips=listOf(Comments.GOOD to "好评",3 to "中评",Comments.POOR to "差评",
                             5 to "5 星",4 to "4 星",2 to "2 星",1 to "1 星")
@@ -110,6 +112,8 @@ internal fun rememberCommentList(
                         }
                         val mode=when {
                             order==0 -> "热门"
+                            feed.problem!=null && !localOnly -> "加载未完成"
+                            localOnly -> "最新受限，仅按已加载时间排序"
                             feed.chronological -> "最新"
                             else -> "仅按已加载时间排序"
                         }
@@ -119,6 +123,7 @@ internal fun rememberCommentList(
                             Comments.POOR -> "1–2 星"
                             else -> "$stars 星"
                         }
+                        if (stop!=null && filtered.isNotEmpty()) Text(stop,style=MaterialTheme.typography.bodySmall,color=colors.error)
                         Text("$mode · $tag · 已加载 ${filtered.size} 条",style=MaterialTheme.typography.labelMedium,
                             color=colors.onSurfaceVariant)
                     }
@@ -149,7 +154,7 @@ internal fun rememberCommentList(
                     when {
                         feed.busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
                         stop!=null -> {
-                            Text(stop,color=colors.onSurfaceVariant)
+                            if (filtered.isEmpty()) Text(stop,color=colors.onSurfaceVariant)
                             TextButton(onClick=original) { Text("查看原页") }
                         }
                         feed.problem!=null -> {
