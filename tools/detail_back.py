@@ -7,6 +7,22 @@ if sys.argv[1] == 'prepare':
     fixture=runpy.run_path('tools/ui_fixture.py')
     patch=fixture['patch']
     details=fixture['base']/'ui/DetailsScreen.kt'
+    # Exercise 403 for the web supplement and a global rate limit with the exact
+    # production mapping. These probes exist only in this offline test checkout.
+    patch(fixture['base']/'data/Details.kt','        if (item.id.isNotBlank()) return Details("8.6",',"""
+        if (item.section!=Section.BOOK && item.id=="1") {
+            val error = if (item.section==Section.MOVIE) CatalogHttp(403) else CatalogHttp(429)
+            return Details("8.0","已读取的简介", emptyList(), emptyList(),votes=3756,
+                distribution=listOf(0.007,0.048,0.210,0.384,0.351),
+                limit=error.detailLimit(DetailPart.WEB))
+        }
+        if (item.id.isNotBlank()) return Details("8.6",""")
+    patch(fixture['base']/'ui/PosterViewer.kt','                back.snapTo(it.progress',
+          '                android.util.Log.i("BackProbe","photo progress")\n                back.snapTo(it.progress')
+    patch(fixture['base']/'ui/PosterViewer.kt','                back.animateTo(0f,',
+          '                android.util.Log.i("BackProbe","photo cancel")\n                back.animateTo(0f,')
+    patch(details,'                    readingBack.snapTo(event.progress',
+          '                    android.util.Log.i("BackProbe","review progress")\n                    readingBack.snapTo(event.progress')
     for needle, event in [
         ('if (leaving) seek(event.progress)', 'progress'),
         ('if (leaving) seek(null)\n            throw cancel', 'cancel'),
@@ -49,6 +65,14 @@ screen('cancel-detail')
 print('PASS reversed edge swipe progressed then cancelled, detail still interactive',flush=True)
 find('查看大图',True)
 find('关闭大图')
+def reverse():
+    adb('shell','set -e; '+'; sleep 0.12; '.join('input touchscreen motionevent '+op+' '+str(x)+' 890' for op,x in events))
+    time.sleep(1.4)
+reverse()
+assert 'photo progress' in logs() and 'photo cancel' in logs()
+find('关闭大图')
+screen('cancel-photo')
+print('PASS image edge gesture cancellation kept viewer open',flush=True)
 drag(525,510)
 find('5星，占比48.2%')
 assert 'commit leaving=true' not in logs()
@@ -59,6 +83,19 @@ drag(525,510)
 find('5星，占比48.2%')
 assert 'commit leaving=false' in logs() and 'commit leaving=true' not in logs(),logs()[-350:]
 screen('return-from-comments')
+find('评论', True)
+find('长评', True)
+find('测试长评', True)
+find('第一段公开长评')
+reverse()
+assert 'review progress' in logs() and 'cancel leaving=false' in logs(), logs()[-520:]
+find('第一段公开长评')
+screen('cancel-reading')
+drag(525,510)
+find('测试长评')
+drag(525,510)
+find('5星，占比48.2%')
+print('PASS review cancellation and return preserved the comments destination',flush=True)
 drag(525,510)
 find('今日推荐')
 assert 'commit leaving=true' in logs()
@@ -80,3 +117,40 @@ find('模拟用户')
 find('豆瓣头像')
 assert decodes()==2, decodes()
 print('PASS explicit cache clear did not redownload while shown, next visit fetched once',flush=True)
+
+find('发现',True)
+find('今日推荐')
+adb('shell','input','swipe',405,580,405,1510,1150)
+time.sleep(1.5)
+ticks=adb('logcat','-d','-s','FixtureFeedback:I').count(b'Threshold')
+assert ticks==1,ticks
+print('PASS one pull threshold feedback dispatch',flush=True)
+adb('shell','cmd','uimode','night','yes')
+time.sleep(2)
+find('电影',True)
+find('电影测试1',True)
+find('4星，占比38.4%')
+screen('dark-movie')
+def calls():
+    return adb('logcat','-d','-s','FixtureComments:I').count(b'page id=1 ')
+before=calls()
+find('评论',True)
+find('模拟短评')
+find('长评',True)
+find('网页补充资料（长评和相关推荐等）未加载 · 访问被拒绝（403）。可在评论页单独查看短评。')
+assert calls()==before+1,(before,calls())
+screen('web-forbidden')
+print('PASS 403 on web extras permits one separate short feed and identifies the missing resource',flush=True)
+find('详情',True)
+find('4星，占比38.4%')
+adb('shell','input','keyevent',4)
+find('电视剧',True)
+find('电视剧测试1',True)
+find('4星，占比38.4%')
+find('评论',True)
+find('网页补充资料（长评和相关推荐等）未加载 · 请求过于频繁（429）。已暂停获取本条目的其他公开资料。')
+find('最新',True)
+find('暂无已加载的短评，可稍后重新打开。')
+screen('rate-limit')
+assert calls()==before+1,(before,calls())
+print('PASS 429 prevents both short comment requests; score distribution still visible',flush=True)

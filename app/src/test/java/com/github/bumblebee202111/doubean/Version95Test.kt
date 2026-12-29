@@ -70,7 +70,12 @@ class Version95Test {
             try {
                 DetailsSource.load(title, read={_,_ -> count++; throw error }) { fail() }
                 fail()
-            } catch (caught: IOException) { assertSame(error,caught) }
+            } catch (caught: IOException) {
+                // Coroutine stack recovery may re-create the exception on the caller thread.
+                assertEquals(error.javaClass,caught.javaClass)
+                assertEquals((error as? CatalogHttp)?.status, (caught as? CatalogHttp)?.status)
+                assertTrue(caught.accessLimited())
+            }
             assertEquals(1,count)
         }
     }
