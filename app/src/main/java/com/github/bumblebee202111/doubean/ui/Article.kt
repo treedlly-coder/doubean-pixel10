@@ -1,6 +1,11 @@
 package com.github.bumblebee202111.doubean.ui
 
 import androidx.compose.foundation.gestures.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,13 +65,14 @@ internal fun Article(subject:Title, review:Review, toolsVisible:Boolean, showToo
         }
     }
     val ink=MaterialTheme.colorScheme
+    val bodyInk = if (DoubeanTheme.isDark) lerp(ink.onSurface, Color(0xFFC9BDAE), .38f) else ink.onSurface
     LinearProgressIndicator(progress={
         val count=list.layoutInfo.totalItemsCount
         if (count==0 || paragraphs==null) 0f else if (!list.canScrollForward) 1f
         else list.firstVisibleItemIndex.toFloat()/count
     },modifier=Modifier.fillMaxWidth())
-    if (toolsVisible) {
-        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp), horizontalArrangement=Arrangement.SpaceBetween) {
+    androidx.compose.animation.AnimatedVisibility(visible=toolsVisible) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=12.dp), horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             TextButton(enabled=size>0,onClick={resize(size-1)}) { Text("小字") }
             TextButton(enabled=size<3,onClick={resize(size+1)}) { Text("大字") }
             TextButton(onClick={
@@ -76,7 +82,7 @@ internal fun Article(subject:Title, review:Review, toolsVisible:Boolean, showToo
             TextButton(onClick=original) { Text("原文") }
         }
     }
-    LazyColumn(state=list, modifier=Modifier.fillMaxSize().nestedScroll(motion)
+    LazyColumn(state=list, modifier=Modifier.fillMaxSize().motionRate(list.isScrollInProgress).nestedScroll(motion)
         .pointerInput(review.id) {
             // Observe short, unconsumed taps. Text selection and flings keep priority.
             awaitEachGesture {
@@ -105,7 +111,7 @@ internal fun Article(subject:Title, review:Review, toolsVisible:Boolean, showToo
                         Text(block.text,Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=10.dp),
                             fontSize=body,lineHeight=height,color=ink.onSurfaceVariant)
                     }
-                    BlockKind.TEXT -> Text(block.text,style=MaterialTheme.typography.bodyLarge,fontSize=body,lineHeight=height)
+                    BlockKind.TEXT -> Text(block.text,color=bodyInk,style=MaterialTheme.typography.bodyLarge,fontSize=body,lineHeight=height)
                 }
             }
         }

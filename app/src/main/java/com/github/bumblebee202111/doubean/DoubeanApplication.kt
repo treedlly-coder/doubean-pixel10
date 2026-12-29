@@ -11,6 +11,20 @@ import com.github.bumblebee202111.doubean.data.Catalog
 import java.util.concurrent.TimeUnit
 
 class DoubeanApplication : Application(), SingletonImageLoader.Factory {
+    @Volatile private var artworkCache: MemoryCache? = null
+
+    // Do not initialize Coil, touch disk or clear account state when trimming public images.
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        val cache = artworkCache ?: return
+        when {
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> cache.clear()
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> cache.trimToSize(cache.maxSize / 3)
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> cache.trimToSize(cache.maxSize / 2)
+        }
+    }
+
     // Local artwork and a warm image cache need no HTTP stack on the first frame.
     private val mediaClient by lazy {
         Catalog.client.newBuilder()
@@ -33,6 +47,7 @@ class DoubeanApplication : Application(), SingletonImageLoader.Factory {
         ImageLoader.Builder(context)
             .memoryCache {
                 MemoryCache.Builder().maxSizeBytes(minOf(48L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 7)).build()
+                    .also { artworkCache = it }
             }
             .crossfade(130)
             .components { add(OkHttpNetworkFetcherFactory(callFactory = { mediaClient })) }

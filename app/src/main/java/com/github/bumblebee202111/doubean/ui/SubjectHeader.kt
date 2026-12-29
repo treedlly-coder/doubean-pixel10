@@ -45,6 +45,7 @@ internal fun SubjectHeader(item:Title,info:Details?,tint:MutableState<Color?>,ba
     val fallback=item.subtitle.ifBlank { item.note.takeUnless { it.startsWith("★") }.orEmpty() }
     if (book) {
         Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(background,colors.surface)))
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(horizontal=18.dp,vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(18.dp),
             verticalAlignment=Alignment.CenterVertically) {
             poster(116.dp)
@@ -77,7 +78,8 @@ internal fun SubjectHeader(item:Title,info:Details?,tint:MutableState<Color?>,ba
             else if (item.image!=null) Artwork(item,null,Modifier.fillMaxWidth().height(246.dp).alpha(.30f),ContentScale.Crop)
             Box(Modifier.fillMaxWidth().height(246.dp).background(Brush.verticalGradient(
                 listOf(background.copy(alpha=.65f),background.copy(alpha=.22f),colors.surface))))
-            Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=10.dp),
+            Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .padding(horizontal=20.dp,vertical=10.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)) {
                 poster(138.dp)
                 Text(item.title,titleModifier,style=titleStyle,

@@ -1,7 +1,9 @@
 package com.github.bumblebee202111.doubean.ui
 
 import android.content.pm.ActivityInfo
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import coil3.request.crossfade
+import kotlinx.coroutines.flow.first
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.*
@@ -32,7 +34,7 @@ import kotlinx.coroutines.*
 import com.github.bumblebee202111.doubean.data.Title
 
 @Composable
-internal fun PosterViewer(item: Title, close: () -> Unit) {
+internal fun PosterViewer(item: Title, onLoaded: () -> Unit = {}, close: () -> Unit) {
     val window = LocalActivity.current?.window
     val wide = LocalView.current.display?.isWideColorGamut == true
     DisposableEffect(window, wide) {
@@ -42,16 +44,42 @@ internal fun PosterViewer(item: Title, close: () -> Unit) {
             if (wide && previous != null) window.colorMode = previous
         }
     }
-    BackHandler(onBack = close)
     var scale by remember { mutableFloatStateOf(1f) }
     var shift by remember { mutableStateOf(Offset.Zero) }
     val scope = rememberCoroutineScope()
     var drop by remember { mutableFloatStateOf(0f) }
     var motion by remember { mutableStateOf<Job?>(null) }
     val entrance = remember { Animatable(.88f) }
+    val back = remember { Animatable(0f) }
+    var direction by remember { mutableFloatStateOf(1f) }
+    var returning by remember { mutableStateOf(false) }
+    PredictiveBackHandler { events ->
+        motion?.cancel()
+        returning = true
+        try {
+            events.collect {
+                direction = if (it.swipeEdge == androidx.activity.BackEventCompat.EDGE_RIGHT) -1f else 1f
+                back.snapTo(it.progress.coerceIn(0f, 1f))
+            }
+            close()
+        } catch (e: CancellationException) {
+            scope.launch(start=CoroutineStart.UNDISPATCHED) {
+                back.animateTo(0f, spring(.86f, 500f))
+            }
+            throw e
+        } finally {
+            returning = false
+        }
+    }
     LaunchedEffect(Unit) { entrance.animateTo(1f,spring(.82f,500f)) }
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().graphicsLayer {
-        alpha = (1f - drop/size.height.coerceAtLeast(1f)).coerceIn(.25f,1f)
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()
+        .motionRate(returning || back.isRunning || entrance.isRunning || drop > 0f)
+        .graphicsLayer {
+        val t = back.value.coerceIn(0f, 1f)
+        alpha = (1f - drop/size.height.coerceAtLeast(1f)).coerceIn(.25f,1f) * (1f - .6f*t)
+        scaleX = 1f - .23f*t
+        scaleY = scaleX
+        translationX = direction * size.width * .1f * t
     }.background(Color.Black).safeDrawingPadding()
         .pointerInput(item.page) {
             detectTapGestures(onDoubleTap = { pos ->
@@ -111,7 +139,7 @@ internal fun PosterViewer(item: Title, close: () -> Unit) {
                 }
             }
         }) {
-        Artwork(item, contentDescription = item.title,
+        Artwork(item, contentDescription = item.title, onLoaded = onLoaded,
             contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().graphicsLayer {
                 scaleX = scale * entrance.value
                 scaleY = scaleX
@@ -128,11 +156,12 @@ private val posterAccents = android.util.LruCache<String,Color>(32)
 
 internal fun clearPosterAccents() = posterAccents.evictAll()
 internal val LocalImageRetry = compositionLocalOf { 0 }
+internal val LocalFeedMovement = compositionLocalOf<State<Boolean>?> { null }
 
 internal val LocalPosterTint = compositionLocalOf<MutableState<Color?>?> { null }
 
 @Composable
-internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifier, contentScale: ContentScale) {
+internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifier, contentScale: ContentScale, onLoaded: () -> Unit = {}) {
     val sources = remember(item.image,item.alternatives) { item.posters }
     // Adding an alternative while the detail fills in must not restart a failed primary.
     val refresh = LocalImageRetry.current
@@ -159,17 +188,22 @@ internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifie
         val context = LocalContext.current
         val size = rememberConstraintsSizeResolver()
         val cached = remember(url,tint) { if (tint != null) posterAccents.get(url) else null }
+        val moving = LocalFeedMovement.current
+        // Snapshot once per decode. Starting or ending a fling must not restart a request.
         val model = remember(context, url, tint, size, cached) {
             ImageRequest.Builder(context).data(url).size(size)
+                .apply { if (moving?.value == true) crossfade(false) }
                 .allowHardware(tint == null || cached != null)
                 .build()
         }
         AsyncImage(model = model, contentDescription = contentDescription, modifier = modifier.then(size),
             onSuccess = { loaded ->
+                onLoaded()
                 val bitmap = (loaded.result.image as? BitmapImage)?.bitmap
                 if (tint != null && cached != null) tint.value = cached
                 else if (tint != null && bitmap != null && bitmap.config != android.graphics.Bitmap.Config.HARDWARE) {
                     scope.launch {
+                        if (moving != null) snapshotFlow { moving.value }.first { !it }
                         tint.value = withContext(Dispatchers.Default) {
                             posterAccents.get(url)?.let { return@withContext it }
                             if (bitmap.isRecycled) return@withContext null

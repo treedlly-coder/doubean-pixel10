@@ -44,6 +44,7 @@ jobs:
           suites=[ET.parse(p).getroot() for p in glob.glob("app/build/test-results/testDebugUnitTest/TEST*.xml")]
           tests=sum(int(s.get("tests")) for s in suites)
           print("PASS JVM tests",tests)
+          assert any(s.get("name","").endswith("Version95Test") and int(s.get("tests"))>=5 for s in suites)
           assert tests and any(s.get("name","").endswith("Version9Test") for s in suites)
           assert any(s.get("name","").endswith("InFlightTest") and int(s.get("tests"))==2 for s in suites)
           PY
@@ -67,7 +68,7 @@ jobs:
           umask 077
           printf '%s' "$STORE" | base64 -d > "$KS"
           mkdir dist
-          APK=dist/Doubean-0.9.1-arm64-v8a.apk
+          APK=dist/Doubean-0.95-arm64-v8a.apk
           "$BT/apksigner" sign --ks "$KS" --ks-key-alias "$KEY_NAME" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --v2-signing-enabled true --v3-signing-enabled true --out "$APK" app/build/outputs/apk/release/*unsigned.apk
           "$BT/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/cert.txt"
           grep -Fx "Number of signers: 1" "$RUNNER_TEMP/cert.txt"
@@ -77,14 +78,14 @@ jobs:
           "$BT/zipalign" -c -P 16 4 "$APK"
           "$BT/aapt2" dump badging "$APK" > "$RUNNER_TEMP/manifest"
           head -n 6 "$RUNNER_TEMP/manifest"
-          grep -F "package: name='com.github.bumblebee202111.doubean.pixel10' versionCode='900001' versionName='0.9.1'" "$RUNNER_TEMP/manifest"
+          grep -F "package: name='com.github.bumblebee202111.doubean.pixel10' versionCode='950000' versionName='0.95'" "$RUNNER_TEMP/manifest"
           grep -F "targetSdkVersion:'37'" "$RUNNER_TEMP/manifest"
           unzip -tq "$APK"
           cd dist
           sha256sum *.apk | tee SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: Doubean-0.9.1-Pixel10
+          name: Doubean-0.95-Pixel10
           path: |
             dist/*.apk
             dist/SHA256SUMS

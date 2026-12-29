@@ -11,12 +11,28 @@ import java.io.IOException
 
 data class Review(val id: String, val heading: String, val author: String, val spoiler:Boolean=false)
 data class Credit(val name: String, val role: String, val avatar: String?)
+enum class DetailPart(val label: String) {
+    RATING("评分分布"), WEB("网页补充资料（长评和相关推荐等）")
+}
+
+data class DetailLimit(val part: DetailPart, val cause: String, val blocksShort: Boolean) {
+    val message get() = "${part.label}未加载 · $cause" +
+        if (blocksShort) "。已暂停获取本条目的其他公开资料。" else "。可在评论页单独查看短评。"
+}
+
+internal fun Exception.detailLimit(part: DetailPart): DetailLimit? = when {
+    this is SiteCheck -> DetailLimit(part, "豆瓣要求验证", true)
+    this is CatalogHttp && status == 429 -> DetailLimit(part, "请求过于频繁（429）", true)
+    this is CatalogHttp && status == 403 -> DetailLimit(part, "访问被拒绝（403）", false)
+    else -> null
+}
+
 data class Details(
     val score: String, val description: String, val facts: List<String>,
     val reviews: List<Review>, val artwork: List<String> = emptyList(), val votes: Int = 0,
     val cast: List<Credit> = emptyList(),
     val distribution: List<Double> = emptyList(),
-    val authorIntro: String = "", val contents: String = "", val related: List<Title> = emptyList(), val retryAfter:Long = 0L, val mobileRestricted:Boolean = false,
+    val authorIntro: String = "", val contents: String = "", val related: List<Title> = emptyList(), val retryAfter:Long = 0L, val limit: DetailLimit? = null,
     val backdrop:String?=null, val work:String?=null
 )
 
@@ -38,13 +54,16 @@ internal object DetailsSource {
         obj.optJSONArray("trailers")?.optJSONObject(0)?.field("cover_url")?.let(::stillUrl)
     }
 
-    suspend fun load(item: Title, partial: (Details) -> Unit): Details {
+    suspend fun load(
+        item: Title, read: suspend (String, String) -> String = Catalog::get,
+        partial: (Details) -> Unit
+    ): Details {
         val type = item.section.name.lowercase()
         val url = "https://m.douban.com/rexxar/api/v2/$type/${item.id}"
         var mobile = try {
             withContext(Dispatchers.IO) {
                 val preview = previews[type+item.id]
-                structured(preview ?: Catalog.get(url, "https://m.douban.com/$type/"), item)
+                structured(preview ?: read(url, "https://m.douban.com/$type/"), item)
             }
         } catch (cancel: CancellationException) {
             throw cancel
@@ -57,11 +76,11 @@ internal object DetailsSource {
             if (first.score.isNotBlank()) {
                 val chart = try {
                     withContext(Dispatchers.IO) {
-                        Distribution.json(Catalog.get("$url/rating", "https://m.douban.com/$type/subject/${item.id}/"))
+                        Distribution.json(read("$url/rating", "https://m.douban.com/$type/subject/${item.id}/"))
                     }
                 } catch (cancel: CancellationException) { throw cancel }
                   catch (e: Exception) {
-                      if (e is SiteCheck || e is CatalogHttp && e.status in listOf(403,429)) return first.copy(mobileRestricted=true,retryAfter=android.os.SystemClock.elapsedRealtime()+30000)
+                      e.detailLimit(DetailPart.RATING)?.let { return first.copy(limit = it) }
                       emptyList()
                   }
                 if (chart.isNotEmpty()) {
@@ -75,13 +94,14 @@ internal object DetailsSource {
         // The desktop page may have additional reviews, but never discard working mobile data.
         val web = try {
             withContext(Dispatchers.IO) {
-                parse(Catalog.get(item.page, "https://${item.section.site}.douban.com/"), item)
+                parse(read(item.page, "https://${item.section.site}.douban.com/"), item)
             }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (e: Exception) {
             if (current == null) throw e
-            return current.copy(mobileRestricted=e is SiteCheck || e is CatalogHttp && e.status in listOf(403,429),retryAfter=android.os.SystemClock.elapsedRealtime()+30000)
+            e.detailLimit(DetailPart.WEB)?.let { return current.copy(limit = it) }
+            return current.copy(retryAfter=android.os.SystemClock.elapsedRealtime()+30000)
         }
         return current?.copy(
             distribution = current.distribution.ifEmpty { web.distribution },

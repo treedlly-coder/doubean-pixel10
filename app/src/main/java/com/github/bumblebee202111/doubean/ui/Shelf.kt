@@ -77,12 +77,14 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("account_state", 0) }
     var account by remember { mutableStateOf(AccountState.UNKNOWN) }
+    var accountHintReady by remember { mutableStateOf(false) }
     LaunchedEffect(prefs) {
         val hint = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             if (prefs.getBoolean("verified", false)) AccountState.ACTIVE else AccountState.UNKNOWN
         }
         // A completed sign-in or logout takes precedence over the startup hint.
         if (account == AccountState.UNKNOWN) account = hint
+        accountHintReady = true
     }
     val recordState = remember { mutableStateMapOf<Section, String>() }
     val overview = model.overview
@@ -273,7 +275,9 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                     }
                                 }
                             } else if (tab == 1) {
-                                AccountPanel(account, sessionVerified, recordState, verifyRecords, open,
+                                if (!accountHintReady && account == AccountState.UNKNOWN) {
+                                    Box(Modifier.fillMaxSize().padding(20.dp)) { ReadingPlaceholder() }
+                                } else AccountPanel(account, sessionVerified, recordState, verifyRecords, open,
                                     { type, code -> status = code; library = type }, overview,
                                     { selected = it }, cover, dynamic, palette,
                                     profileIssue, { justProfile ->
@@ -327,7 +331,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                         { item,mark -> overview.saved(item,mark);recordState.clear() },
                                         { label,target -> searchFilter=target;terms=label;history.value.store(label) }
                                     ) { searchFilter = it }
-                                } else HorizontalPager(sections, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { index ->
+                                } else HorizontalPager(sections, Modifier.fillMaxSize().motionRate(sections.isScrollInProgress), verticalAlignment = Alignment.Top) { index ->
                                     val type = Section.entries[index]
                                     val channels = remember(type) { type.channels }
                                     val lane = lanes[index].intValue
@@ -369,6 +373,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
             }
             if (ready) key(checking,profileOnly) {
                 val justProfile = profileOnly
+                val avatarAtStart = remember { overview.avatarGeneration }
                 fun stillHere() = verifyRecords && checking == checkType && tab == 1 &&
                     page == null && selected == null && library == null && justProfile == profileOnly
                 ShelfReader(checking, "collect", 0, false, summary = true, profileOnly=justProfile,
@@ -384,7 +389,8 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                         if (issue?.code in setOf("login","destination","site")) recordResult(checking,issue)
                         if (issue == null) {
                             updateAccount(AccountState.ACTIVE)
-                            overview.retryAvatar()
+                            // identify() already invalidates the old image on URL or owner change.
+                            if (overview.avatarGeneration == avatarAtStart) overview.retryAvatar()
                         }
                         profileIssue = when (issue?.code) {
                             "denied","limited" -> "资料访问受限，稍后再试"
@@ -510,10 +516,25 @@ private fun Browse(
     val entries = remember(feed.titles, key) {
         if (key.lane != 0) lane.arrange(feed.titles) else feed.titles.filterNot { it in featured }
     }
-    CompositionLocalProvider(LocalImageRetry provides refresh) {
-        PullToRefreshBox(isRefreshing = feed.loading && refresh > 0, onRefresh = { if (!feed.loading && !paging) reload() },
+    val moving = remember(grid) { derivedStateOf { grid.isScrollInProgress } }
+    val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    val canPull by rememberUpdatedState(active && !feed.loading && !paging)
+    val view = LocalView.current
+    LaunchedEffect(pull, view) {
+        var ticked = false
+        snapshotFlow { pull.distanceFraction to pull.isAnimating }.collect { (distance, animating) ->
+            if (distance <= 0f) ticked = false
+            if (distance >= 1f && !ticked) {
+                ticked = true
+                if (!animating && canPull) view.feedback(Feedback.Threshold)
+            }
+        }
+    }
+    CompositionLocalProvider(LocalImageRetry provides refresh, LocalFeedMovement provides moving) {
+        PullToRefreshBox(state = pull, isRefreshing = feed.loading && refresh > 0, onRefresh = { if (!feed.loading && !paging) reload() },
             modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(columns = GridCells.Fixed(3), state = grid,
+            modifier = Modifier.motionRate(active && moving.value),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = capsuleClearance() + 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Keep the first grid key stable while the network request completes. Inserting
@@ -521,7 +542,7 @@ private fun Browse(
             if (slides != null) item(key = "精选", span = { GridItemSpan(maxLineSpan) }) {
                 when {
                     featured.isNotEmpty() && section==Section.BOOK -> BookShowcase(featured,select)
-                    featured.isNotEmpty() -> Featured(featured,slides,discovery,active && !feed.loading && feed.error==null,refresh,select)
+                    featured.isNotEmpty() -> Featured(featured,slides,discovery,active && !moving.value && !feed.loading && feed.error==null,refresh,select)
                     feed.loading -> Box(Modifier.fillMaxWidth().height(heroHeight(section==Section.BOOK))
                         .clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center) { LoadingIndicator() }

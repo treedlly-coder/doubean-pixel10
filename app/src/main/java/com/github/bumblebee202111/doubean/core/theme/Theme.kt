@@ -14,6 +14,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import com.github.bumblebee202111.doubean.model.theme.ThemeMode
 
@@ -130,7 +132,7 @@ fun DoubeanTheme(
         ThemeMode.DARK -> true
     }
     val context = LocalContext.current
-    val colorScheme = when {
+    val scheme = when {
         dynamicColor -> {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
@@ -138,6 +140,15 @@ fun DoubeanTheme(
         darkTheme -> darkScheme
         else -> lightScheme
     }
+    // Keep the system accent and enough separation between adjacent dark surfaces.
+    val colorScheme = if (!darkTheme) scheme else scheme.copy(
+        background = Color.Black, surfaceContainerLowest = Color.Black,
+        surface = lerp(scheme.surface, Color.Black, .56f),
+        surfaceDim = lerp(scheme.surfaceDim, Color.Black, .56f),
+        surfaceContainerLow = lerp(scheme.surfaceContainerLow, Color.Black, .26f),
+        surfaceContainer = lerp(scheme.surfaceContainer, Color.Black, .15f),
+        surfaceContainerHigh = lerp(scheme.surfaceContainerHigh, Color.Black, .08f)
+    )
     val extendedColors = if (darkTheme) DarkDoubeanExtendedColors else LightDoubeanExtendedColors
 
     CompositionLocalProvider(

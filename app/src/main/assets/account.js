@@ -58,7 +58,7 @@ function headerFields(id) {
         const label=box.querySelector('.nickname,.user-name,.name')
         const menu=box.matches('.nav-user-account')
         const generic=/^(我的豆瓣|我的主页|个人主页|我的帐号|我的账号|豆瓣账号|账户|头像|我的|豆瓣)$/
-        const meaningful=v=>v && !generic.test(v)
+        const meaningful=v=>v && !generic.test(v.replace(/\s+/g,''))
         const heading=box.querySelector('h1')
         const account=menu && box.querySelector('.bn-more > span,.bn-more')
         const explicit=[label && !label.closest(foreignArea) && label.textContent.trim(),

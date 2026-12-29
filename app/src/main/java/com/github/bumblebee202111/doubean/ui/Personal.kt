@@ -104,7 +104,9 @@ internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier
             }
             IconButton(enabled = !busy, onClick = { reload() }) { Icon(Glyph.Refresh,"刷新记录") }
         }
+        val shelfView = LocalView.current
         Segments(states.map { label(book,it) }, states.indexOf(status), Modifier.padding(vertical = 6.dp)) {
+            if (status != states[it]) shelfView.feedback(Feedback.Selection)
             change(states[it])
         }
         if (filtering) OutlinedTextField(terms, { terms = it.take(120); state.grid.requestScrollToItem(0) }, singleLine = true,

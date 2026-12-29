@@ -95,7 +95,11 @@ internal fun PersonSheet(who:PersonRef,stop:String?,limit:(String)->Unit,close:(
             item("works") {
                 Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text("相关作品",style=MaterialTheme.typography.titleLarge)
-                    Segments(listOf("相关度","按年份","按评分"),order) { order=it }
+                    val sortView = androidx.compose.ui.platform.LocalView.current
+                    Segments(listOf("相关度","按年份","按评分"),order) {
+                        if (order != it) sortView.feedback(Feedback.Selection)
+                        order=it
+                    }
                     Text("按已加载的署名匹配 · ${matches.size} 部，可能有同名或遗漏",color=colors.onSurfaceVariant,
                         style=MaterialTheme.typography.labelMedium)
                 }

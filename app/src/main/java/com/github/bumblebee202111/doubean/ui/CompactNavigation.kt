@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -30,7 +32,14 @@ private val CapsuleMargin = 6.dp
 // Reserve space only at the end of scrollable content. The viewport itself
 // extends through the gap on either side of the floating tabs.
 @Composable
-internal fun capsuleClearance() = CapsuleHeight + CapsuleMargin * 2 +
+private fun reserveCapsule() = LocalConfiguration.current.screenHeightDp < 520 &&
+    LocalDensity.current.fontScale >= 1.5f
+
+@Composable
+internal fun capsuleClearance() = if (reserveCapsule()) 0.dp else capsuleHeightWithInset()
+
+@Composable
+private fun capsuleHeightWithInset() = CapsuleHeight + CapsuleMargin * 2 +
     WindowInsets.safeDrawing.exclude(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
 
 @Composable
@@ -40,7 +49,11 @@ internal fun NavigationFrame(
     Box(Modifier.fillMaxSize()
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
         .imePadding(), contentAlignment = Alignment.BottomCenter) {
-        Column(Modifier.fillMaxSize().then(if (searching) Modifier.navigationBarsPadding() else Modifier),
+        Column(Modifier.fillMaxSize().then(when {
+            searching -> Modifier.navigationBarsPadding()
+            reserveCapsule() -> Modifier.padding(bottom=capsuleHeightWithInset())
+            else -> Modifier
+        }),
             content = content)
         if (!searching) CompactNavigation(selected, select)
     }

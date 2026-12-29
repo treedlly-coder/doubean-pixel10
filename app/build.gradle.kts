@@ -8,8 +8,8 @@ android {
     compileSdk = libs.versions.compileSdk.get().toInt()
     defaultConfig {
         applicationId = "com.github.bumblebee202111.doubean.pixel10"
-        versionName = "0.9.1"
-        versionCode = 900001
+        versionName = "0.95"
+        versionCode = 950000
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         ndk { abiFilters += listOf("arm64-v8a") }
@@ -50,7 +50,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation("androidx.compose.animation:animation")
     implementation(libs.okhttp3)
-    add("collectImplementation", "androidx.profileinstaller:profileinstaller:1.4.1")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation(platform(libs.coil.bom))
     implementation(libs.coil.compose)
     implementation(libs.coil.network)

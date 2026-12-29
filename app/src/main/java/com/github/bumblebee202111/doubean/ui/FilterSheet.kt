@@ -45,7 +45,10 @@ internal fun FilterSheet(section:Section?,before:Facets,close:()->Unit,apply:(Fa
                 verticalArrangement=Arrangement.spacedBy(5.dp)) {
                 if (local) Text("范围为已加载的结果，热度按评价人数排序。", style=MaterialTheme.typography.bodySmall)
                 Text("排序",style=MaterialTheme.typography.titleSmall)
-                Segments(Order.entries.map { it.label },options.order.ordinal) { options=options.copy(order=Order.entries[it]) }
+                Segments(Order.entries.map { it.label },options.order.ordinal) {
+                    if (it != options.order.ordinal) view.feedback(Feedback.Selection)
+                    options=options.copy(order=Order.entries[it])
+                }
                 if (!local) {
                     Choices(if (section==Section.BOOK) "主题" else "类型",
                         if (section==Section.BOOK) subjects else genres, options.topic) { options=options.copy(topic=it) }

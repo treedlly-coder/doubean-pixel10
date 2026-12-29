@@ -73,12 +73,12 @@ internal fun rememberCommentList(
     pending?.let { entry ->
         AlertDialog(onDismissRequest={pending=null},title={Text("这篇长评可能含剧透")},
             text={Text("是否继续阅读正文？")},
-            confirmButton={TextButton(enabled=restricted==null && details?.mobileRestricted!=true,onClick={pending=null;onReview(entry)}) {Text("继续阅读")}},
+            confirmButton={TextButton(enabled=restricted==null && details?.limit == null,onClick={pending=null;onReview(entry)}) {Text("继续阅读")}},
             dismissButton={TextButton(onClick={pending=null}) {Text("取消")}})
     }
     val order=filters.order
     val feed=feeds[if (order==1) 1 else 0]
-    val blocked=details?.mobileRestricted==true
+    val blocked = details?.limit?.blocksShort == true
     LaunchedEffect(subject,selected,order,feed.request,blocked,restricted) {
         if (!selected || order==2 || feed.problem!=null || blocked || restricted!=null) return@LaunchedEffect
         if (feed.next!=0 && feed.request==0) return@LaunchedEffect
@@ -112,7 +112,7 @@ internal fun rememberCommentList(
         val reviews=details?.reviews.orEmpty()
         val position=filters.positions[order]
         val colors=MaterialTheme.colorScheme
-        val stop=restricted ?: if (blocked) "豆瓣暂时限制了访问，已暂停加载" else null
+        val stop = restricted ?: details?.limit?.takeIf { order==2 || it.blocksShort }?.message
         fun chooseStars(value: Int) {
             if (value != stars) view.feedback(Feedback.Light)
             filters.filter(value)
@@ -192,7 +192,7 @@ internal fun rememberCommentList(
                     visible = !hidden || !position.canScrollBackward,
                     enter = expandVertically(), exit = shrinkVertically()
                 ) { Box(Modifier.padding(top=4.dp,bottom=6.dp)) { controls() } }
-                LazyColumn(state=position,modifier=Modifier.weight(1f).nestedScroll(motion),
+                LazyColumn(state=position,modifier=Modifier.weight(1f).motionRate(position.isScrollInProgress).nestedScroll(motion),
                     contentPadding=PaddingValues(vertical=8.dp),
                     verticalArrangement=Arrangement.spacedBy(16.dp)) {
                     if (inline) item(key="filters") { controls() }
