@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
@@ -48,14 +50,17 @@ internal fun CompactNavigation(selected: Int, select: (Int) -> Unit) {
                             label = "导航着色")
                         val scale = animateFloatAsState(if (active) 1.08f else .96f,
                             spring(.65f, 530f), label = "导航回弹")
-                        Box(Modifier.weight(1f).fillMaxHeight().selectable(active, role = Role.Tab) {
+                        val label = if (i == 0) "发现" else "我的"
+                        Box(Modifier.weight(1f).fillMaxHeight()
+                            .semantics { contentDescription = label }
+                            .selectable(active, role = Role.Tab) {
                             if (!active) {
                                 view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
                                 select(i)
                             }
                         }, contentAlignment = Alignment.Center) {
                             Icon(if (i == 0) Glyph.Explore else Glyph.Person,
-                                if (i == 0) "发现" else "我的", tint = tint.value,
+                                contentDescription = null, tint = tint.value,
                                 modifier = Modifier.size(24.dp).graphicsLayer {
                                     scaleX = scale.value
                                     scaleY = scale.value

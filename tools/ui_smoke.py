@@ -39,6 +39,7 @@ def find(label, tap=False, seek_row=None):
                     if r-x<46 or x<30 or r>780:
                         break
                 if tap=='bounds':
+                    assert node.get('clickable')=='true', (label,node.attrib)
                     return tuple(map(int,re.findall('[0-9]+',node.get('bounds'))))
                 if tap=='center':
                     x,y,r,b=map(int,re.findall('[0-9]+',node.get('bounds')))
