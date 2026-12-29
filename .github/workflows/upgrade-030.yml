@@ -9,6 +9,12 @@ permissions:
 jobs:
   upgrade:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [36, 37]
+    env:
+      TARGET_API: ${{ matrix.sdk }}
     timeout-minutes: 12
     steps:
       - name: Bind both binaries and compare certificates
@@ -18,31 +24,42 @@ jobs:
         run: |
           set -euo pipefail
           api="repos/$GH_REPO"
-          gh api "$api/actions/runs/52448573135" | jq -e '.head_sha=="ffebfd1c044fb4ed7fd841787080be63e0b6846e" and .conclusion=="success"'
-          gh api "$api/actions/artifacts/18113243824/zip" > signed.zip
-          echo "5880b6adb864fab5cd017c27dd356b2a2bdaf86258017fa38a8b27efba328e06  signed.zip" | sha256sum -c -
+          gh api "$api/actions/runs/52449518569" | jq -e '.head_sha=="b7199a71e8ab1b7df99f9aa38ceb60ff4cbb1ca7" and .conclusion=="success"'
+          gh api "$api/actions/artifacts/18113883332/zip" > signed.zip
+          echo "2920494942dd7d46ed92d440c73a0cfbea224322ea967ea4bedd839555b43619  signed.zip" | sha256sum -c -
           unzip -p signed.zip Doubean-0.30.0-arm64-v8a.apk > new.apk
           gh release download v0.27.0 -p Doubean-0.27.0-arm64-v8a.apk -O old.apk
           echo "29fc626519b6d839303b6fbefa5c48289ecbc0fcec082082879cecbba207e9e8  old.apk" | sha256sum -c -
-          echo "f5096b3e0bb9da3c3af80ef65cf1bc27b2703b94c173008baf60d8d772d09227  new.apk" | sha256sum -c -
+          echo "f971d6a0e40bcdc4a2cb34ee4f5996d053a56d5ff7b76654429b25ab1b0d49e7  new.apk" | sha256sum -c -
           for file in old.apk new.apk; do
             "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose --print-certs "$file" > cert.txt
             grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' cert.txt
             grep -Fx 'Number of signers: 1' cert.txt
             grep -F 'certificate SHA-256 digest: 4e7de63872d89021d12e6cad6d4c988f9d235425fb50963e4126f51ef439441b' cert.txt
           done
-      - name: Set up API 36
+      - name: Set up the requested Android system image
         run: |
           set -euo pipefail
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           image="system-images;android-36;google_apis;x86_64"
+          if [ "$TARGET_API" = 37 ]; then
+            "$sdk" --list > "$RUNNER_TEMP/packages.txt"
+            image=$(awk '$1 ~ /^system-images;android-37([.]0)?;google_apis;x86_64$/ {print $1; exit}' "$RUNNER_TEMP/packages.txt")
+            if [ -z "$image" ]; then
+              grep 'system-images;android-37' "$RUNNER_TEMP/packages.txt" || true
+              echo 'No API 37 x86_64 Google APIs emulator available'
+              exit 1
+            fi
+          fi
+          echo "Selected $image"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" "emulator" "$image" >/dev/null
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name shelf --package "$image" --device pixel_7 --path "$ANDROID_AVD_HOME/shelf.avd"
           test -f "$ANDROID_AVD_HOME/shelf.avd/config.ini"
-          printf 'avd.ini.encoding=UTF-8\npath=%s/shelf.avd\ntarget=android-36\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/shelf.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/shelf.avd\ntarget=%s\n' "$ANDROID_AVD_HOME" "$(cut -d';' -f2 <<< "$image")" > "$ANDROID_AVD_HOME/shelf.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds
           "$ANDROID_HOME/platform-tools/adb" version
           if [[ ! -w /dev/kvm ]]; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
@@ -56,6 +73,9 @@ jobs:
           timeout 120 adb wait-for-device || { tail -30 "$RUNNER_TEMP/emu.log"; exit 1; }
           timeout 150 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
           sleep 8
+          sdk=$(adb shell getprop ro.build.version.sdk | tr -d "\r")
+          test "$sdk" = "$TARGET_API"
+          echo "PASS running API $sdk"
           adb shell wm size 810x1800
           adb shell wm density 315
           adb shell input keyevent 82
