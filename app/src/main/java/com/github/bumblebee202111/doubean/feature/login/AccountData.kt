@@ -97,7 +97,8 @@ internal object AccountData {
     private fun trustedImage(url: String): String? =
         Catalog.artwork(JSONObject().put("img",url)).firstOrNull()?.takeIf {
             val uri = it.toHttpUrlOrNull() ?: return@takeIf false
-            uri.port == 443 && (uri.host.endsWith(".doubanio.com") || uri.host.endsWith(".douban.com"))
+            uri.isHttps && uri.username.isEmpty() && uri.password.isEmpty() &&
+                uri.port == 443 && (uri.host.endsWith(".doubanio.com") || uri.host.endsWith(".douban.com"))
         }
 
     fun profile(json: JSONObject, desktopOwner: String? = null): AccountProfile? {

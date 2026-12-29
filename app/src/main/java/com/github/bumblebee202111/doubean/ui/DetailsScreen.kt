@@ -156,7 +156,7 @@ internal fun DetailsScreen(
     var overflow by remember(subject) { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize().graphicsLayer { scaleX = scale.value; scaleY = scale.value }) {
         val barColor=if (!collapsed && pager.currentPage==0 && review==null) background else colors.surface
-        Column(Modifier.background(colors.surface).statusBarsPadding().navigationBarsPadding()
+        Column(Modifier.background(barColor).statusBarsPadding().background(colors.surface).navigationBarsPadding()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
             androidx.compose.animation.AnimatedVisibility(visible=review==null || toolsVisible) {
                 Row(Modifier.fillMaxWidth().background(barColor).padding(horizontal=4.dp),

@@ -52,8 +52,19 @@ function headerFields(id) {
         if (!anchors.length && !(ownPage && box.matches('#db-usr-profile,.profile-header,.user-profile'))) continue
         const image=anchors.map(a=>a.querySelector('img')).find(Boolean) ||
             box.querySelector('.avatar img,img.avatar,.userface img,img.userface,.pic img')
-        const name = box.querySelector('.nickname,.user-name,.name,h1')?.textContent ||
-            image?.alt || anchors.find(a=>a.textContent.trim())?.textContent || ''
+        // A heading may also contain location, signature and edit controls.
+        // Only a menu label (never a supplied nickname) has a UI suffix.
+        const direct = el => [...(el?.childNodes || [])].find(n=>n.nodeType===3 && n.textContent.trim())?.textContent.trim()
+        const label=box.querySelector('.nickname,.user-name,.name')
+        const menu=box.matches('.nav-user-account')
+        let name = (label && !label.closest(foreignArea) && label.textContent.trim()) ||
+            direct(box.querySelector('h1')) || image?.alt?.trim()
+        if (!name) {
+            const account=menu && box.querySelector('.bn-more > span,.bn-more')
+            name=(account && (direct(account) || direct(account.querySelector('span')))) ||
+                anchors.find(a=>a.textContent.trim())?.textContent.trim() || ''
+            if (menu && !/^我的[账帐]号$/.test(name)) name=name.replace(/的[账帐]号$/,'').trim()
+        }
         const profile=displayFields({name:name.replace(/\s+/g,' ').trim(),
             avatar:image?.getAttribute('data-src')||image?.getAttribute('data-original')||image?.getAttribute('src')})
         if (/^(我的豆瓣|我的主页|个人主页|我的帐号|我的账号|豆瓣账号|账户|头像|我的|豆瓣)$/.test(profile.name)) profile.name=''

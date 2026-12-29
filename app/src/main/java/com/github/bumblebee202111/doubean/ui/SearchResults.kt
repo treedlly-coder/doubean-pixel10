@@ -209,7 +209,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
                                 style=MaterialTheme.typography.titleSmall)
                             if (row.votes>0) Text("${row.votes} 人",style=MaterialTheme.typography.labelSmall)
                         }
-                        val meta = row.subtitle.removePrefix("$year / ").trim()
+                        val meta = (if (year == null) row.subtitle else row.subtitle.removePrefix("$year / ")).trim()
                         if (meta.isNotBlank()) Text(meta,style=MaterialTheme.typography.bodySmall,
                             color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=3,overflow=TextOverflow.Ellipsis)
                     }

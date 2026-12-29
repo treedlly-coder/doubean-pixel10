@@ -35,6 +35,38 @@ class Version9Test {
         assertEquals("新名",o.profile?.name)
     }
 
+    @Test fun avatarOnlyRefreshUsesTheMergedName() {
+        val o=Overview()
+        o.identify(AccountProfile("12","原昵称"))
+        o.identify(AccountProfile("12",avatar=pic))
+        assertEquals("原昵称",o.profile?.name)
+        assertEquals(pic,o.profile?.avatar)
+        assertNull(o.missingNameHint)
+        o.identify(AccountProfile("13",avatar=pic))
+        assertNotNull(o.missingNameHint)
+        assertTrue(o.profile!!.name.isBlank())
+    }
+
+    @Test fun delayedAvatarErrorBelongsToTheOwnerAndUrl() {
+        val o=Overview()
+        val shown=AccountProfile("12",avatar=pic)
+        o.identify(shown)
+        o.identify(shown.copy(name="新昵称"))
+        o.avatarError(shown)
+        assertEquals(pic,o.failedAvatar)
+        o.retryAvatar()
+        assertNull(o.failedAvatar)
+        o.identify(shown.copy(avatar=pic+"?v=2"))
+        o.avatarError(shown)
+        assertNull(o.failedAvatar)
+        o.identify(shown.copy(owner="13"))
+        o.avatarError(shown)
+        assertNull(o.failedAvatar)
+        o.clear()
+        o.avatarError(shown)
+        assertNull(o.failedAvatar)
+    }
+
     @Test fun desktopNumericAliasIsNotAMobileIdentity() {
         val o=Overview()
         o.identify(AccountProfile("12","前一位",pic))
@@ -54,7 +86,7 @@ class Version9Test {
         assertNull(AccountData.profile(raw))
         raw.put("owner","9")
         for (url in listOf("https://doubanio.com.attacker.invalid/","https://x.douban.com:8989/x",
-            "https://u@x.doubanio.com/x","file:///test.png")) {
+            "https://u@x.doubanio.com/x","https://:pw@x.doubanio.com/x","file:///test.png")) {
             raw.getJSONObject("profile").put("avatar",url)
             assertNull(AccountData.profile(raw)?.avatar)
         }

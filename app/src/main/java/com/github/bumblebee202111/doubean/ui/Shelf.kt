@@ -96,6 +96,16 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
             prefs.edit().putBoolean("verified", state == AccountState.ACTIVE).apply()
         }
     }
+    fun beforeIdentity(next: String) {
+        val previous = overview.profile?.owner
+        if (previous == next) return
+        recordState.clear()
+        profileIssue = null
+        if (previous != null && previous.startsWith("uid:") != next.startsWith("uid:")) {
+            // A desktop alias and a mobile ID are not evidence of the same person.
+            for (kind in overview.shelves.keys) recordState[kind] = "请单独读取"
+        }
+    }
     fun recordResult(type: Section, issue: SessionProblem?) {
         if (issue == null) updateAccount(AccountState.ACTIVE)
         if (issue?.code in setOf("login","destination","site")) {
@@ -235,7 +245,10 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                         overview.clear()
                                         overview.personal[recordKey] = personal
                                     }) { result, issue ->
-                                    result?.let { overview.accept(currentShelf, it) }
+                                    result?.let {
+                                        beforeIdentity(it.owner)
+                                        overview.accept(currentShelf, it)
+                                    }
                                     recordResult(currentShelf,issue)
                                     // Keep the completed reader even if anonymous data or a sign-in
                                     // failure invalidated older sessions. Never restart it in a loop.
@@ -254,9 +267,8 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                     { selected = it }, cover, dynamic, palette,
                                     profileIssue, { justProfile ->
                                         if (!justProfile) {
-                                            val known = overview.profile
                                             overview.clear()
-                                            known?.let { overview.identify(it) }
+                                            sessionVerified = false
                                             recordState.clear()
                                         }
                                         profileOnly = justProfile
@@ -351,7 +363,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                 ShelfReader(checking, "collect", 0, false, summary = true, profileOnly=justProfile,
                     onProfile={ identity ->
                         if (stillHere()) {
-                            if (overview.profile?.owner != identity.owner) recordState.clear()
+                            beforeIdentity(identity.owner)
                             overview.identify(identity)
                             profileIssue = null
                         }
@@ -361,12 +373,12 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                         if (issue?.code in setOf("login","destination","site")) recordResult(checking,issue)
                         if (issue == null) {
                             updateAccount(AccountState.ACTIVE)
-                            overview.failedAvatar = null
+                            overview.retryAvatar()
                         }
                         profileIssue = when (issue?.code) {
                             "denied","limited" -> "资料访问受限，稍后再试"
                             "login","site","destination" -> "请先核验登录"
-                            null -> if (result?.name.isNullOrBlank()) "暂未取得昵称" else null
+                            null -> overview.missingNameHint
                             else -> "资料更新失败，稍后再试"
                         }
                         verifyRecords = false
@@ -374,7 +386,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                         return@ShelfReader
                     }
                     result?.let {
-                        if (overview.profile?.owner != it.owner) recordState.clear()
+                        beforeIdentity(it.owner)
                         overview.accept(checking,it)
                     }
                     recordResult(checking,issue)

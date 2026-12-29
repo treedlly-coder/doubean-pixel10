@@ -23,6 +23,17 @@ internal class Overview {
     var profile by mutableStateOf<AccountProfile?>(null)
         private set
     var failedAvatar by mutableStateOf<String?>(null)
+        private set
+    val missingNameHint: String?
+        get() = if (profile?.name.isNullOrBlank()) "暂未取得昵称" else null
+
+    fun avatarError(shown: AccountProfile) {
+        val active = profile ?: return
+        // A fresh nickname can arrive while Coil is still loading the same avatar.
+        if (active.owner == shown.owner && active.avatar == shown.avatar) failedAvatar = shown.avatar
+    }
+
+    fun retryAvatar() { failedAvatar = null }
     val shelves = mutableStateMapOf<Section, RecordPage>()
     val marks = mutableStateMapOf<String,PersonalRating>()
     val personal = mutableStateMapOf<Pair<Section,String>,PersonalState>()
@@ -62,6 +73,7 @@ internal class Overview {
         owner = next.owner
         if (next.owner.isBlank()) return
         profile = if (direct) next.withFallback(profile) else profile?.withFallback(next) ?: next
+        if (failedAvatar != profile?.avatar) failedAvatar = null
     }
 
     fun accept(section: Section, page: RecordPage) {
@@ -95,9 +107,7 @@ internal fun ProfileIcon(profile: AccountProfile?, overview: Overview) {
                         .memoryCachePolicy(coil3.request.CachePolicy.DISABLED).build()
                 }
                 AsyncImage(image, "豆瓣头像", Modifier.size(68.dp).clip(CircleShape), contentScale = ContentScale.Crop,
-                    onError = {
-                        if (overview.profile==profile) overview.failedAvatar=profile.avatar
-                    })
+                    onError = { overview.avatarError(profile) })
             }
         }
     }
