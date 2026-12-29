@@ -1,6 +1,5 @@
 package com.github.bumblebee202111.doubean.ui
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import com.github.bumblebee202111.doubean.feature.login.*
@@ -94,7 +93,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
     Segments(labels,tab,Modifier.padding(horizontal=16.dp,vertical=6.dp)) { i ->
         if (tab != i) {
             focus.clearFocus()
-            view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+            view.feedback(Feedback.Selection)
             category = i
             selected(i)
         }

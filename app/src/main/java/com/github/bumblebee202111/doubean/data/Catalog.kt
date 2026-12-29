@@ -69,7 +69,12 @@ object Catalog {
 
     internal val userAgent = "Doubean/" + com.github.bumblebee202111.doubean.BuildConfig.VERSION_NAME + " (Android; public catalog)"
 
+    private val requests = InFlight<Pair<String,String>,String>()
+
     internal suspend fun get(url: String, referer: String): String =
+        requests.read(url to referer) { fetch(url,referer) }
+
+    private suspend fun fetch(url: String, referer: String): String =
         suspendCancellableCoroutine { result ->
             val call = client.newCall(Request.Builder().url(url).header("Referer", referer)
                 .header("User-Agent", userAgent).build())

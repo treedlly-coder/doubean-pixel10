@@ -1,6 +1,5 @@
 package com.github.bumblebee202111.doubean.ui
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -265,7 +264,8 @@ internal fun rememberRatingPanel(
         ?: existing?.stars?.takeIf { chosen == existing.status } ?: 0
     fun select(next: MarkDraft?) {
         if (saving || confirm) return
-        view.performHapticFeedback(if ((next?.stars ?: 0)>0) HapticFeedbackConstants.SEGMENT_FREQUENT_TICK else HapticFeedbackConstants.SEGMENT_TICK)
+        if (next != null && next != pending)
+            view.feedback(if (next.stars > 0) Feedback.Light else Feedback.Selection)
         draft = next
         if (next != null && current == null && !loading && error == null) attempt++
         feedback = null
@@ -303,7 +303,7 @@ internal fun rememberRatingPanel(
                                 draft = null
                                 feedback = "已同步到豆瓣"
                                 verified()
-                                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                view.feedback(Feedback.Confirm)
                             } catch (cancel: CancellationException) { throw cancel }
                               catch (e: SessionProblem) {
                                   overview.pending.remove(subject.page)

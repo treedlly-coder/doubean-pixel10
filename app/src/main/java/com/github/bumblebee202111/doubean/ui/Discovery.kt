@@ -1,6 +1,5 @@
 package com.github.bumblebee202111.doubean.ui
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.*
@@ -57,7 +56,7 @@ internal class Discovery(val kind:Section, val gate:SceneGate=SceneGate()) {
 @Composable
 internal fun DiscoveryBar(state:Discovery,channels:List<Channel>,lane:Int,choose:(Int)->Unit) = with(state) {
     val view=LocalView.current
-    fun tick() { view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK) }
+    fun tick() { view.feedback(Feedback.Selection) }
     val colors=MaterialTheme.colorScheme
     val home=mode==Mode.HOME
     Column(Modifier.fillMaxWidth().padding(horizontal=if(home) 0.dp else 16.dp)) {
@@ -89,7 +88,7 @@ internal fun DiscoveryBar(state:Discovery,channels:List<Channel>,lane:Int,choose
                 val active=if (rare) mode==Mode.EXPLORE && options.rare else home && lane==n
                 val label=if (rare) "冷门佳作" else channels[n].title
                 FilterChip(active,{
-                    tick()
+                    if (!active) tick()
                     if (rare) begin(Facets(rare=true,order=Order.SCORE))
                     else { mode=Mode.HOME; choose(n) }
                 },label={Text(label)},shape=RoundedCornerShape(50),border=null,

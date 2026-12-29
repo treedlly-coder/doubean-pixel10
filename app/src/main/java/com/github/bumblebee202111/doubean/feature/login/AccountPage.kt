@@ -7,7 +7,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.github.bumblebee202111.doubean.data.Section
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
-import android.view.HapticFeedbackConstants
+import com.github.bumblebee202111.doubean.ui.Feedback
+import com.github.bumblebee202111.doubean.ui.feedback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -47,7 +48,6 @@ fun AccountPage(
     var notice by remember { mutableStateOf<String?>(null) }
     var alternate by remember(page) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(true) }
-    var history by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val currentResult by rememberUpdatedState(onResult)
     val currentClose by rememberUpdatedState(close)
@@ -121,7 +121,6 @@ fun AccountPage(
                 override fun onPageFinished(v: WebView, url: String) {
                     if (v.url != url || !v.isAttachedToWindow) return
                     busy = false
-                    history = v.canGoBack()
                     if (failed) return
                     if (!WebPolicy.proofPage(url)) {
                         if (page.verify && host == "m.douban.com") alternate = true
@@ -164,7 +163,7 @@ fun AccountPage(
                             if (!valid()) return@launch
                             currentResult(AccountState.ACTIVE)
                             if (page.verify) {
-                                v.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                v.feedback(Feedback.Confirm)
                                 currentClose()
                             }
                         } else if (guests >= 2) {
@@ -180,7 +179,8 @@ fun AccountPage(
         }
     }
     BackHandler {
-        if (!page.verify && history && view.canGoBack()) view.goBack() else close()
+        // Query at commit time. A redirect or a second back can race onPageFinished.
+        if (!page.verify && view.canGoBack()) view.goBack() else currentClose()
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -219,12 +219,7 @@ fun AccountPage(
         AndroidView(
             factory = { view.apply { if (WebPolicy.parse(page.url) != null) loadUrl(page.url) } },
             modifier = Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)),
-            onRelease = {
-                it.stopLoading()
-                it.webViewClient = WebViewClient()
-                it.webChromeClient = null
-                it.destroy()
-            }
+            onRelease = ::releaseReader
         )
     }
 }
@@ -313,9 +308,7 @@ internal suspend fun accountRequest(
             return runAccountScript(browser, page, script, args.put("viaMine", viaMine))
         } finally {
             allowedWrite.set(false)
-            browser.stopLoading()
-            browser.webViewClient = WebViewClient()
-            browser.destroy()
+            releaseReader(browser)
         }
     }
 

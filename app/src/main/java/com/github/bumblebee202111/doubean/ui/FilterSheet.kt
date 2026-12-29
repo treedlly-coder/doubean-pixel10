@@ -1,6 +1,5 @@
 package com.github.bumblebee202111.doubean.ui
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -65,7 +64,7 @@ internal fun FilterSheet(section:Section?,before:Facets,close:()->Unit,apply:(Fa
                     Switch(options.rare,{ options=options.copy(rare=it,max=if (it) maxOf(8f,options.max) else options.max) })
                 }
             }
-            Button(onClick={ view.performHapticFeedback(HapticFeedbackConstants.CONFIRM);apply(options) },
+            Button(onClick={ view.feedback(Feedback.Confirm);apply(options) },
                 modifier=Modifier.fillMaxWidth().padding(vertical=12.dp).heightIn(min=50.dp)) {
                 Icon(Glyph.Tune,null)
                 Spacer(Modifier.width(8.dp))

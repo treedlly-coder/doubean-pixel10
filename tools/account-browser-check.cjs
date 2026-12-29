@@ -296,6 +296,10 @@ async function main(){
   await page.setContent('<div id="db-usr-profile"><a href="/people/reader/"><img alt="站内用户" src="'+avatar+'"></a></div>')
   const home=await execute({...req,stage:'home'})
   assert.deepEqual(home.profile,{name:'站内用户',avatar})
+  for (const generic of ['头像','豆瓣','我的豆瓣']) {
+    await page.setContent('<div class="nav-user-account"><a href="/people/reader/"><img alt="'+generic+'" src="'+avatar+'"></a><a href="/people/reader/">我的主页</a><a href="/people/reader/">真实读者的账号</a></div>')
+    assert.deepEqual((await execute({...req,stage:'home'})).profile,{name:'真实读者',avatar})
+  }
   for (const suffix of ['的帐号','的账号']) {
     await page.setContent('<div class="nav-user-account"><a href="/people/reader/">读者'+suffix+'</a></div>')
     assert.equal((await execute({...req,stage:'home'})).profile.name,'读者')

@@ -3,15 +3,17 @@ package com.github.bumblebee202111.doubean
 import android.app.Application
 import android.content.Context
 import coil3.ImageLoader
+import coil3.memory.MemoryCache
+import coil3.request.crossfade
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.github.bumblebee202111.doubean.data.Catalog
 import java.util.concurrent.TimeUnit
 
 class DoubeanApplication : Application(), SingletonImageLoader.Factory {
-    override fun newImageLoader(context: Context): ImageLoader {
-        // Reuse the connection pool, keeping media headers and timeout separate.
-        val client = Catalog.client.newBuilder()
+    // Local artwork and a warm image cache need no HTTP stack on the first frame.
+    private val mediaClient by lazy {
+        Catalog.client.newBuilder()
             .callTimeout(15, TimeUnit.SECONDS)
             .addNetworkInterceptor { chain ->
                 val request = chain.request()
@@ -25,8 +27,14 @@ class DoubeanApplication : Application(), SingletonImageLoader.Factory {
                         .build())
                 } else chain.proceed(request)
             }.build()
-        return ImageLoader.Builder(context)
-            .components { add(OkHttpNetworkFetcherFactory(callFactory = { client })) }
-            .build()
     }
+
+    override fun newImageLoader(context: Context): ImageLoader =
+        ImageLoader.Builder(context)
+            .memoryCache {
+                MemoryCache.Builder().maxSizeBytes(minOf(48L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 7)).build()
+            }
+            .crossfade(130)
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { mediaClient })) }
+            .build()
 }

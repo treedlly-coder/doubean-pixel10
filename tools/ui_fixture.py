@@ -19,6 +19,27 @@ patch(base/'MainActivity.kt',activity,activity+"""
         val vectors = listOf("""+names+""")
         check(vectors.all { it.viewportWidth==24f && it.viewportHeight==24f })
         android.util.Log.i("FixtureVectors","parsed="+vectors.size)
+        val icon=getDrawable(R.mipmap.ic_launcher) as android.graphics.drawable.AdaptiveIconDrawable
+        val cup=checkNotNull(icon.foreground)
+        val bmp=android.graphics.Bitmap.createBitmap(432,432,android.graphics.Bitmap.Config.ARGB_8888)
+        cup.setBounds(0,0,432,432)
+        cup.draw(android.graphics.Canvas(bmp))
+        val sample=listOf(133 to 204,299 to 204,216 to 308,216 to 122).map { (x,y)->bmp.getPixel(x,y) }
+        android.util.Log.i("FixtureVectors","cup="+sample.map { Integer.toHexString(it) })
+        check(sample.all { it==getColor(R.color.roast) })
+        check(bmp.getPixel(216,212)!=getColor(R.color.roast))
+        val preview=cacheDir.resolve("cup.png")
+        preview.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it) }
+        if (intent.getBooleanExtra("brokenPoster",false)) {
+            val item=com.github.bumblebee202111.doubean.data.Title("456","重试图片",
+                cacheDir.resolve("absent.png").absolutePath,"",com.github.bumblebee202111.doubean.data.Section.BOOK)
+            setContent {
+                com.github.bumblebee202111.doubean.core.theme.DoubeanTheme(dynamicColor=false) {
+                    com.github.bumblebee202111.doubean.ui.PosterViewer(item) { finish() }
+                }
+            }
+            return
+        }
 """)
 
 patch(Path('app/build.gradle.kts'), 'listOf("arm64-v8a")', 'listOf("x86_64")')
@@ -57,10 +78,11 @@ patch(base/'feature/login/AccountData.kt','        val writing = args.optString(
         android.util.Log.i("FixtureMark","requested")
         return JSONObject().put("status","wish").put("stars",0)
         val writing = args.optString("op") == "commit"''')
-patch(base/'feature/login/AccountPage.kt','    val respond by rememberUpdatedState(result)', '''    LaunchedEffect(section, status) {
+patch(base/'feature/login/AccountPage.kt','    val respond by rememberUpdatedState(result)', '''    val simulatedPicture = LocalContext.current.cacheDir.resolve("cup.png").absolutePath
+    LaunchedEffect(section, status) {
         val titles = com.github.bumblebee202111.doubean.data.Catalog.samples(section)
         result(RecordPage(titles.take(3).map { Record(it, 4, "2026-10-01 00:00:00") }, 0,
-            mapOf("wish" to 23, "do" to 5, "collect" to 168), "123", "模拟用户", titles.first().image), null)
+            mapOf("wish" to 23, "do" to 5, "collect" to 168), "123", "模拟用户", simulatedPicture), null)
     }
     return
     val respond by rememberUpdatedState(result)''')
@@ -115,3 +137,6 @@ patch(base/"data/People.kt","        val hint=who.hint","""        if (who.name=
         val hint=who.hint""")
 patch(base/"data/Details.kt","        require(review.id.matches","""        if (review.id=="123") return@withContext listOf(ReviewBlock("第一段公开长评"),ReviewBlock("第二段测试正文",BlockKind.QUOTE))+List(28) { ReviewBlock("测试段落"+it) }
         require(review.id.matches""")
+
+patch(base/'ui/LibraryOverview.kt','Image(saved.asImageBitmap(),','android.util.Log.i("FixtureAvatar","reused")\n                    Image(saved.asImageBitmap(),')
+patch(base/'ui/LibraryOverview.kt','overview.avatarLoaded(profile,generation,it)','android.util.Log.i("FixtureAvatar","decoded")\n                                overview.avatarLoaded(profile,generation,it)')

@@ -1,6 +1,5 @@
 package com.github.bumblebee202111.doubean.ui
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.ui.res.stringResource
 import com.github.bumblebee202111.doubean.R
 import androidx.compose.animation.AnimatedContent
@@ -53,6 +52,10 @@ internal class ShelfModel : androidx.lifecycle.ViewModel() {
     val overview = Overview()
     val cache = mutableStateMapOf<ListKey,List<Title>>()
     val offsets = mutableMapOf<ListKey,Int>()
+    override fun onCleared() {
+        overview.clear()
+        super.onCleared()
+    }
 }
 
 internal val LocalTransition = staticCompositionLocalOf<@Composable (String,Modifier)->Modifier> { { _,m -> m } }
@@ -74,8 +77,13 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
     var page by remember { mutableStateOf<Page?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("account_state", 0) }
-    var account by remember {
-        mutableStateOf(if (prefs.getBoolean("verified", false)) AccountState.ACTIVE else AccountState.UNKNOWN)
+    var account by remember { mutableStateOf(AccountState.UNKNOWN) }
+    LaunchedEffect(prefs) {
+        val hint = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (prefs.getBoolean("verified", false)) AccountState.ACTIVE else AccountState.UNKNOWN
+        }
+        // A completed sign-in or logout takes precedence over the startup hint.
+        if (account == AccountState.UNKNOWN) account = hint
     }
     val recordState = remember { mutableStateMapOf<Section, String>() }
     val overview = model.overview
@@ -219,11 +227,15 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                     selected = next
                                 }
                             }, open, back = {
-                                selected = if (parents.isEmpty()) null else parents.removeAt(parents.lastIndex)
+                                // Ignore a delayed callback from an outgoing detail or a covered page.
+                                if (page == null && selected == item)
+                                    selected = if (parents.isEmpty()) null else parents.removeAt(parents.lastIndex)
                             }, cover = cover, overview = overview, seek = { progress ->
                                 if (progress == null) {
-                                    scope.launch { if (selected == item) seek.animateTo(item) }
-                                } else if (selected == item && seek.currentState == item) {
+                                    scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                                        if (selected == item) seek.animateTo(item)
+                                    }
+                                } else if (page == null && selected == item && seek.currentState == item) {
                                     seek.seekTo(progress.coerceIn(0f,.999f),parents.lastOrNull())
                                 }
                             })
@@ -297,7 +309,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                 if (!searching) Segments(Section.entries.map { it.title }, sections.currentPage,
                                     Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { i ->
                                     if (section.ordinal != i) {
-                                        view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+                                        view.feedback(Feedback.Selection)
                                         scope.launch { sections.animateScrollToPage(i) }
                                     }
                                 }
@@ -501,6 +513,7 @@ private fun Browse(
     }
     PullToRefreshBox(isRefreshing = feed.loading && refresh > 0, onRefresh = { if (!feed.loading && !paging) reload() },
         modifier = Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalImageRetry provides refresh) {
         LazyVerticalGrid(columns = GridCells.Fixed(3), state = grid,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = capsuleClearance() + 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -550,6 +563,7 @@ private fun Browse(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -651,6 +665,8 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
                             loader.memoryCache?.clear()
                             loader.diskCache?.clear()
                         }
+                        overview.retryAvatar()
+                        clearPosterAccents()
                         cacheMessage = "图片缓存已清除，登录状态已保留"
                     } catch (cancel: CancellationException) { throw cancel }
                       catch (_: Exception) { cacheMessage = "图片缓存未能完全清除" }

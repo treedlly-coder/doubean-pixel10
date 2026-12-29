@@ -47,23 +47,42 @@ class Version9Test {
         assertTrue(o.profile!!.name.isBlank())
     }
 
+    @Test fun staleAvatarCannotCrossRetryOrReloginWithSameUrl() {
+        val o=Overview()
+        val shown=AccountProfile("12",avatar=pic)
+        o.identify(shown)
+        val first=o.avatarGeneration
+        o.identify(shown.copy(name="新昵称"))
+        assertEquals(first,o.avatarGeneration)
+        o.retryAvatar()
+        o.avatarError(shown,first)
+        assertNull(o.failedAvatar)
+        val retry=o.avatarGeneration
+        o.clear()
+        o.identify(shown)
+        o.avatarError(shown,retry)
+        assertNull(o.failedAvatar)
+        o.avatarError(shown,o.avatarGeneration)
+        assertEquals(pic,o.failedAvatar)
+    }
+
     @Test fun delayedAvatarErrorBelongsToTheOwnerAndUrl() {
         val o=Overview()
         val shown=AccountProfile("12",avatar=pic)
         o.identify(shown)
         o.identify(shown.copy(name="新昵称"))
-        o.avatarError(shown)
+        o.avatarError(shown,o.avatarGeneration)
         assertEquals(pic,o.failedAvatar)
         o.retryAvatar()
         assertNull(o.failedAvatar)
         o.identify(shown.copy(avatar=pic+"?v=2"))
-        o.avatarError(shown)
+        o.avatarError(shown,o.avatarGeneration)
         assertNull(o.failedAvatar)
         o.identify(shown.copy(owner="13"))
-        o.avatarError(shown)
+        o.avatarError(shown,o.avatarGeneration)
         assertNull(o.failedAvatar)
         o.clear()
-        o.avatarError(shown)
+        o.avatarError(shown,o.avatarGeneration)
         assertNull(o.failedAvatar)
     }
 

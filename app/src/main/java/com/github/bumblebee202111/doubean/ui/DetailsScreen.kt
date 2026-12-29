@@ -1,6 +1,5 @@
 package com.github.bumblebee202111.doubean.ui
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.Crossfade
@@ -69,7 +68,9 @@ internal fun DetailsScreen(
     val comments = rememberCommentList(subject, firstPages, restriction, { restriction=it }, visible && review==null && pager.settledPage == 1, result, filters, !finished && problem==null, { review = it }) {
         open(Page("豆瓣短评", subject.page + "comments/"))
     }
-    val exit: () -> Unit = {
+    val canExit by rememberUpdatedState(visible && !zoom && person==null && sheet==null)
+    val exit: () -> Unit = exit@{
+        if (!canExit) return@exit
         when {
             review != null -> review = null
             // Start immediately so a second back sees the destination even before the midpoint.
@@ -79,18 +80,22 @@ internal fun DetailsScreen(
             else -> back()
         }
     }
-    PredictiveBackHandler(enabled = visible && !zoom) { events ->
+    PredictiveBackHandler(enabled = canExit) { events ->
         val leaving = review == null && pager.targetPage == 0
         try {
             events.collect { event ->
                 if (leaving) seek(event.progress) else scale.snapTo(1f - event.progress * .055f)
             }
-            exit()
+            if (!canExit || leaving != (review == null && pager.targetPage == 0)) {
+                if (leaving) seek(null)
+            } else exit()
         } catch (cancel: CancellationException) {
             if (leaving) seek(null)
             throw cancel
         } finally {
-            scope.launch { scale.animateTo(1f, spring()) }
+            if (!leaving && scale.value != 1f) scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                scale.animateTo(1f, spring())
+            }
         }
     }
     LaunchedEffect(subject, retry, visible, restriction) {
@@ -142,7 +147,7 @@ internal fun DetailsScreen(
     if (sheet!=null && current!=null && visible) CompanionSheet(subject,current,sheet==true,paused,{restriction=it},{sheet=null},related)
     fun tab(index:Int) {
         if (index!=pager.targetPage) {
-            view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+            view.feedback(Feedback.Selection)
             scope.launch { pager.animateScrollToPage(index) }
         }
     }
@@ -156,10 +161,10 @@ internal fun DetailsScreen(
     var overflow by remember(subject) { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize().graphicsLayer { scaleX = scale.value; scaleY = scale.value }) {
         val barColor=if (!collapsed && pager.currentPage==0 && review==null) background else colors.surface
-        Column(Modifier.background(barColor).statusBarsPadding().background(colors.surface).navigationBarsPadding()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+        val sides=WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+        Column(Modifier.background(barColor).statusBarsPadding().background(colors.surface).navigationBarsPadding()) {
             androidx.compose.animation.AnimatedVisibility(visible=review==null || toolsVisible) {
-                Row(Modifier.fillMaxWidth().background(barColor).padding(horizontal=4.dp),
+                Row(Modifier.fillMaxWidth().background(barColor).windowInsetsPadding(sides).padding(horizontal=4.dp),
                     verticalAlignment=Alignment.CenterVertically) {
                     IconButton(onClick=exit) { Icon(Glyph.ArrowBack,"返回") }
                     val label=when {
@@ -198,15 +203,39 @@ internal fun DetailsScreen(
             }
             val article = review
             if (article != null) {
-                Article(subject,article,toolsVisible,{toolsVisible=it},{restriction=it}) {
-                    open(Page("豆瓣长评","https://"+subject.section.site+".douban.com/review/"+article.id+"/"))
+                Column(Modifier.weight(1f).windowInsetsPadding(sides)) {
+                    Article(subject,article,toolsVisible,{toolsVisible=it},{restriction=it}) {
+                        open(Page("豆瓣长评","https://"+subject.section.site+".douban.com/review/"+article.id+"/"))
+                    }
                 }
             } else {
-                HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(),
+                HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(sides),
                     verticalAlignment = androidx.compose.ui.Alignment.Top) { index ->
                     if (index == 1) {
                         Column(Modifier.fillMaxSize()) {
-                            Box(Modifier.padding(horizontal=16.dp,vertical=6.dp)) { DetailSwitch(pager,::tab) }
+                            Row(Modifier.padding(horizontal=16.dp,vertical=6.dp),
+                                verticalAlignment=Alignment.CenterVertically,
+                                horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.weight(1f)) { DetailSwitch(pager,::tab) }
+                                if (filters.order!=2 && filters.stars>0) {
+                                    val tag=when(val stars=filters.stars) {
+                                        Comments.GOOD -> "好评"
+                                        Comments.POOR -> "差评"
+                                        else -> "${stars}星"
+                                    }
+                                    Surface(onClick={
+                                        view.feedback(Feedback.Light)
+                                        filters.filter(0)
+                                    },shape=CircleShape,color=colors.primaryContainer,
+                                        modifier=Modifier.semantics { contentDescription="清除${tag}筛选" }) {
+                                        Row(Modifier.heightIn(min=48.dp).padding(horizontal=12.dp),
+                                            verticalAlignment=Alignment.CenterVertically) {
+                                            Text(tag,maxLines=1,style=MaterialTheme.typography.labelLarge)
+                                            Icon(Glyph.Close,null,Modifier.padding(start=4.dp).size(16.dp))
+                                        }
+                                    }
+                                }
+                            }
                             comments()
                         }
                     } else {
@@ -228,7 +257,7 @@ internal fun DetailsScreen(
                                 DetailSlot.Score -> item(key=slot) {
                                     Box(Modifier.padding(horizontal=16.dp)) {
                                         RatingSummary(publicScore,
-                                            result?.votes?.takeIf { it>0 } ?: subject.votes,result?.distribution.orEmpty(),chartGrowth) { star ->
+                                            result?.votes?.takeIf { it>0 } ?: subject.votes,result?.distribution.orEmpty(),chartGrowth,filters.stars) { star ->
                                             filters.filter(star)
                                             tab(1)
                                         }

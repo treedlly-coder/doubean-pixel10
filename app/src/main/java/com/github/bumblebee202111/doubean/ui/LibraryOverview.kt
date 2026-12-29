@@ -10,6 +10,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalDensity
+import coil3.BitmapImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,13 +30,35 @@ internal class Overview {
     val missingNameHint: String?
         get() = if (profile?.name.isNullOrBlank()) "暂未取得昵称" else null
 
-    fun avatarError(shown: AccountProfile) {
-        val active = profile ?: return
-        // A fresh nickname can arrive while Coil is still loading the same avatar.
-        if (active.owner == shown.owner && active.avatar == shown.avatar) failedAvatar = shown.avatar
+    // Main-thread only. A single decoded thumbnail belongs to this identity, never to Coil's
+    // shared caches. Even a response for the same URL cannot cross a logout or explicit retry.
+    var avatarGeneration by mutableIntStateOf(0)
+        private set
+    private var thumbnail: android.graphics.Bitmap? = null
+
+    private fun current(shown: AccountProfile, generation: Int): Boolean {
+        val active = profile ?: return false
+        return generation == avatarGeneration && shown.avatar != null &&
+            active.owner == shown.owner && active.avatar == shown.avatar
     }
 
-    fun retryAvatar() { failedAvatar = null }
+    fun avatarFor(shown: AccountProfile, generation: Int) =
+        thumbnail?.takeIf { current(shown,generation) && !it.isRecycled }
+
+    fun avatarLoaded(shown: AccountProfile, generation: Int, bitmap: android.graphics.Bitmap) {
+        if (current(shown,generation) && !bitmap.isRecycled) thumbnail = bitmap
+    }
+
+    fun avatarError(shown: AccountProfile, generation: Int) {
+        if (current(shown,generation) && thumbnail == null) failedAvatar = shown.avatar
+    }
+
+    fun retryAvatar() {
+        thumbnail = null
+        failedAvatar = null
+        avatarGeneration++
+    }
+
     val shelves = mutableStateMapOf<Section, RecordPage>()
     val marks = mutableStateMapOf<String,PersonalRating>()
     val personal = mutableStateMapOf<Pair<Section,String>,PersonalState>()
@@ -58,7 +83,7 @@ internal class Overview {
     fun clear() {
         owner = null
         profile = null
-        failedAvatar = null
+        retryAvatar()
         shelves.clear()
         marks.clear()
         personal.clear()
@@ -72,8 +97,9 @@ internal class Overview {
         if (next.owner.isBlank() || (owner != null && owner != next.owner)) clear()
         owner = next.owner
         if (next.owner.isBlank()) return
-        profile = if (direct) next.withFallback(profile) else profile?.withFallback(next) ?: next
-        if (failedAvatar != profile?.avatar) failedAvatar = null
+        val merged = if (direct) next.withFallback(profile) else profile?.withFallback(next) ?: next
+        if (merged.avatar != profile?.avatar) retryAvatar()
+        profile = merged
     }
 
     fun accept(section: Section, page: RecordPage) {
@@ -94,20 +120,35 @@ internal class Overview {
 @Composable
 internal fun ProfileIcon(profile: AccountProfile?, overview: Overview) {
     val colors = MaterialTheme.colorScheme
-    Rosette(colors.primary, 82.dp) {
+    Box(Modifier.size(82.dp).clip(CircleShape).background(colors.primary), contentAlignment = Alignment.Center) {
         val initial = profile?.name?.takeIf { it.isNotBlank() }?.let { it.substring(0, it.offsetByCodePoints(0,1)) }
         if (initial != null) Text(initial,style=MaterialTheme.typography.headlineMedium,color=colors.onPrimary)
         else Icon(Glyph.AutoStories, null, Modifier.size(38.dp), tint = colors.onPrimary)
         if (profile?.avatar != null && profile.avatar != overview.failedAvatar) {
             val context=androidx.compose.ui.platform.LocalContext.current
-            key(profile.owner,profile.avatar) {
-                val image=remember(context) {
-                    coil3.request.ImageRequest.Builder(context).data(profile.avatar)
-                        .diskCachePolicy(coil3.request.CachePolicy.DISABLED)
-                        .memoryCachePolicy(coil3.request.CachePolicy.DISABLED).build()
+            val generation = overview.avatarGeneration
+            val pixels = with(LocalDensity.current) { 68.dp.roundToPx() }
+            key(profile.owner,profile.avatar,generation,pixels) {
+                val frame = Modifier.size(68.dp).clip(CircleShape)
+                val saved = remember(overview) { overview.avatarFor(profile,generation) }
+                if (saved != null) {
+                    Image(saved.asImageBitmap(), "豆瓣头像", frame, contentScale = ContentScale.Crop)
+                } else {
+                    val image=remember(context) {
+                        coil3.request.ImageRequest.Builder(context.applicationContext).data(profile.avatar)
+                            .size(pixels,pixels)
+                            .precision(coil3.size.Precision.EXACT)
+                            .diskCachePolicy(coil3.request.CachePolicy.DISABLED)
+                            .memoryCachePolicy(coil3.request.CachePolicy.DISABLED).build()
+                    }
+                    AsyncImage(image, "豆瓣头像", frame, contentScale = ContentScale.Crop,
+                        onSuccess = { state ->
+                            (state.result.image as? BitmapImage)?.bitmap?.let {
+                                overview.avatarLoaded(profile,generation,it)
+                            }
+                        },
+                        onError = { overview.avatarError(profile,generation) })
                 }
-                AsyncImage(image, "豆瓣头像", Modifier.size(68.dp).clip(CircleShape), contentScale = ContentScale.Crop,
-                    onError = { overview.avatarError(profile) })
             }
         }
     }
@@ -151,8 +192,12 @@ internal fun LibraryCards(overview: Overview, statuses: Map<Section,String>, ena
             }
         }
     }
-    val recent = overview.shelves.values.flatMap { it.rows }.sortedByDescending { it.time }
-        .distinctBy { it.title.page }.take(12)
+    val recent by remember(overview) {
+        derivedStateOf {
+            overview.shelves.values.flatMap { it.rows }.sortedByDescending { it.time }
+                .distinctBy { it.title.page }.take(12)
+        }
+    }
     if (recent.isNotEmpty()) {
         Text(if (recent.all { it.time.isNotBlank() }) "最近标记" else "我的收藏",
             style = MaterialTheme.typography.titleLarge)

@@ -56,6 +56,7 @@ internal fun rememberCommentList(
     filters:CommentFilters, detailsLoading:Boolean,
     onReview: (Review) -> Unit, original: () -> Unit
 ): @Composable () -> Unit {
+    val view = androidx.compose.ui.platform.LocalView.current
     val feeds=remember(subject) {
         List(2) { index ->
             ThreadPage().apply {
@@ -112,9 +113,16 @@ internal fun rememberCommentList(
         val position=filters.positions[order]
         val colors=MaterialTheme.colorScheme
         val stop=restricted ?: if (blocked) "豆瓣暂时限制了访问，已暂停加载" else null
+        fun chooseStars(value: Int) {
+            if (value != stars) view.feedback(Feedback.Light)
+            filters.filter(value)
+        }
         val controls: @Composable () -> Unit = {
             Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                Segments(listOf("热门短评",if (!localOnly && feeds[1].chronological) "最新" else "按时间","长评"),order) { filters.order=it }
+                Segments(listOf("热门短评",if (!localOnly && feeds[1].chronological) "最新" else "按时间","长评"),order) {
+                    if (order != it) view.feedback(Feedback.Selection)
+                    filters.order=it
+                }
                 if (order!=2) {
                     val chips=listOf(Comments.GOOD to "好评",3 to "中评",Comments.POOR to "差评",
                         5 to "5 星",4 to "4 星",2 to "2 星",1 to "1 星")
@@ -126,10 +134,10 @@ internal fun rememberCommentList(
                             strip.scrollToItem(index.coerceAtLeast(0))
                     }
                     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                        FilterChip(stars==0,{filters.filter(0)},label={Text("全部")})
+                        FilterChip(stars==0,{chooseStars(0)},label={Text("全部")})
                         LazyRow(state=strip,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                             items(chips) { (n,label) ->
-                                FilterChip(stars==n,{filters.filter(n)},label={Text(label)})
+                                FilterChip(stars==n,{chooseStars(if (stars==n) 0 else n)},label={Text(label)})
                             }
                         }
                     }
@@ -223,7 +231,7 @@ internal fun rememberCommentList(
                                         Text("暂无已加载的短评，可稍后重新打开。",style=MaterialTheme.typography.bodyMedium)
                                     } else if (filtered.isEmpty()) {
                                         Text("已加载的短评中没有匹配项")
-                                        TextButton(onClick={filters.filter(0)}) { Text("查看全部已加载短评") }
+                                        TextButton(onClick={chooseStars(0)}) { Text("查看全部已加载短评") }
                                     }
                                     TextButton(onClick=original) { Text("查看原页") }
                                 }

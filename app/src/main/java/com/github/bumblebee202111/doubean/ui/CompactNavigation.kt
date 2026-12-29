@@ -1,6 +1,5 @@
 package com.github.bumblebee202111.doubean.ui
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -78,7 +77,7 @@ private fun CompactNavigation(selected: Int, select: (Int) -> Unit) {
                             .semantics { contentDescription = label }
                             .selectable(active, role = Role.Tab) {
                             if (!active) {
-                                view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+                                view.feedback(Feedback.Selection)
                                 select(i)
                             }
                         }, contentAlignment = Alignment.Center) {

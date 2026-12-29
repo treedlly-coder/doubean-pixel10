@@ -9,6 +9,8 @@ import androidx.compose.animation.core.*
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Text
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -124,25 +126,40 @@ internal fun PosterViewer(item: Title, close: () -> Unit) {
 
 private val posterAccents = android.util.LruCache<String,Color>(32)
 
+internal fun clearPosterAccents() = posterAccents.evictAll()
+internal val LocalImageRetry = compositionLocalOf { 0 }
+
 internal val LocalPosterTint = compositionLocalOf<MutableState<Color?>?> { null }
 
 @Composable
 internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifier, contentScale: ContentScale) {
     val sources = remember(item.image,item.alternatives) { item.posters }
     // Adding an alternative while the detail fills in must not restart a failed primary.
-    var index by remember(item.page,item.image) { mutableIntStateOf(0) }
-    val url = sources.getOrNull(index) ?: return
+    val refresh = LocalImageRetry.current
+    var index by remember(item.page,item.image,refresh) { mutableIntStateOf(0) }
+    val url = sources.getOrNull(index)
+    if (url == null) {
+        // Grid cards keep their existing tap target. Only the full-screen viewer owns retry.
+        if (contentScale == ContentScale.Fit) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (sources.isEmpty()) Text("暂无图片", color=Color.White)
+                else FilledTonalButton(onClick = { index = 0 }) { Text("图片加载失败，点击重试") }
+            }
+        }
+        return
+    }
     key(url) {
         val tint = LocalPosterTint.current
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
         val size = rememberConstraintsSizeResolver()
         val cached = remember(url,tint) { if (tint != null) posterAccents.get(url) else null }
-        val model = remember(context, url, tint, size) {
+        val model = remember(context, url, tint, size, cached) {
             ImageRequest.Builder(context).data(url).size(size)
                 .allowHardware(tint == null || cached != null)
                 .build()
         }
+        // A manual refresh only restarts failed requests, never an already drawn image.
         AsyncImage(model = model, contentDescription = contentDescription, modifier = modifier.then(size),
             onSuccess = { loaded ->
                 val bitmap = (loaded.result.image as? BitmapImage)?.bitmap

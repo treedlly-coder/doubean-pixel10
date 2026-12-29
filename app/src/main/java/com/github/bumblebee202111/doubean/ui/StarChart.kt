@@ -20,7 +20,7 @@ import java.util.Locale
 import java.text.NumberFormat
 
 @Composable
-internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:Animatable<Float,AnimationVector1D>, select:(Int)->Unit) {
+internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:Animatable<Float,AnimationVector1D>, active:Int, select:(Int)->Unit) {
     val colors=MaterialTheme.colorScheme
     val valid=score.toDoubleOrNull()?.takeIf { it>0 && it<=10 }
     if (valid==null || parts.size!=5) {
@@ -55,13 +55,17 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:A
                     val percent=remember(fraction) {
                         if (fraction>0 && fraction<.0005) "<0.1%" else "%.1f%%".format(Locale.ROOT,fraction*100)
                     }
+                    val chosen=star==active
                     Row(Modifier.fillMaxWidth().clip(CircleShape)
+                        .then(if (chosen) Modifier.background(colors.primaryContainer)
+                            .border(1.dp,colors.primary,CircleShape) else Modifier)
                         .clickable(onClickLabel="筛选${star}星短评") { select(star) }
-                        .semantics { contentDescription="${star}星，占比$percent" }
+                        .semantics { contentDescription="${star}星，占比$percent"; selected=chosen }
                         .heightIn(min=48.dp).padding(horizontal=4.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                        Text("${star}星",style=MaterialTheme.typography.labelMedium)
-                        val ink=if (star==peak) colors.primary else colors.primary.copy(alpha=.67f)
+                        val textColor=if (chosen) colors.onPrimaryContainer else colors.onSurface
+                        Text("${star}星",style=MaterialTheme.typography.labelMedium,color=textColor)
+                        val ink=if (chosen) colors.onPrimaryContainer else if (star==peak) colors.primary else colors.primary.copy(alpha=.67f)
                         Canvas(Modifier.weight(1f).height(9.dp).clip(CircleShape).background(ink.copy(alpha=.12f))) {
                             val r=size.height/2
                             val t=((growth.value-(5-star)*.045f)/.82f).coerceIn(0f,1f)
@@ -70,7 +74,7 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:A
                                 cornerRadius=androidx.compose.ui.geometry.CornerRadius(r,r))
                         }
                         Text(percent,Modifier.widthIn(min=44.dp),style=MaterialTheme.typography.labelMedium,
-                            fontWeight=if(star==peak) FontWeight.Bold else FontWeight.Normal,textAlign=TextAlign.End)
+                            color=textColor,fontWeight=if(chosen || star==peak) FontWeight.Bold else FontWeight.Normal,textAlign=TextAlign.End)
                     }
                 }
             }
