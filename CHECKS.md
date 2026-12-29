@@ -6,6 +6,16 @@
 - 记录版本号、受审提交、实际使用的模型及配置、审核结论和问题处理结果。重点核对登录验证、个人记录隔离、标记与评分、界面回归和覆盖升级。
 - 无法接入 Gemini 或无法确认指定配置时，标记为「未提交」，并准备可交给 Gemini 的审核包。已发送但未收到结论时标记为「待反馈」。自查、构建成功和自动化测试不能替代 Gemini 的审核结论。
 
+## 0.30.0 验证范围
+
+- [应用提交 30d9ce4](https://github.com/treedlly-coder/doubean-pixel10/commit/30d9ce45ca354e7c6a96da12c3ca7a52fb197888) 的版本代码为 300000，最低 API 36，目标 API 37。沿用 0.27.0 应用 ID 和 V3 证书。[签名构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52454622928) 的原始产物为 18116189631，APK 共 3,621,029 字节，较 0.27.0 减少 16,604 字节。APK SHA-256 为 `29d94b13807879e63ceddb52d6a232575fa7104b478a6141baee735c1f3cc81d`，ZIP 为 `1785e169ccd63945f2f79912e7f6c076e4ebb4b0e3d72d1007af7afa63aa15b3`。
+- 三轮自审分别检查依赖与账号、短评交互与界面、签名与覆盖升级。79 个单元测试通过，release 依赖图已排除 material-icons-extended。[浏览器模拟表单](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52454622890)及[Android WebView 测试](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52454622895)通过，8 个模拟评分用例各提交一次。未操作真实账号。
+- 首次界面检查只读到图标范围。将无障碍说明移至整个标签后，通过点击左右两端并测量按钮尺寸验证触控范围。早期候选包初次加载 10 条短评时可能从第 7 条开始，已去除占位与页尾共享的定位标识。[最终界面测试](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52454622938)在同一源码的离线模拟构建中通过 165 个检查点，覆盖底栏两端切换、短评首条、续页、首屏复用、受限筛选、连续快速返回及横屏 200% 字号。
+- [签名覆盖升级](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52455299098)使用同一份签名包。Android 16 和 17 模拟器均从 0.27.0 升级，离线未登录状态下保留了壁纸取色设置。工作流提交 3832305 只更新了升级验证脚本。
+- 未实测 Pixel 10 真机、120 Hz 流畅度、预测性返回中断、登录态升级、账号切换或真实评分写入与回读。旧版实网请求最新短评遇 403 后已停止。本次只用模拟响应验证受限回退，最新短评等线上接口的可用性仍取决于豆瓣。
+- Gemini Neon 高首审有条件允许 b09a027 个人试用。首审附件末尾被截断。补交完整写入保护和脚本、工作流、原始校验值及本地交叉验证结果，并修订首审的 7 项建议。最终在 30d9ce4 验证了 27 个图标的实际解析，模拟 403 后未发出人物、作品及版本查询。Gemini Neon 高对 30d9ce4 的最终结论为个人试用通过，无 P0 或 P1 阻断项。未创建公开 Release。
+- 剩余 P2 项包括受限时用姓名首字代替头像，普通网络故障导致部分详情缺失时沿用 30 秒后手动重载，以及探索或年度榜单受限后仍显示手动重试入口。上述情况均不会触发自动重试。
+
 ## 0.27.0 验证范围
 
 - [受审提交](https://github.com/treedlly-coder/doubean-pixel10/commit/d8aaaa6a13e9f2ce064f56736be92b1c5c197b3b) 的版本代码为 270000，最低 API 36，目标 API 37。沿用 0.26.0 应用 ID 和 V3 证书。只发布 [签名构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52441143349)产物 18111531576，APK SHA-256 为 `29fc626519b6d839303b6fbefa5c48289ecbc0fcec082082879cecbba207e9e8`，ZIP 为 `aa810ef1b5c78b8183ef0a549d3100c9f436b4fb86a69edb7a48814acaee6dc7`。
