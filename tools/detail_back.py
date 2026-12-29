@@ -7,10 +7,14 @@ if sys.argv[1] == 'prepare':
     fixture=runpy.run_path('tools/ui_fixture.py')
     patch=fixture['patch']
     details=fixture['base']/'ui/DetailsScreen.kt'
+    # Film and TV use the same canonical URL namespace. Give them distinct IDs
+    # so the 429 case starts without an already cached short-comment page.
+    patch(fixture['base']/'data/Catalog.kt','Title(i.toString(), section.title',
+          'Title((if (section==Section.TV) i+500 else i).toString(), section.title')
     # Exercise 403 for the web supplement and a global rate limit with the exact
     # production mapping. These probes exist only in this offline test checkout.
     patch(fixture['base']/'data/Details.kt','        if (item.id.isNotBlank()) return Details("8.6",',"""
-        if (item.section!=Section.BOOK && item.id=="1") {
+        if ((item.section==Section.MOVIE && item.id=="1") || (item.section==Section.TV && item.id=="501")) {
             val error = if (item.section==Section.MOVIE) CatalogHttp(403) else CatalogHttp(429)
             return Details("8.0","已读取的简介", emptyList(), emptyList(),votes=3756,
                 distribution=listOf(0.007,0.048,0.210,0.384,0.351),
@@ -132,7 +136,7 @@ find('电影测试1',True)
 find('4星，占比38.4%')
 screen('dark-movie')
 def calls():
-    return adb('logcat','-d','-s','FixtureComments:I').count(b'page id=1 ')
+    return adb('logcat','-d','-s','FixtureComments:I').count(b'page id=')
 before=calls()
 find('评论',True)
 find('模拟短评')
@@ -153,4 +157,5 @@ find('最新',True)
 find('暂无已加载的短评，可稍后重新打开。')
 screen('rate-limit')
 assert calls()==before+1,(before,calls())
+assert b'page id=501 ' not in adb('logcat','-d','-s','FixtureComments:I')
 print('PASS 429 prevents both short comment requests; score distribution still visible',flush=True)
