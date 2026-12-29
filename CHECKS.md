@@ -6,6 +6,16 @@
 - 记录版本号、受审提交、实际使用的模型及配置、审核结论和问题处理结果。重点核对登录验证、个人记录隔离、标记与评分、界面回归和覆盖升级。
 - 无法接入 Gemini 或无法确认指定配置时，标记为「未提交」，并准备可交给 Gemini 的审核包。已发送但未收到结论时标记为「待反馈」。自查、构建成功和自动化测试不能替代 Gemini 的审核结论。
 
+## 0.30.1 验证范围
+
+- [应用提交 f4952b1](https://github.com/treedlly-coder/doubean-pixel10/commit/f4952b152b31d82871160145d85dff79a35121ee) 对应版本代码 300001，沿用 0.30.0 的应用 ID、API 36 下限、API 37 目标和 V3 证书。[签名构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52459171196)产物 18119530490 包含一个 3,621,029 字节的 arm64 APK 和校验清单。APK SHA-256 为 `52838bc799ba2d81e8d65738d0d9fc1ca92cc182449f6ffffed9776213972e66`，ZIP 为 `e8e3b438584ba53be2906e7850ef4b19db9854655433ae8f7ffb49c4f6110de6`。
+- 第一轮检查登录和记录读取。自动读取账号概览时，WebView 不再加入界面。切出「我的」即取消读取并释放资源，中断后返回可重新读取。图书和影视各有 25 秒自动读取上限。手动登录和安全验证保留可见网页。[浏览器表单](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52459171092)与[Android WebView 用例](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52459171050)通过。模拟概览只读三次，未提交标记。8 个模拟评分用例各提交一次。两个版本 APK 内的 account.js 和 mark.js 与源码逐字节相同。
+- 第二轮检查导航和布局。首次模拟页面未通过核验，改用断网模拟器内存响应，要求登录判定为 ACTIVE。[Android 17 新旧版对照](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52460303770)在 810 × 1800 界面复现 0.30.0 透明 WebView 铺满屏幕，点击「发现」被拦截。0.30.1 读取时可用胶囊和系统返回离开。列表底边从 1627 延伸至 1800，胶囊两侧可起手滑动。到底时末项文字下沿为 1570，胶囊按钮上沿为 1643。[界面回归](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52459171033)通过 165 个检查点，含短评、快速返回、个人记录和横屏 200% 字号。
+- [账号滚动与返回专项](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52463165328)在 810 × 1330 的 Android 17 模拟器上使用应用原有 account.js 和离线响应，先读完三组图书记录，再等待影视响应。0.30.0 无法滚动，0.30.1 可滚到「我的豆列」，未等请求结束即可从屏幕边缘划回发现页。两版的系统侧滑返回均有效，未复现用户真机返回失效。早期测试脚本曾因日志位置编译失败，另有两轮被模拟器桌面弹窗干扰。修正测试准备后保留原断言，新旧两组均完成。
+- 第三轮检查覆盖安装。79 个 JVM 单元测试通过。首次 Android 17 测试未取得旧版界面，未计为通过。调整冷启动等待和系统弹窗识别后，[重测](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52460694587)在 Android 16、17 模拟器离线未登录状态下验证原签名包从 0.30.0 覆盖升级且保留壁纸取色设置。两版 ZIP 和 APK 均通过哈希核对，两个 APK 均通过签名验证。本地另查了签名证书、APK 内提交号及 ZIP 内外文件一致性。
+- Gemini Neon 高初审要求补充滚动和系统返回对照。补交 52463165328 日志后，最终批准 f4952b1 签名包供个人试用，无 P0 或 P1 阻断项。复核撤销了键盘弹出时重复留白的疑虑。保留轻微 P2，个人记录的报错和切站区域不能单独滚动，极短屏幕或超大字号可能压缩操作空间。
+- 未在 Pixel 10 真机或真实账号上验证。未采集用户设备的主线程堆栈，无法排除其他卡顿原因。未测试已登录态升级、真实登录、安全验证、账号切换及实际评分写入。真实会话下不可见 WebView 的调度和兼容性仍待真机确认。仅交付个人试用包，未创建公开 Release 或标签。
+
 ## 0.30.0 验证范围
 
 - [应用提交 30d9ce4](https://github.com/treedlly-coder/doubean-pixel10/commit/30d9ce45ca354e7c6a96da12c3ca7a52fb197888) 的版本代码为 300000，最低 API 36，目标 API 37。沿用 0.27.0 应用 ID 和 V3 证书。[签名构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52454622928) 的原始产物为 18116189631，APK 共 3,621,029 字节，较 0.27.0 减少 16,604 字节。APK SHA-256 为 `29d94b13807879e63ceddb52d6a232575fa7104b478a6141baee735c1f3cc81d`，ZIP 为 `1785e169ccd63945f2f79912e7f6c076e4ebb4b0e3d72d1007af7afa63aa15b3`。
