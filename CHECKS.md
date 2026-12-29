@@ -6,6 +6,18 @@
 - 记录版本号、受审提交、实际使用的模型及配置、审核结论和问题处理结果。重点核对登录验证、个人记录隔离、标记与评分、界面回归和覆盖升级。
 - 无法接入 Gemini 或无法确认指定配置时，标记为「未提交」，并准备可交给 Gemini 的审核包。已发送但未收到结论时标记为「待反馈」。自查、构建成功和自动化测试不能替代 Gemini 的审核结论。
 
+## 0.9.0 个人试用验证
+
+- [应用提交 7bdc132](https://github.com/treedlly-coder/doubean-pixel10/commit/7bdc1325025f6fb5fd0c2ad602871ce42ab22bab) 以 0.30.1 为基线。版本代码从 300001 升到 900000。应用 ID、API 36 下限、API 37 目标及 arm64 架构沿用旧版。[签名构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52475951760)产物 18124949804，APK 共 3,690,829 字节。APK SHA-256 为 `bf3b7e06bee8e44cbb697ee71686ef07b7b58d6ae7f66bfc9cb8529353c2210a`，ZIP 为 `008a4226faf43e200aca3280654decccdcb99de4f0a62420cc73983bb7d54258`。
+- 首包 d934f29 完成三轮自审和 Gemini Neon 高初审，准许个人试用，未交付。初审列出 7 项非阻断建议。修订后处理了昵称混入网页菜单文案、仅补头像时误提示、头像错误回调时序、跨站账号隔离与整页刷新、状态栏颜色、年份为空和头像 URL 校验。头像继续禁用通用磁盘和内存缓存，切页可能重新下载。整页刷新清除原资料，单独刷新遇限流保留当前资料并显示错误。
+- 修订包第一轮检查账号和写入。最初复现了推荐区唯一用户链接被误当作本人的问题，收紧账号来源后复测排除该情况。[浏览器](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52476110899)覆盖空记录、数字 ID、分开返回昵称与头像、身份不符、菜单后缀、嵌套编辑文案、限流和验证。[新增用例初测](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52475951812)误以为缺失昵称字段必定是空字符串，按解析器无有效资料时返回空对象的约定修正断言，未改变应用。[Android WebView](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52475951784)在首组列表前拿到模拟资料，概览读取三组记录，零次提交。八个模拟评分用例各提交一次。
+- 第二轮检查交互。[Android 16 界面回归](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52475951735)完成 183 个检查点，含模拟头像、昵称、豆瓣 ID、复制菜单、标记按需读取、长评字号与行距、受限短评、剧照重试和横屏 200% 字号。界面测试以本地 B2 素材代替头像和封面，不代表真实头像网络加载成功。
+- [首包导航检查](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52472766752)曾在固定四次滑动后看到末行被底栏遮挡。改为观测网格停止且已滚动到底的状态，保留原断言并增加中间列标题和评分检查。[修订包 Android 17 导航验证](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52475951753)在 810 × 1800 下，中间列末行标题下沿 1570、评分下沿 1611，胶囊按钮上沿 1643。图书读取中可切页和返回。在 810 × 1330 下，等候影视数据时仍可滚动和侧滑返回。
+- 第三轮核对安装包和升级。88 个 JVM 测试通过。构建核对签名、对齐、目标 API 和依赖。本地复核 APK 内提交、账号和评分脚本、V3 证书、校验清单及 ZIP 一致性。首包升级测试曾有模拟器弹窗干扰，停在旧版设置阶段，重跑通过。[修订包覆盖安装](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52476726757)用原签名包在 Android 16 和 17 未登录时从 0.30.1 升到 0.9.0，原有壁纸取色选项保持开启。
+- Gemini Neon 高在同一会话复审了修订包，返回三份追加材料的完整末尾标记、应用提交和 APK、ZIP 校验值。终审批准 7bdc132 的签名包在项目所有者的 Pixel 10 上个人试用。无 P0 或 P1，初审 7 条均已修正或确认为可接受的取舍。
+- 终审另留两项 P2 观察。若资料接口不可用且网页头像的替代文本只有“头像”等通用名称，备用解析可能漏掉链接中的昵称，界面会提供重试。横屏显示未折叠的详情页时，挖孔安全区边角可能与顶栏有轻微色差。
+- 以上仅覆盖模拟数据和模拟器，仍待 Pixel 10 真机确认真实登录、头像和昵称、账号切换、登录态升级、验证码、真实评分写入和回读、系统返回及高刷新率体验。未对真实豆瓣账号写入数据。本次没有创建公开 Release 或标签。
+
 ## 0.30.1 验证范围
 
 - [应用提交 f4952b1](https://github.com/treedlly-coder/doubean-pixel10/commit/f4952b152b31d82871160145d85dff79a35121ee) 对应版本代码 300001，沿用 0.30.0 的应用 ID、API 36 下限、API 37 目标和 V3 证书。[签名构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52459171196)产物 18119530490 包含一个 3,621,029 字节的 arm64 APK 和校验清单。APK SHA-256 为 `52838bc799ba2d81e8d65738d0d9fc1ca92cc182449f6ffffed9776213972e66`，ZIP 为 `e8e3b438584ba53be2906e7850ef4b19db9854655433ae8f7ffb49c4f6110de6`。
