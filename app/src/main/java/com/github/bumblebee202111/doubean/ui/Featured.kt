@@ -80,18 +80,26 @@ private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->
 }
 
 @Composable
-internal fun BookShowcase(books:List<Title>,select:(Title)->Unit) {
+internal fun heroHeight(book:Boolean):androidx.compose.ui.unit.Dp {
+    val screen=LocalConfiguration.current
     val scale=LocalDensity.current.fontScale.coerceIn(1f,2f)
+    return if (screen.screenHeightDp<520 && (!book || screen.screenWidthDp>=600))
+        (128+96*(scale-1.55f).coerceAtLeast(0f)).dp
+    else ((if (book) 264 else 220)*scale).dp
+}
+
+@Composable
+internal fun BookShowcase(books:List<Title>,select:(Title)->Unit) {
     val window=LocalConfiguration.current
     if (window.screenHeightDp<520 && window.screenWidthDp>=600) {
-        Row(Modifier.fillMaxWidth().height(128.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().height(heroHeight(true)),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             books.forEachIndexed { i,book ->
                 BookChoice(book,i,Modifier.weight(1f).fillMaxHeight(),select,compact=true)
             }
         }
         return
     }
-    Row(Modifier.fillMaxWidth().height((264*scale).dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().height(heroHeight(true)),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         BookChoice(books.first(),0,Modifier.weight(1.04f).fillMaxHeight(),select)
         if (books.size>1) Column(Modifier.weight(1f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             books.drop(1).forEachIndexed { i,book ->
@@ -104,9 +112,8 @@ internal fun BookShowcase(books:List<Title>,select:(Title)->Unit) {
 @Composable
 internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,ready:Boolean,refresh:Int,select:(Title)->Unit) {
     val colors=MaterialTheme.colorScheme
-    val fontScale=LocalDensity.current.fontScale.coerceIn(1f,2f)
     val compact=LocalConfiguration.current.screenHeightDp<520
-    Box(Modifier.fillMaxWidth().height(if (compact) 128.dp else (220*fontScale).dp).clip(RoundedCornerShape(28.dp))
+    Box(Modifier.fillMaxWidth().height(heroHeight(false)).clip(RoundedCornerShape(28.dp))
         .background(colors.primary)) {
         HorizontalPager(state,Modifier.fillMaxSize()) { index ->
             val item=rows.getOrNull(index) ?: return@HorizontalPager
@@ -116,12 +123,14 @@ internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,read
             var scene by remember(item.page) { mutableStateOf(discovery.scenes[item.page]) }
             val leadVisible=index==0 && state.settledPage==0
             LaunchedEffect(item.page,leadVisible,ready,refresh) {
-                if (!ready || !leadVisible || discovery.scenes.containsKey(item.page) || discovery.stopScenes) return@LaunchedEffect
+                if (!ready || !leadVisible || discovery.scenes.containsKey(item.page) || discovery.gate.blocked || discovery.lastAttempt==item.page) return@LaunchedEffect
                 delay(750)
+                if (discovery.gate.blocked) return@LaunchedEffect
                 val photo=try { DetailsSource.featureStill(item) }
                     catch (cancel:CancellationException) { throw cancel }
                     catch (e:Exception) {
-                        if (e is SiteCheck || e is CatalogHttp && e.status in listOf(403,429)) discovery.stopScenes=true
+                        discovery.lastAttempt=item.page
+                        discovery.gate.failed(e)
                         return@LaunchedEffect
                     }
                 if (discovery.scenes.size>=8) discovery.scenes.remove(discovery.scenes.keys.first())

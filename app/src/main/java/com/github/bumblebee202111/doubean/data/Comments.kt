@@ -6,28 +6,39 @@ import org.json.JSONObject
 import java.io.IOException
 
 internal data class ShortComment(
-    val id: String, val author: String, val body: String, val date: String, val stars: Int, val votes: Int, val time:String="", val spoiler:Boolean=false
+    val id: String, val author: String, val body: String, val date: String, val stars: Int, val votes: Int, val time:String="", val spoiler:Boolean=false, val avatar:String?=null
 )
 internal data class CommentPage(val rows: List<ShortComment>, val next: Int?)
 
 internal object Comments {
-    suspend fun load(title: Title, start: Int): CommentPage = withContext(Dispatchers.IO) {
+    suspend fun load(title: Title, start: Int, latest:Boolean=false): CommentPage = withContext(Dispatchers.IO) {
         require(title.id.matches(Regex("[0-9]{1,16}")) && start >= 0)
         val kind = title.section.name.lowercase()
-        val url = "https://m.douban.com/rexxar/api/v2/$kind/${title.id}/interests?start=$start&count=20&order_by=hot"
+        val url = "https://m.douban.com/rexxar/api/v2/$kind/${title.id}/interests?start=$start&count=20&order_by=${if(latest) "time" else "hot"}"
         parse(Catalog.get(url, "https://m.douban.com/$kind/subject/${title.id}/"), start)
     }
 
-    fun spoiler(body:String)=listOf("剧透","剧洩","剧泄","泄底","劇透").any { it in body }
+    const val GOOD=6
+    const val POOR=7
+    fun spoiler(body:String)=listOf("剧透","剧洩","剧泄","泄底","劇透","剧 透","涉及结局","结局是","透露关键情节","spoiler")
+        .any { body.contains(it,ignoreCase=true) }
+
+    fun newestFirst(rows:List<ShortComment>) = rows.isNotEmpty() && rows.all { it.time.length>=10 } &&
+        rows.zipWithNext().all { (a,b) -> a.time>=b.time }
 
     fun filtered(rows:List<ShortComment>,stars:Int,recent:Boolean):List<ShortComment> {
-        val selected=if (stars==0) rows else rows.filter { it.stars==stars }
+        val selected=when(stars) {
+            0 -> rows
+            GOOD -> rows.filter { it.stars in 4..5 }
+            POOR -> rows.filter { it.stars in 1..2 }
+            else -> rows.filter { it.stars==stars }
+        }
         return if (recent) selected.sortedByDescending { it.time.ifBlank { it.date } } else selected
     }
 
     fun parse(raw: String, start: Int): CommentPage {
         val data = JSONObject(raw)
-        if (data.optBoolean("banned",false) || data.field("banned") !in listOf("","false","0")) throw SiteCheck()
+        data.checkCatalogAccess()
         if (data.optInt("code",0)!=0) throw CatalogHttp(data.optInt("code"))
         val source = data.optJSONArray("interests") ?: throw IOException("Missing interests")
         if (data.optInt("start", start) != start) throw IOException("Unexpected offset")
@@ -48,7 +59,10 @@ internal object Comments {
                 add(ShortComment(id, row.optJSONObject("user")?.field("name").orEmpty().ifBlank { "豆瓣用户" },
                     body, row.field("create_time").take(10), stars, row.optInt("vote_count",0).coerceAtLeast(0),
                     row.field("create_time").take(19),row.optBoolean("is_spoiler") || row.optBoolean("spoiler") ||
-                        spoiler(body)))
+                        row.optInt("is_spoiler")==1 || row.optInt("spoiler")==1 || spoiler(body),
+                    row.optJSONObject("user")?.let { user ->
+                        stillUrl(user.field("avatar")) ?: stillUrl(user.field("large_avatar"))
+                    }))
             }
         }.distinctBy { it.id }
         val end = start + source.length()

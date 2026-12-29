@@ -31,7 +31,7 @@ private fun List<String>.line()=filter(String::isNotBlank).distinct().joinToStri
 
 @Composable
 internal fun SubjectHeader(item:Title,info:Details?,tint:MutableState<Color?>,background:Color,
-    cover:@Composable (Title,Modifier)->Unit,zoom:()->Unit,versions:()->Unit) {
+    cover:@Composable (Title,Modifier)->Unit,zoom:()->Unit,versions:()->Unit,author:(String)->Unit) {
     val colors=MaterialTheme.colorScheme
     val book=item.section==Section.BOOK
     val titleStyle=MaterialTheme.typography.headlineSmall.copy(fontWeight=FontWeight.Bold)
@@ -54,7 +54,10 @@ internal fun SubjectHeader(item:Title,info:Details?,tint:MutableState<Color?>,ba
                 val by=fact("作者")
                 val date=listOf(fact("出版时间"),fact("页数").cleanPages()).line()
                 if (by.isNotEmpty()) {
-                    Text(by,style=MaterialTheme.typography.bodyLarge,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    val names=Companions.names(by)
+                    Text(by,Modifier.clickable(enabled=names.size==1,onClickLabel="查看作者及作品") { author(names.first()) },
+                        color=if (names.size==1) colors.primary else colors.onSurface,style=MaterialTheme.typography.bodyLarge,
+                        maxLines=2,overflow=TextOverflow.Ellipsis)
                     if (fact("出版社").isNotBlank()) Text(fact("出版社"),style=MaterialTheme.typography.bodyMedium,
                         color=colors.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
                     if (date.isNotEmpty()) Text(date,style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)

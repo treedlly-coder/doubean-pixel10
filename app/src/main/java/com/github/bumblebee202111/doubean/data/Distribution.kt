@@ -12,6 +12,7 @@ internal object Distribution {
 
     fun json(raw: String): List<Double> {
         val data = JSONObject(raw)
+        data.checkCatalogAccess()
         if (data.optInt("code",0) != 0) return emptyList()
         val stats = data.optJSONArray("stats") ?: return emptyList()
         if (stats.length() != 5) return emptyList()

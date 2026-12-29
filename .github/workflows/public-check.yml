@@ -1,7 +1,7 @@
 name: Public catalog checks
 on:
   push:
-    branches: ["pixel10/0.26"]
+    branches: ["pixel10/0.27"]
     paths: ["gradle/libs.versions.toml", "app/src/main/java/**/data/*.kt", "tools/public_check.py", "tools/PublicContract.kt", ".github/workflows/public-check.yml"]
   workflow_dispatch:
 permissions:

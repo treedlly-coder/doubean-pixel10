@@ -35,6 +35,10 @@ class PublicContract {
             check(recent.isNotEmpty() && recent.zipWithNext().all { it.first.time>=it.second.time })
             check((1..5).any { Comments.filtered(recent,it,false).isNotEmpty() })
             println("LIVE OK comments $section rows="+recent.size)
+            delay(1100)
+            val latest=Comments.load(title,0,true)
+            check(latest.rows.isNotEmpty())
+            println("LIVE OK latest $section count="+latest.rows.size+" chronological="+Comments.newestFirst(latest.rows)+" changed="+(latest.rows.map{it.id}!=comments.rows.map{it.id})+" portraits="+latest.rows.count{it.avatar!=null})
             delay(1000)
         }
         for (year in Annual.years) {
@@ -78,6 +82,10 @@ class PublicContract {
             val tips=Hints.load(book,term)
             check(tips.any { it.person })
             println("LIVE OK person "+tips.count { it.person })
+            val hint=tips.first { it.person }
+            delay(1100)
+            val profile=People.biography(PersonRef(hint.label,if(book) "作者" else "影人",hint=hint))
+            println("LIVE OK profile book="+book+" intro="+profile.bio.length+" fields="+profile.info.length+" portrait="+(profile.portrait!=null))
             delay(1000)
         }
         suspend fun checkSearch(q:String, books:Boolean, expected:Section, paginate:Boolean=false) {

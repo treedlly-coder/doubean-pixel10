@@ -5,7 +5,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.net.URLEncoder
 
-internal data class Hint(val label:String,val alias:String,val person:Boolean,val book:Boolean,val id:String) {
+internal data class Hint(val label:String,val alias:String,val person:Boolean,val book:Boolean,val id:String,val portrait:String?=null) {
     // Film suggestions often report type=movie even for a TV series.
     // Use the mixed results page and let subject search resolve the real section.
     val targetTab:Int get() = if (book) 1 else 0
@@ -13,7 +13,7 @@ internal data class Hint(val label:String,val alias:String,val person:Boolean,va
 
 internal object Hints {
     private val punctuation=Regex("[\\s·•:：.\\-—_]+")
-    private fun normalized(s:String)=SubjectSearch.normalize(s).lowercase().replace(punctuation,"")
+    internal fun normalized(s:String)=SubjectSearch.normalize(s).lowercase().replace(punctuation,"")
     fun parse(book:Boolean,body:String):List<Hint> {
         val raw=JSONArray(body)
         val host=if (book) "book" else "movie"
@@ -28,7 +28,7 @@ internal object Hints {
                 val title=entry.field("title")
                 if (!id.matches(Regex("[0-9]{1,16}")) || title.isBlank()) continue
                 if (entry.field("url").substringBefore('?').trimEnd('/')!="https://$host.douban.com/$path/$id") continue
-                add(Hint(title.take(110),entry.field("sub_title").take(90),person,book,id))
+                add(Hint(title.take(110),entry.field("sub_title").take(90),person,book,id,stillUrl(entry.field("img"))))
             }
         }.distinctBy { it.person to it.id }
     }
@@ -37,13 +37,26 @@ internal object Hints {
         val base="https://$host.douban.com/"
         parse(book,Catalog.get(base+"j/subject_suggest?q="+URLEncoder.encode(term,"UTF-8"),base))
     }
+    // Keep numeric titles such as "1917" and "神奇女侠 1984" searchable as written.
+    fun keyword(query:String)=Regex("""^(.+?)\s+[(（]((?:18|19|20)\d{2})[)）]$""")
+        .matchEntire(query)?.groupValues?.get(1)?.trim() ?: query
     fun prioritize(raw:List<Title>,query:String,tips:List<Hint>):List<Title> {
-        val needle=normalized(query)
+        val term=keyword(query)
+        val needle=normalized(term)
+        val year=query.dropLast(1).takeLast(4).toIntOrNull()?.takeIf { term!=query }
         if (needle.isBlank()) return raw
         val aliases=tips.filter { !it.person && normalized(it.alias)==needle }.map { it.book to it.id }.toSet()
         // Only change the first two batches. Appending another page should not move a reader's current row.
         return raw.take(30).sortedByDescending {
-            normalized(it.title)==needle || ((it.section==Section.BOOK) to it.id) in aliases
+            val title=normalized(it.title)
+            val match=when {
+                title==needle -> 5
+                ((it.section==Section.BOOK) to it.id) in aliases -> 4
+                normalized(it.title.substringBefore('（').substringBefore('('))==needle -> 3
+                title.startsWith(needle) -> 2
+                else -> 0
+            }
+            match + if (year!=null && it.releaseYear==year && match>0) 6 else 0
         } + raw.drop(30)
     }
 }

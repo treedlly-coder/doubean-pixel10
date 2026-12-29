@@ -63,8 +63,9 @@ internal fun DetailsScreen(
     val pager = rememberPagerState(pageCount = { 2 })
     val chartGrowth=remember(subject) { Animatable(0f) }
     val filters=remember(subject) { CommentFilters() }
+    var person by remember(subject) { mutableStateOf<PersonRef?>(null) }
     var sheet by remember(subject) { mutableStateOf<Boolean?>(null) }
-    val comments = rememberCommentList(subject, visible && pager.currentPage == 1, result, filters, !finished && problem==null, { review = it }) {
+    val comments = rememberCommentList(subject, visible && review==null && pager.settledPage == 1, result, filters, !finished && problem==null, { review = it }) {
         open(Page("豆瓣短评", subject.page + "comments/"))
     }
     val exit: () -> Unit = {
@@ -123,6 +124,7 @@ internal fun DetailsScreen(
         derivedStateOf { list.firstVisibleItemIndex>0 || list.firstVisibleItemScrollOffset>collapseAt }
     }
     val current=result
+    if (visible) person?.let { PersonSheet(it,{person=null}) { row -> person=null;related(row) } }
     if (sheet!=null && current!=null && visible) CompanionSheet(subject,current,sheet==true,{sheet=null},related)
     fun tab(index:Int) {
         if (index!=pager.currentPage) {
@@ -148,6 +150,12 @@ internal fun DetailsScreen(
                 Crossfade(label,modifier=Modifier.weight(1f),label="收起标题") {
                     Text(it,style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
+                if (review==null) IconButton(onClick={
+                    scope.launch {
+                        pager.scrollToPage(0)
+                        list.requestScrollToItem(3,-(64*view.resources.displayMetrics.density).toInt())
+                    }
+                }) { Icon(Icons.Rounded.BookmarkBorder,"跳到我的标记") }
                 IconButton(onClick={
                     val send=Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_TEXT,"《"+subject.title+"》 "+subject.page)
@@ -162,7 +170,9 @@ internal fun DetailsScreen(
             }
             val article = review
             if (article != null) {
-                Article(subject, article)
+                Article(subject, article) {
+                    open(Page("豆瓣长评","https://"+subject.section.site+".douban.com/review/"+article.id+"/"))
+                }
             } else {
                 HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(),
                     verticalAlignment = androidx.compose.ui.Alignment.Top) { index ->
@@ -175,7 +185,12 @@ internal fun DetailsScreen(
                         LazyColumn(state=list,contentPadding=PaddingValues(bottom=26.dp),
                             verticalArrangement=Arrangement.spacedBy(10.dp)) {
                             item(key="hero") {
-                                SubjectHeader(displayed,result,tint,background,cover,{zoom=true},{sheet=true})
+                                SubjectHeader(displayed,result,tint,background,cover,{zoom=true},{sheet=true}) { author ->
+                                    person=PersonRef(author,"作者",origin=subject,
+                                        intro=result?.authorIntro.orEmpty().takeIf {
+                                            Companions.names(result?.fact("作者").orEmpty()).size==1
+                                        }.orEmpty())
+                                }
                             }
                             stickyHeader(key="switch") {
                                 Box(Modifier.fillMaxWidth().background(colors.surface)
@@ -229,10 +244,18 @@ internal fun DetailsScreen(
                                         onTextLayout={ if (!expanded) overflow=it.hasVisualOverflow })
                                 }
                                 if (Companions.creator(subject,data).isNotBlank()) panel(key="creator") {
-                                    TextButton(onClick={sheet=false}) {
-                                        Icon(Icons.Rounded.Person,null,Modifier.size(19.dp))
-                                        Text(if (book) "  同作者作品" else "  同导演作品")
-                                        Icon(Icons.Rounded.ChevronRight,null)
+                                    val role=if (book) "作者" else "导演"
+                                    val names=Companions.names(data.fact(role))
+                                    LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                        items(names) { name ->
+                                            val photo=data.cast.firstOrNull { it.name==name }?.avatar
+                                            AssistChip(onClick={
+                                                person=PersonRef(name,role,photo,origin=subject,
+                                                    intro=if (book && names.size==1) data.authorIntro else "")
+                                            },label={Text("$role · $name")},leadingIcon={
+                                                Icon(Icons.Rounded.Person,null,Modifier.size(19.dp))
+                                            })
+                                        }
                                     }
                                 }
                                 if (subject.section == Section.BOOK) {
@@ -244,11 +267,19 @@ internal fun DetailsScreen(
                                     }
                                 }
                                 if (data.cast.isNotEmpty()) panel(key="cast") {
+                                    val thisPerson:(PersonRef)->Unit={person=it}
                                     Text("演职员", style = MaterialTheme.typography.titleLarge)
                                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         contentPadding = PaddingValues(vertical = 10.dp)) {
                                         items(data.cast) { person ->
-                                            Column(Modifier.width(80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Column(Modifier.width(80.dp).clip(MaterialTheme.shapes.medium).clickable {
+                                                val role=when {
+                                                    person.role.contains("导演") -> "导演"
+                                                    person.role.contains("演员") || "饰" in person.role -> "演员"
+                                                    else -> "影人"
+                                                }
+                                                thisPerson(PersonRef(person.name,role,person.avatar,origin=subject))
+                                            }, horizontalAlignment = Alignment.CenterHorizontally) {
                                                 Box(Modifier.size(66.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiaryContainer),
                                                     contentAlignment = Alignment.Center) {
                                                     Text(person.name.take(1), style = MaterialTheme.typography.titleLarge,
@@ -284,7 +315,9 @@ internal fun DetailsScreen(
 }
 
 @Composable
-private fun Article(subject: Title, review: Review) {
+private fun Article(subject: Title, review: Review, original:()->Unit) {
+    var size by remember(review.id) { mutableIntStateOf(1) }
+    val list=rememberLazyListState()
     var paragraphs by remember { mutableStateOf<List<String>?>(null) }
     var failed by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
@@ -294,12 +327,27 @@ private fun Article(subject: Title, review: Review) {
         catch (cancel: CancellationException) { throw cancel }
         catch (_: Exception) { failed = true }
     }
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { Text(review.heading, style = MaterialTheme.typography.headlineSmall) }
-        item { Text(review.author, color = MaterialTheme.colorScheme.primary) }
-        if (failed) item { TextButton(onClick = { reload++ }) { Text("长评加载失败，点此重试") } }
-        else if (paragraphs == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        items(paragraphs.orEmpty()) { Text(it, style = MaterialTheme.typography.bodyLarge,lineHeight=30.sp) }
+    val ink=MaterialTheme.colorScheme
+    LinearProgressIndicator(progress={
+        val count=list.layoutInfo.totalItemsCount
+        if (count==0 || paragraphs==null) 0f else if (!list.canScrollForward) 1f
+        else list.firstVisibleItemIndex.toFloat()/count
+    },modifier=Modifier.fillMaxWidth())
+    LazyColumn(state=list,contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        item { Text(review.heading,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold) }
+        item {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text(review.author,Modifier.weight(1f),color=ink.primary)
+                TextButton(enabled=size>0,onClick={ size-- }) { Text("小字") }
+                TextButton(enabled=size<3,onClick={ size++ }) { Text("大字") }
+                TextButton(onClick=original) { Text("原文") }
+            }
+        }
+        if (failed) item { TextButton(onClick={reload++}) { Text("长评加载失败，点此重试") } }
+        else if (paragraphs==null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        items(paragraphs.orEmpty()) {
+            Text(it,style=MaterialTheme.typography.bodyLarge,fontSize=(15+size*2).sp,lineHeight=(26+size*3).sp)
+        }
     }
 }
 

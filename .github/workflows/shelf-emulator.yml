@@ -1,7 +1,7 @@
 name: Android shelf fixtures
 on:
   push:
-    branches: ["pixel10/0.26"]
+    branches: ["pixel10/0.27"]
     paths: ["gradle/libs.versions.toml", "app/src/main/java/**/feature/login/**", "app/build.gradle.kts", "tools/webview_fixture.py", ".github/workflows/shelf-emulator.yml", "app/src/main/assets/account.js", "app/src/main/assets/mark.js"]
   workflow_dispatch:
 permissions:

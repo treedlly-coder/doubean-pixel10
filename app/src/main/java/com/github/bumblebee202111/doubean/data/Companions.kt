@@ -42,7 +42,10 @@ internal object Companions {
     private val separator=Regex("""[·•.\s　]+""")
     private fun clean(name:String)=name.replace(country,"").replace(separator,"").lowercase()
     fun creator(item:Title,details:Details):String = details.fact(if (item.section==Section.BOOK) "作者" else "导演")
-        .substringBefore("/").substringBefore("、").substringBefore("；").replace(country,"").trim().take(70)
+        .let(::names).firstOrNull().orEmpty()
+
+    fun names(credit:String) = credit.split(Regex("""[/、，;；&]+""")).map { it.replace(country,"").trim().take(70) }
+        .filter { it.isNotBlank() }.distinct()
 
     private val peopleBreak=Regex("""[、,，;；&]+""")
     private val whitespace=Regex("""\s+""")
@@ -63,6 +66,20 @@ internal object Companions {
             }
         }
     }
+    fun creditMatch(item:Title,names:List<String>,role:String):Boolean {
+        val fields=item.subtitle.split('/').map(String::trim)
+        val book=item.section==Section.BOOK
+        val by=credit(fields,book)
+        val values=when {
+            book || role=="导演" -> listOf(by)
+            role=="演员" -> listOfNotNull(fields.lastOrNull()?.takeIf { fields.size>=4 && it!=by })
+            else -> listOfNotNull(by,fields.lastOrNull()?.takeIf { fields.size>=4 })
+        }
+        return names.map(::clean).filter(String::isNotBlank).any { n ->
+            values.any { matchesCredit(it.removePrefix("主演：").removePrefix("主演:"),n) }
+        }
+    }
+
     private fun credit(fields:List<String>,book:Boolean):String {
         val prefix=if (book) "作者" else "导演"
         fields.firstOrNull { it.startsWith(prefix+"：") || it.startsWith(prefix+":") }?.let {

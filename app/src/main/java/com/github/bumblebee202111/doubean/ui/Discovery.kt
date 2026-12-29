@@ -23,10 +23,18 @@ import com.github.bumblebee202111.doubean.data.*
 import kotlinx.coroutines.*
 
 internal enum class Mode { HOME, EXPLORE, YEAR }
-internal class Discovery(val kind:Section) {
+internal class SceneGate {
+    var blocked=false
+        private set
+    fun failed(e:Exception) {
+        if (e is SiteCheck || e is CatalogHttp && e.status in listOf(403,429)) blocked=true
+    }
+}
+
+internal class Discovery(val kind:Section, val gate:SceneGate=SceneGate()) {
     val chips=LazyListState()
     val scenes=linkedMapOf<String,String?>()
-    var stopScenes=false
+    var lastAttempt:String?=null
     var editing by mutableStateOf(false)
     var mode by mutableStateOf(Mode.HOME)
     var options by mutableStateOf(Facets())
@@ -63,12 +71,12 @@ internal fun DiscoveryBar(state:Discovery,channels:List<Channel>,lane:Int,choose
                 colors=ButtonDefaults.filledTonalButtonColors(containerColor=colors.tertiaryContainer,
                     contentColor=colors.onTertiaryContainer)) {
                 Icon(Icons.Rounded.EmojiEvents,null,Modifier.size(19.dp))
-                Text(if (mode==Mode.YEAR) "  返回发现" else "  年度榜单",maxLines=1)
+                Text(if (mode==Mode.YEAR) "  返回发现" else "  年度榜单",maxLines=1,overflow=TextOverflow.Ellipsis)
             }
             FilledTonalButton(onClick={ tick(); editing=true },modifier=Modifier.weight(1f),
                 contentPadding=PaddingValues(8.dp)) {
                 Icon(Icons.Rounded.GridView,null,Modifier.size(19.dp))
-                Text("  分类探索",maxLines=1)
+                Text("  分类探索",maxLines=1,overflow=TextOverflow.Ellipsis)
             }
         }
         val high=channels.indexOfFirst { it.sort==SortOrder.HIGH }

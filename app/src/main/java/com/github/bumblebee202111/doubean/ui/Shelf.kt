@@ -48,7 +48,8 @@ private data class Feed(val titles: List<Title> = emptyList(), val loading: Bool
     val error: String? = null)
 
 internal class ShelfModel : androidx.lifecycle.ViewModel() {
-    val discovery = Section.entries.map { Discovery(it) }
+    private val sceneGate = SceneGate()
+    val discovery = Section.entries.map { Discovery(it,sceneGate) }
     val boards = mutableStateMapOf<Int,List<AnnualList>>()
     val parents = mutableStateListOf<Title>()
     var selected by mutableStateOf<Title?>(null)
@@ -321,7 +322,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                             if (discovery.mode!=Mode.HOME) DiscoveryBar(discovery,channels,lane,changeLane)
                                             when (discovery.mode) {
                                                 Mode.HOME -> Browse(ListKey(type,lane), grids[index], cache, model.offsets, open, pick, cover, overview,
-                                                    if (lane == 0) slides[index] else null,discovery,changeLane,sections.settledPage==index)
+                                                    if (lane == 0) slides[index] else null,discovery,changeLane,page==null && selected==null && !sections.isScrollInProgress && sections.settledPage==index)
                                                 Mode.EXPLORE -> ExploreGrid(discovery,overview,pick,cover)
                                                 Mode.YEAR -> YearBoard(discovery,model.boards,pick) { title ->
                                                     searchFilter=index+1
@@ -446,7 +447,7 @@ private fun Browse(
     val entries = remember(feed.titles, key) {
         if (key.lane != 0) lane.arrange(feed.titles) else feed.titles.filterNot { it in featured }
     }
-    PullToRefreshBox(isRefreshing = feed.loading && refresh > 0, onRefresh = { if (!feed.loading && !paging) refresh++ },
+    PullToRefreshBox(isRefreshing = feed.loading && refresh > 0, onRefresh = { if (!feed.loading && !paging) { discovery.lastAttempt=null; refresh++ } },
         modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(columns = GridCells.Fixed(3), state = grid,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
@@ -457,7 +458,7 @@ private fun Browse(
                 when {
                     featured.isNotEmpty() && section==Section.BOOK -> BookShowcase(featured,select)
                     featured.isNotEmpty() -> Featured(featured,slides,discovery,active && !feed.loading && feed.error==null,refresh,select)
-                    feed.loading -> Box(Modifier.fillMaxWidth().height(if (section==Section.BOOK) 264.dp else 206.dp)
+                    feed.loading -> Box(Modifier.fillMaxWidth().height(heroHeight(section==Section.BOOK))
                         .clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center) { LoadingIndicator() }
                     else -> Spacer(Modifier.height(1.dp))
@@ -508,6 +509,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
                          dynamic: Boolean, palette: (Boolean) -> Unit, refresh: () -> Unit, onCleared: () -> Unit) {
     val appName = stringResource(R.string.app_name)
     var confirm by remember { mutableStateOf(false) }
+    val viewContext=androidx.compose.ui.platform.LocalContext.current.applicationContext
     var clearing by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
     val active = account == AccountState.ACTIVE
@@ -595,7 +597,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
             }) { Text(if (clearingImages) "正在清理…" else "清除图片缓存") }
             if (cacheMessage.isNotBlank()) Text(cacheMessage, style = MaterialTheme.typography.bodySmall)
             DisplayInfo()
-            Text("$appName  0.26.0", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
+            Text("$appName  0.27.0", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceVariant)
         }
     }
@@ -608,11 +610,17 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
             WebStorage.getInstance().deleteAllData()
             CookieManager.getInstance().removeAllCookies {
                 val manager = CookieManager.getInstance()
-                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                    manager.flush()
+                // Finish logout even if the user has navigated away during disk I/O.
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main.immediate).launch {
+                    try {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { manager.flush() }
+                    } catch (_:RuntimeException) {
+                        android.widget.Toast.makeText(viewContext,"清除状态未能写入磁盘，请重启核对",android.widget.Toast.LENGTH_LONG).show()
+                    } finally {
+                        clearing = false
+                        onCleared()
+                    }
                 }
-                clearing = false
-                onCleared()
             }
         }) { Text("清除") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("取消") } })

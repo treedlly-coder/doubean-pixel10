@@ -24,6 +24,7 @@ internal class SearchSession(val query:String, filter:Int) {
     val hints=mutableStateMapOf<Boolean,List<Hint>>()
     val filters=List(4) { mutableStateOf(Facets()) }
     var people by mutableStateOf(false)
+    var person by mutableStateOf<PersonRef?>(null)
     var quick by mutableStateOf<Title?>(null)
     val feeds = mutableStateMapOf<Boolean,SearchFeed>()
     val tasks = mutableStateMapOf<Boolean,Int>()
@@ -50,7 +51,7 @@ internal class SearchSession(val query:String, filter:Int) {
             LaunchedEffect(wantHints) {
                 if (!wantHints || hints.containsKey(books)) return@LaunchedEffect
                 delay(if (!books && (people || category==0)) 420L else 285L)
-                try { hints[books]=Hints.load(books,query) }
+                try { hints[books]=Hints.load(books,Hints.keyword(query)) }
                 catch (e:CancellationException) { throw e }
                 catch (_:Exception) { hints[books]=emptyList() }
             }
@@ -61,7 +62,7 @@ internal class SearchSession(val query:String, filter:Int) {
                 try {
                     if (offset == 0 && current.failure == null) delay(500)
                     if (!books && category == 0 && current.failure == null) delay(150)
-                    val data = SubjectSearch.page(books,query,offset)
+                    val data = SubjectSearch.page(books,Hints.keyword(query),offset)
                     ensureActive()
                     feeds[books] = current.append(data)
                 } catch (cancel: CancellationException) { throw cancel }
@@ -102,7 +103,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
             }
         }
     } else hints[tab==1].orEmpty()
-    val effective=feeds[true]?.term ?: feeds[false]?.term ?: query
+    val effective=if (Hints.keyword(query)!=query) query else feeds[true]?.term ?: feeds[false]?.term ?: query
     val rows = remember(tab,books,films,effective,tips,options) {
         val visible =
         when (tab) {
@@ -125,6 +126,9 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
         filters[tab].value=it
         state.requestScrollToItem(0)
         sheet=false
+    }
+    person?.let { who ->
+        PersonSheet(who,{person=null}) { row -> person=null; pick(row) }
     }
     quick?.let { item ->
         QuickMark(item,active,overview,{quick=null},open,verified,{ saved(item,it) })
@@ -152,6 +156,10 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
                         SuggestionChip(onClick={
                             focus.clearFocus()
                             people=false
+                            if (h.person) {
+                                person=PersonRef(h.label,if (h.book) "作者" else "影人",h.portrait,h)
+                                return@SuggestionChip
+                            }
                             val target=h.targetTab
                             category=target
                             filters[target].value=Facets()

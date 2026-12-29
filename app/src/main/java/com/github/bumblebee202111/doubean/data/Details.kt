@@ -74,7 +74,7 @@ internal object DetailsSource {
             throw cancel
         } catch (e: Exception) {
             if (current == null) throw e
-            return current.copy(retryAfter=android.os.SystemClock.elapsedRealtime()+30000)
+            return current.copy(mobileRestricted=e is SiteCheck || e is CatalogHttp && e.status in listOf(403,429),retryAfter=android.os.SystemClock.elapsedRealtime()+30000)
         }
         return current?.copy(
             distribution = current.distribution.ifEmpty { web.distribution },
@@ -176,7 +176,7 @@ internal object DetailsSource {
             val link = box.selectFirst("h2 a[href]") ?: return@mapNotNull null
             val id = reviewPath.find(link.absUrl("href"))?.groupValues?.get(1) ?: return@mapNotNull null
             Review(id, link.text(), box.selectFirst(".name")?.text().orEmpty(),
-                box.select(".spoiler,.spoiler-tip").isNotEmpty() || box.text().contains("这篇影评可能有剧透"))
+                box.select(".spoiler,.spoiler-tip").isNotEmpty() || Comments.spoiler(box.text()))
         }.distinctBy { it.id }.take(10)
         val cast = doc.select("#celebrities .celebrity").take(12).mapNotNull { box ->
             val name = box.selectFirst(".name")?.text()?.trim().orEmpty()
@@ -212,6 +212,7 @@ internal object DetailsSource {
     }
 
     suspend fun read(item: Title, review: Review): List<String> = withContext(Dispatchers.IO) {
+        require(review.id.matches(Regex("[0-9]{1,16}")))
         val url = "https://${item.section.site}.douban.com/review/${review.id}/"
         paragraphs(Catalog.get(url, item.page))
     }
@@ -219,7 +220,7 @@ internal object DetailsSource {
     fun paragraphs(html: String): List<String> {
         val article = Jsoup.parse(html).selectFirst(".review-content, [property=v:description]")
             ?: throw IOException("No review")
-        article.select("script,style,noscript,button").remove()
+        article.select("script,style,noscript,button,.report,.copyright,.review-actions").remove()
         article.select("p,h1,h2,h3,h4,blockquote,li,div").forEach { it.after("<br>") }
         val lines = article.wholeText().lines().map { it.trim() }.filter { it.isNotBlank() }
         if (lines.isEmpty()) throw IOException("Empty review")

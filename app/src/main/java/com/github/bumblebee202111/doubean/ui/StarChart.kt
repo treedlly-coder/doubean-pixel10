@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.util.Locale
+import java.text.NumberFormat
 
 @Composable
 internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:Animatable<Float,AnimationVector1D>, select:(Int)->Unit) {
@@ -32,7 +33,8 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:A
     val large=LocalDensity.current.fontScale>1.28f
     val scoreText=remember(valid) { "%.1f".format(Locale.ROOT,valid) }
     val left=lerp(colors.surface,colors.tertiaryContainer,.68f)
-    val right=lerp(colors.surface,colors.secondaryContainer,.57f)
+    val right=lerp(colors.surface,colors.secondaryContainer,.43f)
+    val peak=parts.indexOf(parts.max())+1
     val number:@Composable ()->Unit = {
         Rosette(colors.primary,78.dp) {
             Text(scoreText,color=colors.onPrimary,fontWeight=FontWeight.Black,
@@ -40,7 +42,7 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:A
         }
     }
     val label:@Composable ()->Unit = {
-        if (votes>0) Text(if (votes>=10000) "%.1f 万人评价".format(Locale.ROOT,votes/10000.0) else "$votes 人评价",
+        if (votes>0) Text(NumberFormat.getIntegerInstance(Locale.CHINA).format(votes)+" 人评价",
             style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center)
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -58,14 +60,15 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:A
                         .heightIn(min=48.dp).padding(horizontal=4.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                         Text("${star}星",style=MaterialTheme.typography.labelMedium)
-                        val ink=colors.primary
+                        val ink=if (star==peak) colors.primary else colors.primary.copy(alpha=.67f)
                         Canvas(Modifier.weight(1f).height(9.dp).clip(CircleShape).background(ink.copy(alpha=.12f))) {
                             val r=size.height/2
                             drawRoundRect(ink,size=size.copy(width=size.width*fraction.toFloat()*
                                 (growth.value*1.28f-(5-star)*.07f).coerceIn(0f,1f)),
                                 cornerRadius=androidx.compose.ui.geometry.CornerRadius(r,r))
                         }
-                        Text(percent,Modifier.widthIn(min=44.dp),style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.End)
+                        Text(percent,Modifier.widthIn(min=44.dp),style=MaterialTheme.typography.labelMedium,
+                            fontWeight=if(star==peak) FontWeight.Bold else FontWeight.Normal,textAlign=TextAlign.End)
                     }
                 }
             }

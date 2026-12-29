@@ -29,7 +29,11 @@ patch(base/'data/Details.kt', '        val type = item.section.name.lowercase()'
             related = listOf(Catalog.samples(item.section)[1]),
             cast = listOf(Credit("测试导演","导演",null)))
         val type = item.section.name.lowercase()''')
-patch(base/'data/Comments.kt','        require(title.id.matches', '''        return@withContext CommentPage(listOf(ShortComment("1","读者","模拟短评","2026-01-01",4,1),ShortComment("2","影迷","模拟隐藏剧透","2026-01-02",5,1,spoiler=true)),null)
+patch(base/'data/Comments.kt','        require(title.id.matches', '''        if (latest) return@withContext CommentPage(listOf(
+            ShortComment("11","今天","最新测试短评","2026-12-29",5,2),
+            ShortComment("12","昨天","中评测试","2026-12-28",3,2),
+            ShortComment("13","读者","差评测试","2026-12-27",2,1)),null)
+        return@withContext CommentPage(listOf(ShortComment("1","读者","模拟短评","2026-01-01",4,1),ShortComment("2","影迷","模拟隐藏剧透","2026-01-02",5,1,spoiler=true)),null)
         require(title.id.matches''')
 patch(base/'feature/login/AccountData.kt','        val writing = args.optString("op") == "commit"', '''        check(args.optString("op")=="read")
         return JSONObject().put("status","wish").put("stars",0)
@@ -84,3 +88,8 @@ patch(base/'data/Details.kt','        if (item.section==Section.BOOK || !item.id
         }
         if (item.id.isNotBlank()) return@withContext null
         if (item.section==Section.BOOK || !item.id.matches''')
+
+patch(base/"data/People.kt","        val hint=who.hint","""        if (who.name.isNotBlank()) return@withContext Biography(bio="模拟人物简介")
+        val hint=who.hint""")
+patch(base/"data/Details.kt","        require(review.id.matches","""        if (review.id=="123") return@withContext listOf("第一段公开长评","第二段测试正文")
+        require(review.id.matches""")
