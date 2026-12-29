@@ -21,6 +21,29 @@ def dump():
     xml='/data/local/tmp/nav.xml'
     adb('shell','uiautomator','dump',xml)
     return ET.fromstring(adb('exec-out','cat',xml))
+def enter_account(right):
+    # Only before any login or reader activity, allow the emulator launcher
+    # to settle. Never dismiss a Doubean ANR. Never retry the tap being tested.
+    for attempt in range(3):
+        if 'tab=1' in logs(): break
+        tree=dump()
+        prompts={n.get('text','') for n in tree.iter('node')}
+        if prompts & {"Pixel Launcher isn't responding","System UI isn't responding","Process system isn't responding"}:
+            print("MEASURE system dialog before login",flush=True)
+            wait=next(n for n in tree.iter('node') if n.get('text')=='Wait')
+            tap(tuple(map(int,re.findall(r'\d+',wait.get('bounds')))))
+            time.sleep(1.5)
+            continue
+        assert not any("isn't responding" in (label or '') for label in prompts)
+        assert '今日推荐' in prompts
+        assert 'pending BOOK' not in logs()
+        if 'tab=1' in logs(): break
+        tap(right)
+        if until(lambda s:'tab=1' in s,3): break
+        screen('setup-'+str(attempt))
+        print('MEASURE setup still on discovery before login',flush=True)
+    assert 'tab=1' in logs(), 'initial navigation to account'
+    find('去登录',True)
 def viewport():
     rects=[tuple(map(int,re.findall(r'\d+',n.get('bounds')))) for n in dump().iter('node')
            if n.get('scrollable')=='true' and n.get('package','').endswith('.pixel10.test')]
@@ -29,8 +52,7 @@ def verify_live_read():
     # The normal WebView and account.js load books, then await a delayed movie
     # fetch. All checks below happen before the pending fetch can return.
     find('今日推荐')
-    tap(find('我的','bounds'))
-    find('去登录',True)
+    enter_account(find('我的','bounds'))
     assert until(lambda s:'GET MOVIE done' in s,30), 'book response must be processed before movie read'
     assert 'proof=ACTIVE' in logs() and 'complete=BOOK error=null' in logs()
     assert logs().count('GET BOOK ')==3
@@ -66,8 +88,7 @@ try:
     lower=viewport()
     print('MEASURE list bottom',lower,'tab bounds',left,right,flush=True)
     screen('discovery')
-    tap(right)
-    find('去登录',True)
+    enter_account(right)
     assert until(lambda s:'pending BOOK' in s,24), 'waiting for verified fixture login'
     assert 'proof=ACTIVE' in logs()
     screen('during')
