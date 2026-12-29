@@ -66,7 +66,7 @@ jobs:
           kill -0 "$!" || { tail -35 "$RUNNER_TEMP/emu.log"; exit 1; }
           timeout 120 adb wait-for-device || { tail -30 "$RUNNER_TEMP/emu.log"; exit 1; }
           timeout 150 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
-          sleep 20
+          sleep 30
           adb shell svc wifi disable
           adb shell svc data disable
           # Switch sizes while the disposable test activity owns the display,

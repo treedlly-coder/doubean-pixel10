@@ -19,8 +19,16 @@ def at_home():
     return until(lambda log:'tab=0' in log.split('pending BOOK')[-1],5)
 def dump():
     xml='/data/local/tmp/nav.xml'
-    adb('shell','uiautomator','dump',xml)
-    return ET.fromstring(adb('exec-out','cat',xml))
+    # Android may briefly report a null accessibility root during cold start.
+    # Retry only fresh tree reads. Never repeat the gesture under test.
+    for _ in range(5):
+        adb('shell','rm','-f',xml)
+        adb('shell','uiautomator','dump',xml)
+        raw=adb('exec-out','cat',xml)
+        if raw.strip().startswith(b'<'):
+            return ET.fromstring(raw)
+        time.sleep(.5)
+    raise AssertionError('no fresh UI tree from accessibility service')
 def close_stalled_launcher(tree):
     # Android 17 can show the launcher's cold-boot ANR repeatedly after "Wait".
     # Close only that launcher on this disposable AVD, never an app under test.
@@ -88,7 +96,8 @@ def verify_live_read():
     screen('pending-scroll')
     mode=adb('shell','settings','get','secure','navigation_mode').decode().strip()
     if mode=='2':
-        adb('shell','input','swipe',1,688,485,688,435)
+        # Use the same edge distance and duration as the API 37 detail-back probe.
+        adb('shell','input','swipe',1,688,525,688,510)
     else:
         adb('shell','input','keyevent','4')
     returned=until(lambda s:'tab=0' in s.split('GET MOVIE done')[-1],4)
@@ -105,6 +114,7 @@ if len(sys.argv)>2 and sys.argv[2]=='slow':
     finally:
         screen('slow-end')
         print(logs(),flush=True)
+        print(adb('logcat','-d','-s','BackNavigationController:I','EdgeBackGestureHandler:I','WindowOnBackDispatcher:W').decode()[-900:])
         print(adb('logcat','-d','-s','AndroidRuntime:E').decode()[-1000:])
     sys.exit(0)
 try:
