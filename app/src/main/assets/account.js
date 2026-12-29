@@ -31,18 +31,23 @@ function displayFields(user) {
     })
     return {name:first(user?.name,user?.nickname).slice(0,60),avatar:avatar||''}
 }
+const foreignArea='.comment,.comments,.review,.review-item,.feed,.feeds,.status-item,.recommendations,#recommendations,.related-info,.subject-list,.grid-view,.interest-list,.rec-users,.friend-list,.following,.followers'
 function headerFields(id) {
     if (!document.querySelectorAll) return {}
     const matches=[...document.querySelectorAll('#db-usr-profile,.nav-user-account,.user-info,.user-profile,.profile-header')]
     for (const box of matches) {
-        if (box.closest('.comment,.review,.feed,.recommendations,.subject-list,.grid-view')) continue
-        const anchors=[...box.querySelectorAll('a[href*="/people/"]')].filter(a=>{
+        if (box.closest(foreignArea)) continue
+        const links=[...box.querySelectorAll('a[href*="/people/"]')]
+        const anchors=links.filter(a=>{
+            if (a.closest(foreignArea)) return false
             try {
                 const url=new URL(a.getAttribute('href'),location.href)
                 return [location.origin,'https://www.douban.com'].includes(url.origin) &&
                     !url.username && !url.password && url.pathname.replace(/\/$/,'')==='/people/'+id
             } catch { return false }
         })
+        // Reject mixed profile cards rather than borrowing their name or picture.
+        if (links.some(a=>!anchors.includes(a) && /\/people\/[^/?#]+\/?(?:[?#]|$)/.test(a.getAttribute('href')))) continue
         const ownPage=location.pathname.replace(/\/$/,'')==='/people/'+id
         if (!anchors.length && !(ownPage && box.matches('#db-usr-profile,.profile-header,.user-profile'))) continue
         const image=anchors.map(a=>a.querySelector('img')).find(Boolean) ||
@@ -73,7 +78,10 @@ async function mobileShelf(q) {
         const links = document.querySelectorAll('.user-info a[href*="/people/"],.user-profile a[href*="/people/"],.profile-header a[href*="/people/"]')
         const found = new Set()
         for (const link of links) {
-            const u = new URL(link.getAttribute('href'),location.href)
+            if (link.closest(foreignArea)) continue
+            let u
+            try { u=new URL(link.getAttribute('href'),location.href) } catch { continue }
+            if (u.username || u.password) continue
             const user = u.pathname.match(/^[/]people[/]([a-zA-Z0-9_.-]{1,127})[/]?$/)?.[1]
             if (user && u.origin===location.origin) found.add(user)
         }
@@ -92,7 +100,7 @@ async function mobileShelf(q) {
         let data
         try { data=JSON.parse(raw) } catch { return {error:'mobile'} }
         if (data && !['','false','0','null'].includes(String(data.banned??'').toLowerCase())) return {error:'site'}
-        if (Number(data?.code)) return {error:({401:'login',403:'denied',429:'limited'})[data.code] || 'mobile'}
+        if (data?.code!=null && String(data.code)!=='0') return {error:({401:'login',403:'denied',429:'limited'})[data.code] || 'mobile'}
         return data || {error:'mobile'}
     }
     try {
@@ -113,6 +121,7 @@ async function mobileShelf(q) {
             try { user=await read(root+encodeURIComponent(name)) }
             catch { user={error:'mobile'} }
             if (user.error && (!numeric || user.error!=='mobile')) return {error:user.error}
+            if (numeric && user.id==null && !user.error) user={error:'mobile'}
             if (!user.error) {
                 if (numeric ? String(user.id)!==name : String(user.uid)!==name) return {error:'destination'}
                 id=String(user.id)
@@ -189,6 +198,7 @@ function shelfPage(q, origin) {
         const found = new Set()
         function lookup(selector, onlyShelf) {
             for (const anchor of document.querySelectorAll(selector)) {
+                if (anchor.closest(foreignArea)) continue
                 const u = linkURL(anchor)
                 if (!u || ![origin,here.origin,'https://www.douban.com'].includes(u.origin)) continue
                 const match = u.pathname.match(profile)

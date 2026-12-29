@@ -22,6 +22,7 @@ internal class Overview {
     private var owner: String? = null
     var profile by mutableStateOf<AccountProfile?>(null)
         private set
+    var failedAvatar by mutableStateOf<String?>(null)
     val shelves = mutableStateMapOf<Section, RecordPage>()
     val marks = mutableStateMapOf<String,PersonalRating>()
     val personal = mutableStateMapOf<Pair<Section,String>,PersonalState>()
@@ -46,6 +47,7 @@ internal class Overview {
     fun clear() {
         owner = null
         profile = null
+        failedAvatar = null
         shelves.clear()
         marks.clear()
         personal.clear()
@@ -78,21 +80,24 @@ internal class Overview {
 }
 
 @Composable
-internal fun ProfileIcon(profile: AccountProfile?, refresh: Int) {
+internal fun ProfileIcon(profile: AccountProfile?, overview: Overview) {
     val colors = MaterialTheme.colorScheme
     Rosette(colors.primary, 82.dp) {
         val initial = profile?.name?.takeIf { it.isNotBlank() }?.let { it.substring(0, it.offsetByCodePoints(0,1)) }
         if (initial != null) Text(initial,style=MaterialTheme.typography.headlineMedium,color=colors.onPrimary)
         else Icon(Glyph.AutoStories, null, Modifier.size(38.dp), tint = colors.onPrimary)
-        if (profile?.avatar != null) {
+        if (profile?.avatar != null && profile.avatar != overview.failedAvatar) {
             val context=androidx.compose.ui.platform.LocalContext.current
-            key(profile.owner,profile.avatar,refresh) {
+            key(profile.owner,profile.avatar) {
                 val image=remember(context) {
                     coil3.request.ImageRequest.Builder(context).data(profile.avatar)
                         .diskCachePolicy(coil3.request.CachePolicy.DISABLED)
                         .memoryCachePolicy(coil3.request.CachePolicy.DISABLED).build()
                 }
-                AsyncImage(image, "豆瓣头像", Modifier.size(68.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                AsyncImage(image, "豆瓣头像", Modifier.size(68.dp).clip(CircleShape), contentScale = ContentScale.Crop,
+                    onError = {
+                        if (overview.profile==profile) overview.failedAvatar=profile.avatar
+                    })
             }
         }
     }

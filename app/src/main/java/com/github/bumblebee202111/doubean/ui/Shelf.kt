@@ -82,7 +82,6 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
     var verifyRecords by remember { mutableStateOf(false) }
     var profileOnly by remember { mutableStateOf(false) }
     var profileIssue by remember { mutableStateOf<String?>(null) }
-    var avatarAttempt by remember { mutableIntStateOf(0) }
     var sessionVerified by remember { mutableStateOf(false) }
     val updateAccount: (AccountState) -> Unit = { state ->
         if (state != AccountState.UNKNOWN) {
@@ -240,7 +239,11 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                     recordResult(currentShelf,issue)
                                     // Keep the completed reader even if anonymous data or a sign-in
                                     // failure invalidated older sessions. Never restart it in a loop.
-                                    if (issue?.code == "login") personal.records.value = emptyList()
+                                    if (issue?.code in setOf("login","destination","site")) {
+                                        personal.records.value = emptyList()
+                                        personal.owner.value = ""
+                                        personal.next.intValue = 0
+                                    }
                                     if (page == null && selected == null && recordKey == (library to status)) {
                                         overview.personal[recordKey] = personal
                                     }
@@ -249,7 +252,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                 AccountPanel(account, sessionVerified, recordState, verifyRecords, open,
                                     { type, code -> status = code; library = type }, overview,
                                     { selected = it }, cover, dynamic, palette,
-                                    profileIssue, avatarAttempt, { justProfile ->
+                                    profileIssue, { justProfile ->
                                         if (!justProfile) {
                                             val known = overview.profile
                                             overview.clear()
@@ -358,7 +361,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                         if (issue?.code in setOf("login","destination","site")) recordResult(checking,issue)
                         if (issue == null) {
                             updateAccount(AccountState.ACTIVE)
-                            avatarAttempt++
+                            overview.failedAvatar = null
                         }
                         profileIssue = when (issue?.code) {
                             "denied","limited" -> "资料访问受限，稍后再试"
@@ -370,7 +373,10 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                         profileOnly = false
                         return@ShelfReader
                     }
-                    result?.let { overview.accept(checking,it) }
+                    result?.let {
+                        if (overview.profile?.owner != it.owner) recordState.clear()
+                        overview.accept(checking,it)
+                    }
                     recordResult(checking,issue)
                     if (checking == Section.BOOK && issue == null) {
                         checkType = Section.MOVIE
@@ -540,7 +546,7 @@ private fun Browse(
 private fun AccountPanel(account: AccountState, sessionVerified: Boolean, recordState: Map<Section, String>,
                          checking: Boolean, open: (Page) -> Unit, show: (Section,String) -> Unit,
                          overview: Overview, select: (Title) -> Unit, cover: @Composable (Title,Modifier) -> Unit,
-                         dynamic: Boolean, palette: (Boolean) -> Unit, profileIssue: String?, avatarAttempt: Int,
+                         dynamic: Boolean, palette: (Boolean) -> Unit, profileIssue: String?,
                          refresh: (Boolean) -> Unit, onCleared: () -> Unit) {
     val appName = stringResource(R.string.app_name)
     var confirm by remember { mutableStateOf(false) }
@@ -562,7 +568,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
         val profile = overview.profile.takeIf { active && !clearing }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            ProfileIcon(profile,avatarAttempt)
+            ProfileIcon(profile,overview)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(if (active) profile?.name.orEmpty().ifBlank {
                     if (checking) "正在读取资料…" else "豆瓣账号"
@@ -579,7 +585,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
                     }, maxLines=2, overflow=TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                 }
-                if (active && !checking && !clearing && (profile?.name.isNullOrBlank() || profile?.avatar==null || profileIssue!=null)) {
+                if (active && !checking && !clearing && (profile==null || profile.name.isBlank() || profile.avatar==null || overview.failedAvatar==profile.avatar || profileIssue!=null)) {
                     profileIssue?.let { Text(it, style=MaterialTheme.typography.bodySmall,color=colors.error) }
                     TextButton(onClick={ refresh(true) }) { Text("重新读取资料") }
                 }
@@ -651,7 +657,6 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
         confirmButton = { TextButton(onClick = {
             confirm = false
             clearing = true
-            overview.clear()
             onCleared()
             WebStorage.getInstance().deleteAllData()
             CookieManager.getInstance().removeAllCookies {

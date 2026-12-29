@@ -83,6 +83,7 @@ assert abs(left[2]-right[0])<=1 and abs((left[2]-left[0])-(right[2]-right[0]))<=
 adb('shell','input','tap',right[2]-18,(right[1]+right[3])//2)
 find('最近标记')
 find('模拟用户')
+find('豆瓣头像')
 find('豆瓣 ID  123')
 screen('account-name')
 adb('shell','input','tap',left[0]+18,(left[1]+left[3])//2)

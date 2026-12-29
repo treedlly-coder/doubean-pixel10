@@ -2,7 +2,7 @@
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <!-- B2, porcelain. The adaptive mask belongs to the launcher. -->
-    <group android:pivotX="54" android:pivotY="78.9" android:scaleY="0.177">
+    <group android:pivotX="54" android:pivotY="78.9" android:scaleX="0.80" android:scaleY="0.152">
         <path android:pathData="M30,78.9a24,24 0,1 0,48 0a24,24 0,1 0,-48 0">
             <aapt:attr name="android:fillColor">
                 <gradient android:type="radial" android:centerX="54" android:centerY="78.9" android:gradientRadius="24"

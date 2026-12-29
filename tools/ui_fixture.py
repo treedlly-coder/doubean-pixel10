@@ -60,7 +60,7 @@ patch(base/'feature/login/AccountData.kt','        val writing = args.optString(
 patch(base/'feature/login/AccountPage.kt','    val respond by rememberUpdatedState(result)', '''    LaunchedEffect(section, status) {
         val titles = com.github.bumblebee202111.doubean.data.Catalog.samples(section)
         result(RecordPage(titles.take(3).map { Record(it, 4, "2026-10-01 00:00:00") }, 0,
-            mapOf("wish" to 23, "do" to 5, "collect" to 168), "123", "模拟用户"), null)
+            mapOf("wish" to 23, "do" to 5, "collect" to 168), "123", "模拟用户", titles.first().image), null)
     }
     return
     val respond by rememberUpdatedState(result)''')
