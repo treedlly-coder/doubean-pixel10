@@ -2,7 +2,7 @@ name: Doubean Pixel 10
 on:
   push:
     branches: ["pixel10/0.9"]
-    paths: ["app/**", "gradle/**", "build.gradle.kts", "settings.gradle.kts", "tools/offline_checks.py", "tools/markers.cjs", "tools/account-tests.cjs", ".github/workflows/pixel.yml"]
+    paths: ["app/**", "gradle/**", "build.gradle.kts", "settings.gradle.kts", "tools/offline_checks.py", "tools/check_profile.py", "tools/markers.cjs", "tools/account-tests.cjs", ".github/workflows/pixel.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,6 +54,8 @@ jobs:
           grep -E '^[+\\]--- ' "$RUNNER_TEMP/deps.txt" | head -30
       - name: Optimize
         run: bash gradlew :app:assembleRelease --console=plain
+      - name: Verify packaged ART profile against final DEX and R8 mappings
+        run: python3 tools/check_profile.py app/build/outputs/apk/release/*unsigned.apk app/build/outputs/mapping/release/mapping.txt
       - name: Sign and check release
         env:
           STORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
