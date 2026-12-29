@@ -50,7 +50,7 @@ jobs:
           adb install -r app/build/outputs/apk/debug/*.apk
           adb logcat -c
           adb shell am start -W -n com.github.bumblebee202111.doubean.pixel10.test/com.github.bumblebee202111.doubean.MainActivity
-          for n in {1..30}; do
+          for n in {1..45}; do
             adb logcat -d -s ShelfTest:I AndroidRuntime:E > "$RUNNER_TEMP/results"
             if grep -q 'ALL_OK' "$RUNNER_TEMP/results"; then cat "$RUNNER_TEMP/results"; exit 0; fi
             if grep -qE 'ok=false|FATAL EXCEPTION' "$RUNNER_TEMP/results"; then break; fi

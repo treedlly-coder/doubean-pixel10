@@ -25,17 +25,39 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
+private val CapsuleHeight = 52.dp
+private val CapsuleMargin = 6.dp
+
+// Reserve space only at the end of scrollable content. The viewport itself
+// extends through the gap on either side of the floating tabs.
 @Composable
-internal fun CompactNavigation(selected: Int, select: (Int) -> Unit) {
+internal fun capsuleClearance() = CapsuleHeight + CapsuleMargin * 2 +
+    WindowInsets.safeDrawing.exclude(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
+
+@Composable
+internal fun NavigationFrame(
+    selected: Int, searching: Boolean, select: (Int) -> Unit, content: @Composable ColumnScope.() -> Unit
+) {
+    Box(Modifier.fillMaxSize()
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+        .imePadding(), contentAlignment = Alignment.BottomCenter) {
+        Column(Modifier.fillMaxSize().then(if (searching) Modifier.navigationBarsPadding() else Modifier),
+            content = content)
+        if (!searching) CompactNavigation(selected, select)
+    }
+}
+
+@Composable
+private fun CompactNavigation(selected: Int, select: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val view = LocalView.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val slide = animateFloatAsState(selected.toFloat(), spring(.85f, 520f), label = "导航位置")
     BoxWithConstraints(Modifier.fillMaxWidth()
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-        .padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+        .padding(vertical = CapsuleMargin), contentAlignment = Alignment.Center) {
         Surface(
-            modifier = Modifier.width((maxWidth * .5f).coerceIn(156.dp, 272.dp)).height(52.dp),
+            modifier = Modifier.width((maxWidth * .5f).coerceIn(156.dp, 272.dp)).height(CapsuleHeight),
             shape = CircleShape, color = colors.surfaceContainerHigh, shadowElevation = 3.dp
         ) {
             Box(Modifier.padding(2.dp)) {

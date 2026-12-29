@@ -113,7 +113,7 @@ internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier
         if (busy && visible) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             key(section,status,start,refresh) {
-                ShelfReader(section,status,start,true,desktop,identityCheck={
+                ShelfReader(section,status,start,true,desktop,verificationInset=capsuleClearance(),identityCheck={
                     records = emptyList()
                     owner = ""
                     next = 0
@@ -163,7 +163,7 @@ internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier
             Text("已加载的记录中没有匹配项", Modifier.padding(vertical = 12.dp))
         key(section,status,terms) {
             LazyVerticalGrid(GridCells.Fixed(if (compact) 3 else 1), Modifier.fillMaxSize(),state=state.grid,
-                contentPadding = PaddingValues(vertical = 10.dp),
+                contentPadding = PaddingValues(top = 10.dp, bottom = capsuleClearance() + 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(matches,key = { it.title.page }) { record ->
                     val title = record.title

@@ -115,10 +115,8 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
     var checkType by remember { mutableStateOf(Section.BOOK) }
     LaunchedEffect(tab, library, selected, page, account) {
         if (tab != 1 || library != null || selected != null || page != null) {
-            if (verifyRecords) overview.requested = false
             verifyRecords = false
-        } else if (account == AccountState.ACTIVE && !overview.requested) {
-            overview.requested = true
+        } else if (account == AccountState.ACTIVE && !overview.requested && !verifyRecords) {
             checkType = Section.BOOK
             verifyRecords = true
         }
@@ -212,103 +210,99 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                 }
                             })
                     } else {
-                        Scaffold(bottomBar = {
-                            if (!searching) CompactNavigation(tab) { index ->
-                                focus.clearFocus()
-                                library = null
-                                tab = index
-                            }
-                        }) { padding ->
-                            Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
-                                val currentShelf = library
-                                if (tab == 1 && currentShelf != null) {
-                                    val recordKey = currentShelf to status
-                                    val personal = overview.personal.getOrPut(recordKey) { PersonalState() }
-                                    PersonalShelf(personal,cover,currentShelf, status, { status = it }, { library = null }, open,
-                                        { selected = it }, page == null && selected == null, identityCheck = {
-                                            recordState.clear()
-                                            sessionVerified = false
-                                            overview.clear()
-                                            overview.personal[recordKey] = personal
-                                        }) { result, issue ->
-                                        result?.let { overview.accept(currentShelf, it) }
-                                        recordResult(currentShelf,issue)
-                                        // Keep the completed reader even if anonymous data or a sign-in
-                                        // failure invalidated older sessions. Never restart it in a loop.
-                                        if (issue?.code == "login") personal.records.value = emptyList()
-                                        if (page == null && selected == null && recordKey == (library to status)) {
-                                            overview.personal[recordKey] = personal
-                                        }
+                        NavigationFrame(tab, searching, { index ->
+                            focus.clearFocus()
+                            library = null
+                            tab = index
+                        }) {
+                            val currentShelf = library
+                            if (tab == 1 && currentShelf != null) {
+                                val recordKey = currentShelf to status
+                                val personal = overview.personal.getOrPut(recordKey) { PersonalState() }
+                                PersonalShelf(personal,cover,currentShelf, status, { status = it }, { library = null }, open,
+                                    { selected = it }, page == null && selected == null, identityCheck = {
+                                        recordState.clear()
+                                        sessionVerified = false
+                                        overview.clear()
+                                        overview.personal[recordKey] = personal
+                                    }) { result, issue ->
+                                    result?.let { overview.accept(currentShelf, it) }
+                                    recordResult(currentShelf,issue)
+                                    // Keep the completed reader even if anonymous data or a sign-in
+                                    // failure invalidated older sessions. Never restart it in a loop.
+                                    if (issue?.code == "login") personal.records.value = emptyList()
+                                    if (page == null && selected == null && recordKey == (library to status)) {
+                                        overview.personal[recordKey] = personal
                                     }
-                                } else if (tab == 1) {
-                                    AccountPanel(account, sessionVerified, recordState, verifyRecords, open,
-                                        { type, code -> status = code; library = type }, overview,
-                                        { selected = it }, cover, dynamic, palette,
-                                        { overview.clear(); overview.requested = true; recordState.clear()
-                                            checkType = Section.BOOK; verifyRecords = true }) {
-                                        history.value.replace(emptyList())
-                                        updateAccount(AccountState.SIGNED_OUT)
+                                }
+                            } else if (tab == 1) {
+                                AccountPanel(account, sessionVerified, recordState, verifyRecords, open,
+                                    { type, code -> status = code; library = type }, overview,
+                                    { selected = it }, cover, dynamic, palette,
+                                    { overview.clear(); recordState.clear()
+                                        checkType = Section.BOOK; verifyRecords = true }) {
+                                    history.value.replace(emptyList())
+                                    updateAccount(AccountState.SIGNED_OUT)
+                                }
+                            } else {
+                                androidx.compose.animation.AnimatedVisibility(visible=searching || !hideBar,
+                                    enter=androidx.compose.animation.expandVertically(expandFrom=Alignment.Top)+fadeIn(),
+                                    exit=androidx.compose.animation.shrinkVertically(shrinkTowards=Alignment.Top)+fadeOut()) {
+                                FindBar(searching, terms, { terms = it }, focusOnEntry, { focusOnEntry = false },
+                                    { if (searching) exitSearch() else { searching = true; focusOnEntry = true } },
+                                    { history.value.store(terms) },{ landing.editing=true })
+                                }
+                                if (!searching && landing.editing) FilterSheet(landing.kind,
+                                    if (landing.mode==Mode.EXPLORE) landing.options else Facets(),
+                                    { landing.editing=false }) { landing.editing=false;landing.begin(it) }
+                                if (!searching) LaunchedEffect(sections) {
+                                    sections.scrollToPage(section.ordinal)
+                                    snapshotFlow { sections.currentPage }.collect { section = Section.entries[it] }
+                                }
+                                if (!searching) Segments(Section.entries.map { it.title }, sections.currentPage,
+                                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { i ->
+                                    if (section.ordinal != i) {
+                                        view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
+                                        scope.launch { sections.animateScrollToPage(i) }
                                     }
-                                } else {
-                                    androidx.compose.animation.AnimatedVisibility(visible=searching || !hideBar,
-                                        enter=androidx.compose.animation.expandVertically(expandFrom=Alignment.Top)+fadeIn(),
-                                        exit=androidx.compose.animation.shrinkVertically(shrinkTowards=Alignment.Top)+fadeOut()) {
-                                    FindBar(searching, terms, { terms = it }, focusOnEntry, { focusOnEntry = false },
-                                        { if (searching) exitSearch() else { searching = true; focusOnEntry = true } },
-                                        { history.value.store(terms) },{ landing.editing=true })
-                                    }
-                                    if (!searching && landing.editing) FilterSheet(landing.kind,
-                                        if (landing.mode==Mode.EXPLORE) landing.options else Facets(),
-                                        { landing.editing=false }) { landing.editing=false;landing.begin(it) }
-                                    if (!searching) LaunchedEffect(sections) {
-                                        sections.scrollToPage(section.ordinal)
-                                        snapshotFlow { sections.currentPage }.collect { section = Section.entries[it] }
-                                    }
-                                    if (!searching) Segments(Section.entries.map { it.title }, sections.currentPage,
-                                        Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { i ->
-                                        if (section.ordinal != i) {
-                                            view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
-                                            scope.launch { sections.animateScrollToPage(i) }
-                                        }
-                                    }
-                                    val pick: (Title) -> Unit = { row ->
-                                        if (searching) history.value.store(terms)
+                                }
+                                val pick: (Title) -> Unit = { row ->
+                                    if (searching) history.value.store(terms)
+                                    focus.clearFocus()
+                                    selected = row
+                                }
+                                if (searching) {
+                                    if (session == null) HistoryList(history.value) {
+                                        terms = it
                                         focus.clearFocus()
-                                        selected = row
-                                    }
-                                    if (searching) {
-                                        if (session == null) HistoryList(history.value) {
-                                            terms = it
-                                            focus.clearFocus()
-                                            history.value.store(it)
-                                        } else SearchResults(session,pick,overview,cover,
-                                            account==AccountState.ACTIVE,open,{updateAccount(AccountState.ACTIVE)},
-                                            { item,mark -> overview.saved(item,mark);recordState.clear() },
-                                            { label,target -> searchFilter=target;terms=label;history.value.store(label) }
-                                        ) { searchFilter = it }
-                                    } else HorizontalPager(sections, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { index ->
-                                        val type = Section.entries[index]
-                                        val channels = remember(type) { type.channels }
-                                        val lane = lanes[index].intValue
-                                        Column {
-                                            val discovery=model.discovery[index]
-                                            val changeLane:(Int)->Unit = { n ->
-                                                if (n != lane) {
-                                                    grids[index].requestScrollToItem(0)
-                                                    lanes[index].intValue=n
-                                                }
+                                        history.value.store(it)
+                                    } else SearchResults(session,pick,overview,cover,
+                                        account==AccountState.ACTIVE,open,{updateAccount(AccountState.ACTIVE)},
+                                        { item,mark -> overview.saved(item,mark);recordState.clear() },
+                                        { label,target -> searchFilter=target;terms=label;history.value.store(label) }
+                                    ) { searchFilter = it }
+                                } else HorizontalPager(sections, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { index ->
+                                    val type = Section.entries[index]
+                                    val channels = remember(type) { type.channels }
+                                    val lane = lanes[index].intValue
+                                    Column {
+                                        val discovery=model.discovery[index]
+                                        val changeLane:(Int)->Unit = { n ->
+                                            if (n != lane) {
+                                                grids[index].requestScrollToItem(0)
+                                                lanes[index].intValue=n
                                             }
-                                            if (discovery.mode!=Mode.HOME) DiscoveryBar(discovery,channels,lane,changeLane)
-                                            when (discovery.mode) {
-                                                Mode.HOME -> Browse(ListKey(type,lane), grids[index], cache, model.offsets, open, pick, cover, overview,
-                                                    if (lane == 0) slides[index] else null,discovery,changeLane,page==null && selected==null && !sections.isScrollInProgress && sections.settledPage==index)
-                                                Mode.EXPLORE -> ExploreGrid(discovery,overview,pick,cover)
-                                                Mode.YEAR -> YearBoard(discovery,model.boards,pick) { title ->
-                                                    searchFilter=index+1
-                                                    searching=true
-                                                    focusOnEntry=false
-                                                    terms=title
-                                                }
+                                        }
+                                        if (discovery.mode!=Mode.HOME) DiscoveryBar(discovery,channels,lane,changeLane)
+                                        when (discovery.mode) {
+                                            Mode.HOME -> Browse(ListKey(type,lane), grids[index], cache, model.offsets, open, pick, cover, overview,
+                                                if (lane == 0) slides[index] else null,discovery,changeLane,page==null && selected==null && !sections.isScrollInProgress && sections.settledPage==index)
+                                            Mode.EXPLORE -> ExploreGrid(discovery,overview,pick,cover)
+                                            Mode.YEAR -> YearBoard(discovery,model.boards,pick) { title ->
+                                                searchFilter=index+1
+                                                searching=true
+                                                focusOnEntry=false
+                                                terms=title
                                             }
                                         }
                                     }
@@ -321,13 +315,26 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
         }
         if (verifyRecords && page == null && selected == null && tab == 1 && library == null) {
             val checking = checkType
-            key(checking) {
+            // Let the first tab frame draw and avoid creating a WebView on a quick round trip.
+            var ready by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                delay(180)
+                ready = true
+            }
+            if (ready) key(checking) {
                 ShelfReader(checking, "collect", 0, false, summary = true) { result, issue ->
+                    if (!verifyRecords || checking != checkType || tab != 1 ||
+                        page != null || selected != null || library != null) return@ShelfReader
                     result?.let { overview.accept(checking,it) }
                     recordResult(checking,issue)
                     if (checking == Section.BOOK && issue == null) {
                         checkType = Section.MOVIE
-                    } else verifyRecords = false
+                    } else {
+                        // Only a completed attempt is remembered. A cancelled reader can
+                        // be restarted when the user returns or the activity is recreated.
+                        overview.requested = true
+                        verifyRecords = false
+                    }
                 }
             }
         }
@@ -336,7 +343,6 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                 AccountPage(showing, { state ->
                     updateAccount(state)
                     if (showing.verify && state == AccountState.ACTIVE && tab == 1 && library == null) {
-                        overview.requested = true
                         checkType = Section.BOOK
                         verifyRecords = true
                     }
@@ -433,7 +439,7 @@ private fun Browse(
     PullToRefreshBox(isRefreshing = feed.loading && refresh > 0, onRefresh = { if (!feed.loading && !paging) reload() },
         modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(columns = GridCells.Fixed(3), state = grid,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = capsuleClearance() + 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Keep the first grid key stable while the network request completes. Inserting
             // a new key above the visible heading makes LazyGrid scroll past the banner.
@@ -500,7 +506,8 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
     val colors = MaterialTheme.colorScheme
     val login = { open(Page("登录豆瓣", WebPolicy.LOGIN, true)) }
     val check = { open(Page("检查账号", WebPolicy.HOME, true)) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = capsuleClearance() + 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("我的", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)

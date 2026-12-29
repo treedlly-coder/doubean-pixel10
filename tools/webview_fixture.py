@@ -36,6 +36,15 @@ class MainActivity : ComponentActivity() {
 
                     } else case = 12
                 }
+            } else if (case == 11) {
+                ShelfReader(Section.BOOK,"collect",0,false,summary=true) { records, error ->
+                    val ok = records?.rows?.singleOrNull()?.title?.title == "Summary" &&
+                        records.counts == mapOf("wish" to 0,"do" to 0,"collect" to 1) &&
+                        Fixture.summaryPages == 3 && Fixture.posts == 0 && error == null
+                    android.util.Log.i("ShelfTest","silent summary ok=$ok reads="+Fixture.summaryPages+" issue="+error?.code)
+                    if (ok) android.util.Log.i("ShelfTest","ALL_OK")
+                    case = 12
+                }
             } else if (case in 3..10) {
                 val activity = this@MainActivity
                 LaunchedEffect(case) {
@@ -69,7 +78,7 @@ class MainActivity : ComponentActivity() {
                         if (ok) {
                             case++
                             Fixture.scenario = case
-                            if (case == 11) android.util.Log.i("ShelfTest","ALL_OK")
+                            if (case == 11) Fixture.posts = 0
                         }
                     } catch (e:SessionProblem) {
                         android.util.Log.i("ShelfTest","rating=$case ok=false issue=${e.code}")
@@ -102,6 +111,7 @@ internal object Fixture {
     @Volatile var scenario = 0
     var promptSeen = false
     @Volatile var posts = 0
+    @Volatile var summaryPages = 0
     @Volatile var reads = 0
     @Volatile var homes = 0
     fun response(req: WebResourceRequest): WebResourceResponse {
@@ -113,6 +123,15 @@ internal object Fixture {
         }
         val text = when {
             status == 403 -> "Access denied"
+            scenario == 11 && path == "/mine/" ->
+                "<div class='user-info'><a href='/people/123/'>Profile</a></div>"
+            scenario == 11 && path == "/rexxar/api/v2/user/123/interests" -> {
+                check(req.method=="GET" && req.url.getQueryParameter("count")=="3")
+                summaryPages++
+                if (req.url.getQueryParameter("status")=="done")
+                    \"\"\"{"total":1,"start":0,"interests":[{"status":"done","subject":{"id":"88","title":"Summary","type":"book"}}]}\"\"\"
+                else \"\"\"{"total":0,"start":0,"interests":[]}\"\"\"
+            }
             scenario == 4 && path == "/subject/987/" ->
                 "<html><body><script>document.cookie='ck=fixture; Path=/; Secure; SameSite=Lax'</script>Fixture</body></html>"
             scenario in 5..7 && path == "/subject/987/" -> {

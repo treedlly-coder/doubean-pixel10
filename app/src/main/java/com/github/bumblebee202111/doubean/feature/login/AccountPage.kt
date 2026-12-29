@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
@@ -345,6 +346,13 @@ private suspend fun runAccountScript(
     return extract()
 }
 
+private fun releaseReader(view: WebView) {
+    view.webViewClient = WebViewClient()
+    view.webChromeClient = null
+    view.stopLoading()
+    view.destroy()
+}
+
 // Both automatic checks and user-opened shelves use the same WebView configuration.
 // A challenge stays in this view while the user completes it. Never submit a rating here.
 private data class Loaded(val url: String, val status: Int = 200, val generation: Int = 0)
@@ -353,7 +361,7 @@ private data class Loaded(val url: String, val status: Int = 200, val generation
 @Composable
 internal fun ShelfReader(
     section: Section, status: String, start: Int, interactive: Boolean, desktopFirst: Boolean = false, summary: Boolean = false,
-    identityCheck: () -> Unit = {}, result: (RecordPage?, SessionProblem?) -> Unit
+    verificationInset: Dp = 0.dp, identityCheck: () -> Unit = {}, result: (RecordPage?, SessionProblem?) -> Unit
 ) {
     val context = LocalContext.current
     val resetIdentity by rememberUpdatedState(identityCheck)
@@ -383,33 +391,36 @@ internal fun ShelfReader(
             webChromeClient = WebChromeClient()
         }
     }
-    // The view stays attached while switching between the native progress state and the verification page.
-    Column(if (prompt != null) Modifier.fillMaxSize().imePadding() else Modifier.fillMaxWidth().height(1.dp)) {
-        prompt?.let { issue ->
-            Text(issue.hint, style = MaterialTheme.typography.bodyMedium)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(domain, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
-                if (issue.code == "login" && !desktopFirst && target == "https://m.douban.com/mine/") {
+    if (!interactive) {
+        // This read has no UI. Never attach a transparent AndroidView on top of
+        // the root Surface: minimum constraints can turn it into a full-screen touch target.
+        DisposableEffect(browser) {
+            onDispose { releaseReader(browser) }
+        }
+    } else {
+        // Keep the same page alive if a user-opened list needs verification.
+        Column(if (prompt != null) Modifier.fillMaxSize().imePadding().padding(bottom = verificationInset) else Modifier.fillMaxWidth().height(1.dp)) {
+            prompt?.let { issue ->
+                Text(issue.hint, style = MaterialTheme.typography.bodyMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(domain, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+                    if (issue.code == "login" && !desktopFirst && target == "https://m.douban.com/mine/") {
+                        TextButton(enabled = !pending, onClick = {
+                            pending = true
+                            target = "https://${section.site}.douban.com/mine/"
+                            browser.loadUrl(target)
+                        }) { Text(if (section.site == "movie") "电影站" else "读书站") }
+                    }
                     TextButton(enabled = !pending, onClick = {
                         pending = true
-                        target = "https://${section.site}.douban.com/mine/"
                         browser.loadUrl(target)
-                    }) { Text(if (section.site == "movie") "电影站" else "读书站") }
+                    }) { Text("继续读取") }
                 }
-                TextButton(enabled = !pending, onClick = {
-                    pending = true
-                    browser.loadUrl(target)
-                }) { Text("继续读取") }
             }
+            AndroidView(factory = { browser },modifier = Modifier.fillMaxWidth().weight(1f)
+                .graphicsLayer { alpha = if (prompt == null) 0f else 1f },
+                onRelease = { releaseReader(it) })
         }
-        AndroidView(factory = { browser },modifier = Modifier.fillMaxWidth().weight(1f)
-            .graphicsLayer { alpha = if (prompt == null) 0f else 1f },
-            onRelease = {
-                it.webViewClient = WebViewClient()
-                it.webChromeClient = null
-                it.stopLoading()
-                it.destroy()
-            })
     }
     LaunchedEffect(browser) {
         var generation = 0
@@ -473,7 +484,7 @@ internal fun ShelfReader(
             prompt = problem
             pending = false
         }
-        try {
+        suspend fun readRecords(): RecordPage {
             navigate(target)
             var processed = -1
             while (true) {
@@ -554,9 +565,15 @@ internal fun ShelfReader(
                 val bound = if (stage == "records") records.copy(
                     owner = AccountData.desktopOwner(site,route,status,start)
                 ) else records
-                respond(bound,null)
-                break
+                return bound
             }
+        }
+        try {
+            // Per-navigation timeouts alone can restart after a redirect. Bound the
+            // silent check as a whole, without cutting short a user verification.
+            val records = if (interactive) readRecords()
+                else withTimeoutOrNull(25_000L) { readRecords() } ?: throw SessionProblem("timeout")
+            respond(records, null)
         } catch (cancel: CancellationException) { throw cancel }
           catch (e: SessionProblem) { respond(null,e) }
           catch (_: Exception) { respond(null,SessionProblem("parse")) }
