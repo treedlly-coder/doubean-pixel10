@@ -116,13 +116,15 @@ internal fun DetailSwitch(pager:PagerState,choose:(Int)->Unit) {
 }
 
 @Composable
-internal fun CompanionSheet(item:Title,info:Details,versions:Boolean,close:()->Unit,pick:(Title)->Unit) {
+internal fun CompanionSheet(item:Title,info:Details,versions:Boolean,stop:String?,limit:(String)->Unit,
+                            close:()->Unit,pick:(Title)->Unit) {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
     var official by remember { mutableStateOf(false) }
     var matches by remember { mutableStateOf(emptyList<Title>()) }
-    LaunchedEffect(item,versions,retry) {
+    LaunchedEffect(item,versions,retry,stop) {
+        if (stop!=null) { loading=false; return@LaunchedEffect }
         loading=true
         error=null
         try {
@@ -130,7 +132,9 @@ internal fun CompanionSheet(item:Title,info:Details,versions:Boolean,close:()->U
             official=result.first
             matches=result.second
         } catch (cancel:CancellationException) { throw cancel }
-          catch (e:Exception) { error=e.readMessage() }
+          catch (e:Exception) {
+              if (e.accessLimited()) limit(e.readMessage()) else error=e.readMessage()
+          }
         finally { loading=false }
     }
     ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
@@ -141,6 +145,7 @@ internal fun CompanionSheet(item:Title,info:Details,versions:Boolean,close:()->U
                 Text(if (versions) "其他版本" else Companions.creator(item,info)+"的作品",
                     style=MaterialTheme.typography.headlineSmall)
                 Text(when {
+                    stop!=null -> "仅显示已获取的资料"
                     loading -> "正在查找…"
                     error!=null && versions && Companions.creator(item,info).isBlank() ->
                         "版本页读取失败，缺少作者信息，无法搜索候选版本"
@@ -160,7 +165,8 @@ internal fun CompanionSheet(item:Title,info:Details,versions:Boolean,close:()->U
                     }
                 }
             }
-            if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            if (stop!=null) item { Text(stop,color=MaterialTheme.colorScheme.error) }
+            else if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             else if (error!=null) item { TextButton(onClick={retry++}) { Text(error.orEmpty()+" · 重试") } }
             else if (matches.isEmpty()) item { Text("当前未找到可核对的条目",Modifier.padding(vertical=14.dp)) }
             items(matches,key={it.page}) { row ->

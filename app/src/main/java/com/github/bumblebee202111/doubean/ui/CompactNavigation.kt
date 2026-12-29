@@ -15,6 +15,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -30,11 +31,11 @@ internal fun CompactNavigation(selected: Int, select: (Int) -> Unit) {
     val view = LocalView.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val slide = animateFloatAsState(selected.toFloat(), spring(.85f, 520f), label = "导航位置")
-    Box(Modifier.fillMaxWidth()
+    BoxWithConstraints(Modifier.fillMaxWidth()
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
         .padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
         Surface(
-            modifier = Modifier.fillMaxWidth(.5f).height(52.dp),
+            modifier = Modifier.width((maxWidth * .5f).coerceIn(156.dp, 272.dp)).height(52.dp),
             shape = CircleShape, color = colors.surfaceContainerHigh, shadowElevation = 3.dp
         ) {
             Box(Modifier.padding(2.dp)) {
@@ -51,7 +52,7 @@ internal fun CompactNavigation(selected: Int, select: (Int) -> Unit) {
                         val scale = animateFloatAsState(if (active) 1.08f else .96f,
                             spring(.65f, 530f), label = "导航回弹")
                         val label = if (i == 0) "发现" else "我的"
-                        Box(Modifier.weight(1f).fillMaxHeight()
+                        Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
                             .semantics { contentDescription = label }
                             .selectable(active, role = Role.Tab) {
                             if (!active) {

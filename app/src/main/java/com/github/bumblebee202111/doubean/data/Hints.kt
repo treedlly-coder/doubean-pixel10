@@ -12,7 +12,7 @@ internal data class Hint(val label:String,val alias:String,val person:Boolean,va
 }
 
 internal object Hints {
-    private val punctuation=Regex("[\\s·•:：.\\-—_]+")
+    private val punctuation=Regex("[\\s·•‧・∙⋅:：.\\-—_]+")
     internal fun normalized(s:String)=SubjectSearch.normalize(s).lowercase().replace(punctuation,"")
     fun parse(book:Boolean,body:String):List<Hint> {
         if (body.trimStart().startsWith("{")) org.json.JSONObject(body).checkCatalogAccess()

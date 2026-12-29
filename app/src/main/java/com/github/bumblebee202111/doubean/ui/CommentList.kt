@@ -166,7 +166,13 @@ internal fun rememberCommentList(
                         if (distance * consumed.y < 0) distance = 0f
                         distance += consumed.y
                         if (kotlin.math.abs(distance) >= threshold) {
-                            hidden = distance < 0
+                            // If hiding the controls makes the entire list fit they immediately
+                            // pop back. Keep them up for a list with only a few dp of overflow.
+                            val layout = position.layoutInfo
+                            val beyond = (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) < layout.totalItemsCount - 2
+                            val enough = beyond || position.firstVisibleItemIndex > 0 ||
+                                position.firstVisibleItemScrollOffset > threshold * 10
+                            hidden = distance < 0 && (hidden || enough)
                             distance = 0f
                         }
                         return Offset.Zero

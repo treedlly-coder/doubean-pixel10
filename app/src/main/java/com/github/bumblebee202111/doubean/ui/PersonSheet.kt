@@ -18,31 +18,33 @@ import com.github.bumblebee202111.doubean.data.*
 import kotlinx.coroutines.CancellationException
 
 @Composable
-internal fun PersonSheet(who:PersonRef,close:()->Unit,pick:(Title)->Unit) = key(who) {
+internal fun PersonSheet(who:PersonRef,stop:String?,limit:(String)->Unit,close:()->Unit,pick:(Title)->Unit) = key(who) {
     var profile by remember { mutableStateOf<Biography?>(null) }
     var feed by remember { mutableStateOf(SearchFeed()) }
     var busy by remember { mutableStateOf(true) }
-    var limited by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     var request by remember { mutableIntStateOf(0) }
     var expanded by remember { mutableStateOf(false) }
     var order by remember { mutableIntStateOf(0) }
     var candidates by remember { mutableStateOf(false) }
     val position=rememberLazyListState()
-    LaunchedEffect(request) {
+    LaunchedEffect(request,stop) {
+        if (stop!=null) { busy=false; return@LaunchedEffect }
         busy=true
         problem=null
         try {
             if (profile==null) profile=try { People.biography(who) }
             catch (e:CancellationException) { throw e }
             catch (e:Exception) {
-                if (e is SiteCheck || e is CatalogHttp && e.status in listOf(403,429)) throw e
+                if (e.accessLimited()) throw e
                 Biography()
             }
             val offset=feed.next ?: return@LaunchedEffect
             feed=feed.append(SubjectSearch.page(who.book,who.name,offset))
         } catch (e:CancellationException) { throw e }
-          catch (e:Exception) { problem=e.readMessage(); limited=e.accessLimited() }
+          catch (e:Exception) {
+              if (e.accessLimited()) limit(e.readMessage()) else problem=e.readMessage()
+          }
         finally { busy=false }
     }
     val bio=profile
@@ -67,7 +69,7 @@ internal fun PersonSheet(who:PersonRef,close:()->Unit,pick:(Title)->Unit) = key(
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                     Box(Modifier.size(78.dp).clip(CircleShape).background(colors.secondaryContainer),contentAlignment=Alignment.Center) {
                         Text(who.name.take(1),style=MaterialTheme.typography.headlineMedium,color=colors.onSecondaryContainer)
-                        if (photo!=null) AsyncImage(photo,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+                        if (stop==null && photo!=null) AsyncImage(photo,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
                     }
                     Column(Modifier.weight(1f)) {
                         Text(who.role,color=colors.primary,style=MaterialTheme.typography.labelLarge)
@@ -89,6 +91,7 @@ internal fun PersonSheet(who:PersonRef,close:()->Unit,pick:(Title)->Unit) = key(
                     }
                 }
             }
+            if (stop!=null) item("restriction") { Text(stop,color=colors.error) }
             item("works") {
                 Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
                     Text("相关作品",style=MaterialTheme.typography.titleLarge)
@@ -106,10 +109,9 @@ internal fun PersonSheet(who:PersonRef,close:()->Unit,pick:(Title)->Unit) = key(
                 }
                 if (candidates) items(others,key={ it.page }) { PersonWork(it,pick) }
             }
-            item("tail") {
+            if (stop==null) item("tail") {
                 when {
                     busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    limited -> Text(problem.orEmpty(), color=colors.error)
                     problem!=null -> TextButton(onClick={request++}) { Text(problem.orEmpty()+" · 重试") }
                     feed.next!=null -> FilledTonalButton(onClick={request++}) { Text("继续查找作品") }
                     feed.rows.isEmpty() -> Text("暂无可显示的作品")

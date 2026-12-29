@@ -59,6 +59,12 @@ class Version30Test {
         assertFalse(Companions.creditMatch(book,listOf("Lee"),"作者"))
     }
 
+    @Test fun aliasSeparatorsUseTheSameRanking() {
+        for (middle in "·•‧・∙⋅") {
+            assertEquals(Hints.normalized("李·安"), Hints.normalized("李"+middle+"安"))
+        }
+    }
+
     @Test fun preserveYearAfterTransliteration() {
         val typed=SubjectSearch.normalize("三體（2023）")
         val effective=Hints.effective(typed,"三体")

@@ -44,7 +44,7 @@ internal object Glyph {
     val Share by symbol("Share", "M6 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0 -5M18 2.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0 -5M18 16.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0 -5M8.2 10.7l7.6 -4.4M8.2 13.3l7.6 4.4")
     val Lock by symbol("Lock", "M6 10H18Q20 10 20 12V19Q20 21 18 21H6Q4 21 4 19V12Q4 10 6 10ZM8 10V7a4 4 0 0 1 8 0v3M12 15v2")
     val Info by symbol("Info", circle + "M12 11v5.7M12 7.4v.2")
-    val Verified by symbol("Verified", "M12 2l3 2 3.7.3L20 8l2 4 -2 4 -1.3 3.7L15 20l-3 2 -3 -2 -3.7 -.3L4 16l-2 -4 2 -4 1.3 -3.7L9 4ZM7.8 12l2.8 2.8 5.6 -5.6")
+    val Verified by symbol("Verified", "M12 2l3 2 3.7 .3L20 8l2 4 -2 4 -1.3 3.7L15 20l-3 2 -3 -2 -3.7 -.3L4 16l-2 -4 2 -4 1.3 -3.7L9 4ZM7.8 12l2.8 2.8 5.6 -5.6")
     val Settings by symbol("Settings", "M10 2h4l.7 2.7 2 .9 2.5 -1.1 2.1 3.6 -2 2.1v3.6l2 2.1 -2.1 3.6 -2.5 -1.1 -2 .9L14 22h-4l-.7 -2.7 -2 -.9 -2.5 1.1 -2.1 -3.6 2 -2.1v-3.6l-2 -2.1 2.1 -3.6 2.5 1.1 2 -.9ZM12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0 -7")
     val EmojiEvents by symbol("Award", "M6 3H18V9a6 6 0 0 1 -12 0ZM6 5H2v2q0 5 5 5M18 5h4v2q0 5 -5 5M12 15v5M8 21h8")
     val Movie by symbol("Movie", "M3 4h18v14q0 2 -2 2H5q-2 0 -2 -2ZM3 9h18M6 4l3 5m3 -5l3 5m3 -5l3 5")

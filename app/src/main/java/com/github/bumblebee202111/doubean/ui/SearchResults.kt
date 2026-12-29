@@ -138,7 +138,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
         sheet=false
     }
     person?.let { who ->
-        PersonSheet(who,{person=null}) { row -> person=null; pick(row) }
+        PersonSheet(who,restriction,{restriction=it},{person=null}) { row -> person=null; pick(row) }
     }
     quick?.let { item ->
         QuickMark(item,active,overview,{quick=null},open,verified,{ saved(item,it) })

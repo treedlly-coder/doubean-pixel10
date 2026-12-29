@@ -101,8 +101,13 @@ internal fun DetailsScreen(
         problem = null
         try {
             val detail = DetailsSource.load(subject) { result = it }
-            if (details.size >= 12 && subject.page !in details) details.remove(details.keys.first())
-            details[subject.page] = detail
+            if (detail.mobileRestricted) {
+                // A partial success is visible on this screen only. Reopening can try again.
+                details.remove(subject.page)
+            } else {
+                if (details.size >= 12 && subject.page !in details) details.remove(details.keys.first())
+                details[subject.page] = detail
+            }
             result = detail
             finished = true
         } catch (cancel: CancellationException) {
@@ -127,12 +132,13 @@ internal fun DetailsScreen(
         derivedStateOf { list.firstVisibleItemIndex>0 || list.firstVisibleItemScrollOffset>collapseAt }
     }
     val current=result
+    val paused = restriction ?: if (current?.mobileRestricted==true) "豆瓣暂时限制了访问，已暂停加载" else null
     val publicScore = current?.score?.takeIf { it.isNotBlank() } ?: subject.score
     val compactScore = remember(publicScore) {
         publicScore.toDoubleOrNull()?.takeIf { it > 0 && it <= 10 }?.let { "★ %.1f".format(java.util.Locale.ROOT,it) }
     }
-    if (visible) person?.let { PersonSheet(it,{person=null}) { row -> person=null;related(row) } }
-    if (sheet!=null && current!=null && visible) CompanionSheet(subject,current,sheet==true,{sheet=null},related)
+    if (visible) person?.let { PersonSheet(it,paused,{restriction=it},{person=null}) { row -> person=null;related(row) } }
+    if (sheet!=null && current!=null && visible) CompanionSheet(subject,current,sheet==true,paused,{restriction=it},{sheet=null},related)
     fun tab(index:Int) {
         if (index!=pager.targetPage) {
             view.performHapticFeedback(HapticFeedbackConstants.SEGMENT_TICK)
@@ -220,7 +226,10 @@ internal fun DetailsScreen(
                                 DetailSlot.Mark -> item(key=slot) { Box(Modifier.padding(horizontal=16.dp)) { rating() } }
                             }
                             val data = result
-                            if (data != null && data.retryAfter > 0L && restriction==null) panel(key="retryDetails") {
+                            if (data != null && paused!=null) panel(key="pausedDetails") {
+                                Text(paused,color=colors.error,style=MaterialTheme.typography.bodyMedium)
+                            }
+                            if (data != null && data.retryAfter > 0L && paused==null) panel(key="retryDetails") {
                                 var ready by remember(data.retryAfter) { mutableStateOf(false) }
                                 LaunchedEffect(data.retryAfter) {
                                     kotlinx.coroutines.delay((data.retryAfter-android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0))
@@ -314,8 +323,8 @@ internal fun DetailsScreen(
                                 if (facts.isNotEmpty()) panel(key="facts") {
                                     ExtraText(if (book) "出版信息" else "详细资料",facts.joinToString("\n"))
                                 }
-                                if (finished && !data.mobileRestricted && restriction == null) panel(key = "more") {
-                                    RelatedTitles(subject, data, details, visible, related)
+                                if (finished && paused == null) panel(key = "more") {
+                                    RelatedTitles(subject, data, details, visible, {restriction=it}, related)
                                 }
                             }
                         }
@@ -400,7 +409,7 @@ private fun LazyListScope.panel(key:String?=null,content:@Composable ()->Unit) {
 }
 
 @Composable
-private fun RelatedTitles(subject: Title, data: Details, cache: MutableMap<String,Details>, visible:Boolean, select: (Title) -> Unit) {
+private fun RelatedTitles(subject: Title, data: Details, cache: MutableMap<String,Details>, visible:Boolean, limit:(String)->Unit, select: (Title) -> Unit) {
     var rows by remember(subject) { mutableStateOf(data.related) }
     LaunchedEffect(subject, data, visible) {
         if (!visible) return@LaunchedEffect
@@ -410,7 +419,7 @@ private fun RelatedTitles(subject: Title, data: Details, cache: MutableMap<Strin
             rows = Catalog.related(subject)
             cache[subject.page]?.let { cache[subject.page] = it.copy(related = rows) }
         } catch (cancel: CancellationException) { throw cancel }
-          catch (_: Exception) { /* Optional recommendations should never block the main page. */ }
+          catch (e: Exception) { if (e.accessLimited()) limit(e.readMessage()) }
     }
     if (rows.isEmpty()) return
     Column {

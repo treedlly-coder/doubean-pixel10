@@ -1,5 +1,5 @@
 """In a disposable checkout only, put known data behind the real Compose interface."""
-import os
+import os, re
 from pathlib import Path
 assert os.environ.get('DOUBEAN_UI_FIXTURE') == '1'
 base = Path('app/src/main/java/com/github/bumblebee202111/doubean')
@@ -8,6 +8,18 @@ def patch(path, needle, body):
     text = path.read_text()
     assert text.count(needle) == 1, needle
     path.write_text(text.replace(needle, body))
+
+# Force every lazy path through the same Compose parser used in the app, including
+# account-state symbols that may not otherwise be visible in a particular fixture.
+vectors = re.findall(r"val (\w+) by symbol", (base/'ui/Glyph.kt').read_text())
+assert len(vectors)==27
+activity = "        super.onCreate(savedInstanceState)"
+names = ",".join("com.github.bumblebee202111.doubean.ui.Glyph."+name for name in vectors)
+patch(base/'MainActivity.kt',activity,activity+"""
+        val vectors = listOf("""+names+""")
+        check(vectors.all { it.viewportWidth==24f && it.viewportHeight==24f })
+        android.util.Log.i("FixtureVectors","parsed="+vectors.size)
+""")
 
 patch(Path('app/build.gradle.kts'), 'listOf("arm64-v8a")', 'listOf("x86_64")')
 patch(Path('app/src/main/AndroidManifest.xml'), '<uses-permission android:name="android.permission.INTERNET" />', '')
@@ -54,7 +66,8 @@ patch(base/'feature/login/AccountPage.kt','    val respond by rememberUpdatedSta
 patch(base/'ui/Shelf.kt','prefs.getBoolean("verified", false)','true')
 
 patch(base/'data/SubjectSearch.kt','internal object SubjectSearch {','internal object SubjectSearch {\n    private val failNext = java.util.concurrent.atomic.AtomicBoolean(true)')
-patch(base/'data/SubjectSearch.kt','        val raw = if (query.any', '''        if (!books && start > 0 && failNext.getAndSet(false)) throw java.net.SocketTimeoutException()
+patch(base/'data/SubjectSearch.kt','        val raw = if (query.any', '''        if (query=="李明") android.util.Log.i("FixtureBlocked","works")
+        if (!books && start > 0 && failNext.getAndSet(false)) throw java.net.SocketTimeoutException()
         val section = if (books) Section.BOOK else Section.TV
         val rows = Catalog.samples(section)
         val items = org.json.JSONArray()
@@ -82,7 +95,8 @@ patch(base/'data/Hints.kt','        val host=if (book) "book" else "movie"\n    
         val host=if (book) "book" else "movie"
         val base=''')
 
-patch(base/'data/Companions.kt','        val work=details.work','''        if (item.id.isNotBlank()) return@withContext false to listOf(item.copy(id="44",title="候选测试版本"))
+patch(base/'data/Companions.kt','        val work=details.work','''        if (item.id=="2") android.util.Log.i("FixtureBlocked","editions")
+        if (item.id.isNotBlank()) return@withContext false to listOf(item.copy(id="44",title="候选测试版本"))
         val work=details.work''')
 
 patch(base/'data/Details.kt','internal object DetailsSource {','''internal object DetailsSource {
@@ -95,7 +109,8 @@ patch(base/'data/Details.kt','        if (item.section==Section.BOOK || !item.id
         if (item.id.isNotBlank()) return@withContext null
         if (item.section==Section.BOOK || !item.id.matches''')
 
-patch(base/"data/People.kt","        val hint=who.hint","""        if (who.name.isNotBlank()) return@withContext Biography(bio="模拟人物简介")
+patch(base/"data/People.kt","        val hint=who.hint","""        if (who.name=="李明") android.util.Log.i("FixtureBlocked","biography")
+        if (who.name.isNotBlank()) return@withContext Biography(bio="模拟人物简介")
         val hint=who.hint""")
 patch(base/"data/Details.kt","        require(review.id.matches","""        if (review.id=="123") return@withContext listOf("第一段公开长评","第二段测试正文")
         require(review.id.matches""")
