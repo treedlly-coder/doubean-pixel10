@@ -75,13 +75,14 @@ jobs:
           kill -0 "$!" || { tail -35 "$RUNNER_TEMP/emu.log"; exit 1; }
           timeout 120 adb wait-for-device || { tail -30 "$RUNNER_TEMP/emu.log"; exit 1; }
           timeout 150 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
-          sleep 8
+          sleep 18
           sdk=$(adb shell getprop ro.build.version.sdk | tr -d "\r")
           test "$sdk" = "$TARGET_API"
           echo "PASS running API $sdk"
           adb shell wm size 810x1800
           adb shell wm density 315
           adb shell input keyevent 82
+          adb shell wm dismiss-keyguard
           adb shell svc wifi disable
           adb shell svc data disable
           adb shell getprop ro.product.cpu.abilist
@@ -96,17 +97,27 @@ jobs:
               x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
               return (y+b)//2
           def find(label):
-              for _ in range(7):
+              root=ET.Element("hierarchy")
+              for _ in range(14):
                   time.sleep(.7)
                   path='/data/local/tmp/ui.xml'
                   adb('shell','rm','-f',path)
                   adb('shell','uiautomator','dump',path)
                   try: root=ET.fromstring(adb('exec-out','cat',path))
                   except ET.ParseError: continue
+                  # Ignore only a diagnosed cold boot system dialog, never an app failure.
+                  if any(n.get('text') in {"Pixel Launcher isn't responding", "System UI isn't responding",
+                                            "Process system isn't responding"} for n in root.iter('node')):
+                      tap(next(n for n in root.iter('node') if n.get('text')=='Wait'))
+                      print('Waited for launcher or system UI')
+                      continue
                   for n in root.iter('node'):
+                      if n.get('package')!=app: continue
                       if label in (n.get('text'),n.get('content-desc')) or (label=='switch' and n.get('checkable')=='true' and abs(center(n)-target_y)<55):
                           return n
               print([(n.get('class'),n.get('text'),n.get('bounds'),n.get('checkable'),n.get('checked')) for n in root.iter('node') if n.get('package')==app])
+              print([n.get('package') for n in root.iter('node')][:8])
+              print(adb('logcat','-d','-s','AndroidRuntime:E').decode()[-1200:])
               raise AssertionError(label)
           app='com.github.bumblebee202111.doubean.pixel10'
           adb('shell','am','start','-W','-n',app+'/com.github.bumblebee202111.doubean.MainActivity')
@@ -125,10 +136,8 @@ jobs:
           app=com.github.bumblebee202111.doubean.pixel10
           adb install old.apk
           adb shell dumpsys package "$app" | grep 'versionCode=300000'
-          pref=0
-          python3 check.py old && pref=1
+          python3 check.py old
           adb install -r new.apk
           adb shell dumpsys package "$app" | grep 'versionCode=300001'
-          test "$pref" = 1
           python3 check.py new
           echo 'PASS signed 0.30.0 to 0.30.1 install -r with persisted preference'
