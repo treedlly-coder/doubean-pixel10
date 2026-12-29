@@ -14,6 +14,8 @@
 - [公开只读测试](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52438380384)在取得 20 条热门图书短评后请求最新短评收到 HTTP 403，随即停止。此项未通过，后续仅用模拟数据验证受限时的提示与本地排序。真实最新列表、各来源人物简介和长评解析尚未完整验证。长评失败提示较笼统，人物匹配及繁体加年份搜索可能漏项。
 - 尚未实测 Pixel 10、Android 17、120 Hz、预测性返回中断、已登录态覆盖升级、真实登录和账号切换、实际评分写入和回读。
 
+- [正式发布及回下载验证](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52444690895)通过。首次创建 Release 返回 403，随后在与受审版本一致的升级工作流快照下单独创建并验证标签，发布上述签名原件。标签 v0.27.0 对应 d8aaaa6，分支另含发布记录及绑定最终产物的升级流程。旧候选的升级检查不作为发布依据。
+
 ## 0.26.0 验证范围
 
 - [应用及签名构建提交](https://github.com/treedlly-coder/doubean-pixel10/commit/a611a2893363cb5e7757938934ab0c326c037bc3) 版本代码 260000，最低 API 36，目标 API 37，沿用 0.25.0 的应用 ID 和 V3 签名证书。仅发布 [原构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52413517499) 产物 18099672627，APK SHA-256 为 `820b7d47f2ba658a80ac87b8d1aaa4c29fd297b6b5b409ebd7424c7a20ed872b`。
