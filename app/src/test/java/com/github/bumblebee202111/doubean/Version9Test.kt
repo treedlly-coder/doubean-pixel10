@@ -57,6 +57,12 @@ class Version9Test {
         o.retryAvatar()
         o.avatarError(shown,first)
         assertNull(o.failedAvatar)
+        val refresh=o.avatarRefresh
+        val beforeEviction=o.avatarGeneration
+        o.evictAvatar()
+        assertEquals(refresh,o.avatarRefresh)
+        o.avatarError(shown,beforeEviction)
+        assertNull(o.failedAvatar)
         val retry=o.avatarGeneration
         o.clear()
         o.identify(shown)

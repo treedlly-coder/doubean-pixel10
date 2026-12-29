@@ -140,3 +140,7 @@ patch(base/"data/Details.kt","        require(review.id.matches","""        if (
 
 patch(base/'ui/LibraryOverview.kt','Image(saved.asImageBitmap(),','android.util.Log.i("FixtureAvatar","reused")\n                    Image(saved.asImageBitmap(),')
 patch(base/'ui/LibraryOverview.kt','overview.avatarLoaded(profile,generation,it)','android.util.Log.i("FixtureAvatar","decoded")\n                                overview.avatarLoaded(profile,generation,it)')
+
+# Count only dispatches that pass the real attachment and focus checks.
+patch(base/'ui/Feedback.kt','performHapticFeedback(kind.pattern)',
+    'android.util.Log.i("FixtureFeedback",kind.name)\n        performHapticFeedback(kind.pattern)')

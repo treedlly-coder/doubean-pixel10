@@ -19,7 +19,6 @@ import androidx.compose.foundation.pager.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -511,9 +510,9 @@ private fun Browse(
     val entries = remember(feed.titles, key) {
         if (key.lane != 0) lane.arrange(feed.titles) else feed.titles.filterNot { it in featured }
     }
-    PullToRefreshBox(isRefreshing = feed.loading && refresh > 0, onRefresh = { if (!feed.loading && !paging) reload() },
-        modifier = Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalImageRetry provides refresh) {
+    CompositionLocalProvider(LocalImageRetry provides refresh) {
+        PullToRefreshBox(isRefreshing = feed.loading && refresh > 0, onRefresh = { if (!feed.loading && !paging) reload() },
+            modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(columns = GridCells.Fixed(3), state = grid,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = capsuleClearance() + 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -665,7 +664,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
                             loader.memoryCache?.clear()
                             loader.diskCache?.clear()
                         }
-                        overview.retryAvatar()
+                        overview.evictAvatar()
                         clearPosterAccents()
                         cacheMessage = "图片缓存已清除，登录状态已保留"
                     } catch (cancel: CancellationException) { throw cancel }

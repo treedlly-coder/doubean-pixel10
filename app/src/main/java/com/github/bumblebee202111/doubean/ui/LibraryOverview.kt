@@ -15,7 +15,6 @@ import androidx.compose.ui.platform.LocalDensity
 import coil3.BitmapImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.github.bumblebee202111.doubean.data.*
@@ -32,7 +31,9 @@ internal class Overview {
 
     // Main-thread only. A single decoded thumbnail belongs to this identity, never to Coil's
     // shared caches. Even a response for the same URL cannot cross a logout or explicit retry.
-    var avatarGeneration by mutableIntStateOf(0)
+    var avatarGeneration = 0
+        private set
+    var avatarRefresh by mutableIntStateOf(0)
         private set
     private var thumbnail: android.graphics.Bitmap? = null
 
@@ -53,10 +54,15 @@ internal class Overview {
         if (current(shown,generation) && thumbnail == null) failedAvatar = shown.avatar
     }
 
-    fun retryAvatar() {
+    fun evictAvatar() {
         thumbnail = null
-        failedAvatar = null
         avatarGeneration++
+    }
+
+    fun retryAvatar() {
+        evictAvatar()
+        failedAvatar = null
+        avatarRefresh++
     }
 
     val shelves = mutableStateMapOf<Section, RecordPage>()
@@ -126,7 +132,11 @@ internal fun ProfileIcon(profile: AccountProfile?, overview: Overview) {
         else Icon(Glyph.AutoStories, null, Modifier.size(38.dp), tint = colors.onPrimary)
         if (profile?.avatar != null && profile.avatar != overview.failedAvatar) {
             val context=androidx.compose.ui.platform.LocalContext.current
-            val generation = overview.avatarGeneration
+            // Evicting caches leaves the currently drawn image alone. Returning to this tab
+            // or explicitly refreshing starts a new request with the latest generation.
+            val generation = remember(overview,overview.avatarRefresh,profile.owner,profile.avatar) {
+                overview.avatarGeneration
+            }
             val pixels = with(LocalDensity.current) { 68.dp.roundToPx() }
             key(profile.owner,profile.avatar,generation,pixels) {
                 val frame = Modifier.size(68.dp).clip(CircleShape)

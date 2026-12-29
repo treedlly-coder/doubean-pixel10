@@ -11,5 +11,7 @@ internal enum class Feedback(val pattern: Int) {
 
 // Only call from explicit user actions or a verified completion. Respect system settings.
 internal fun View.feedback(kind: Feedback) {
-    if (isAttachedToWindow && hasWindowFocus()) performHapticFeedback(kind.pattern)
+    if (isAttachedToWindow && hasWindowFocus()) {
+        performHapticFeedback(kind.pattern)
+    }
 }

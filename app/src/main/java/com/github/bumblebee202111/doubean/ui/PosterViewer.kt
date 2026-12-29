@@ -136,7 +136,12 @@ internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifie
     val sources = remember(item.image,item.alternatives) { item.posters }
     // Adding an alternative while the detail fills in must not restart a failed primary.
     val refresh = LocalImageRetry.current
-    var index by remember(item.page,item.image,refresh) { mutableIntStateOf(0) }
+    var index by remember(item.page,item.image) { mutableIntStateOf(0) }
+    var lastRefresh by remember(item.page,item.image) { mutableIntStateOf(refresh) }
+    if (refresh != lastRefresh) SideEffect {
+        lastRefresh = refresh
+        if (index >= sources.size) index = 0
+    }
     val url = sources.getOrNull(index)
     if (url == null) {
         // Grid cards keep their existing tap target. Only the full-screen viewer owns retry.
@@ -159,7 +164,6 @@ internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifie
                 .allowHardware(tint == null || cached != null)
                 .build()
         }
-        // A manual refresh only restarts failed requests, never an already drawn image.
         AsyncImage(model = model, contentDescription = contentDescription, modifier = modifier.then(size),
             onSuccess = { loaded ->
                 val bitmap = (loaded.result.image as? BitmapImage)?.bitmap

@@ -5,7 +5,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,7 +13,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.bumblebee202111.doubean.data.*
@@ -219,7 +217,6 @@ internal fun rememberRatingPanel(
 ): @Composable () -> Unit {
     val book = subject.section == Section.BOOK
     val context = LocalContext.current
-    val view = LocalView.current
     var current by remember(subject) { mutableStateOf<PersonalRating?>(null) }
     var draft by remember(subject) { mutableStateOf<MarkDraft?>(null) }
     val scope = rememberCoroutineScope()
@@ -262,14 +259,6 @@ internal fun rememberRatingPanel(
     val chosen = pending?.status ?: existing?.status.orEmpty()
     val stars = if (pending == null) existing?.stars ?: 0 else pending.stars.takeIf { it > 0 }
         ?: existing?.stars?.takeIf { chosen == existing.status } ?: 0
-    fun select(next: MarkDraft?) {
-        if (saving || confirm) return
-        if (next != null && next != pending)
-            view.feedback(if (next.stars > 0) Feedback.Light else Feedback.Selection)
-        draft = next
-        if (next != null && current == null && !loading && error == null) attempt++
-        feedback = null
-    }
     if (visible && pending != null && existing != null && (confirm || saving)) {
         AlertDialog(
             onDismissRequest = { if (!saving) confirm = false },
@@ -287,6 +276,7 @@ internal fun rememberRatingPanel(
             },
             dismissButton = { if (!saving) TextButton(onClick = { confirm = false }) { Text("取消") } },
             confirmButton = {
+                val dialogView = LocalView.current
                 if (!saving) Button(onClick = {
                     if (!saving && confirm) {
                         overview.pending[subject.page] = pending
@@ -303,7 +293,7 @@ internal fun rememberRatingPanel(
                                 draft = null
                                 feedback = "已同步到豆瓣"
                                 verified()
-                                view.feedback(Feedback.Confirm)
+                                dialogView.feedback(Feedback.Confirm)
                             } catch (cancel: CancellationException) { throw cancel }
                               catch (e: SessionProblem) {
                                   overview.pending.remove(subject.page)
@@ -318,6 +308,15 @@ internal fun rememberRatingPanel(
         )
     }
     return {
+        val view = LocalView.current
+        fun select(next: MarkDraft?) {
+            if (saving || confirm) return
+            if (next != null && next != pending)
+                view.feedback(if (next.stars > 0) Feedback.Light else Feedback.Selection)
+            draft = next
+            if (next != null && current == null && !loading && error == null) attempt++
+            feedback = null
+        }
         val colors = MaterialTheme.colorScheme
         val base = lerp(colors.surface, colors.primaryContainer, .44f)
         val panel by androidx.compose.animation.animateColorAsState(tint.value?.let { lerp(base, it, .085f) } ?: base,

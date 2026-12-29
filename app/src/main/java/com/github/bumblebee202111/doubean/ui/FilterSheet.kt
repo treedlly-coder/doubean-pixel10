@@ -20,11 +20,12 @@ private val periods=listOf("2026","2025","2024","2023","2022","2021","2020","202
 @Composable
 private fun Choices(name:String, all:List<String>, value:String, change:(String)->Unit) {
     Text(name,style=MaterialTheme.typography.titleSmall)
-    val choices=listOf("")+all
+    val view=LocalView.current
+    val choices=remember(all) { listOf("")+all }
     val scroll=androidx.compose.foundation.lazy.rememberLazyListState(choices.indexOf(value).coerceAtLeast(0))
     LazyRow(state=scroll,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
         items(choices) { tag ->
-            FilterChip(tag==value,{ change(tag) },label={ Text(tag.ifEmpty { "不限" }) })
+            FilterChip(tag==value,{ if (tag!=value) { view.feedback(Feedback.Light); change(tag) } },label={ Text(tag.ifEmpty { "不限" }) })
         }
     }
 }
@@ -32,9 +33,9 @@ private fun Choices(name:String, all:List<String>, value:String, change:(String)
 @Composable
 internal fun FilterSheet(section:Section?,before:Facets,close:()->Unit,apply:(Facets)->Unit) {
     val local=section==null
-    val view=LocalView.current
     var options by remember { mutableStateOf(before) }
     ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+        val view=LocalView.current
         Column(Modifier.fillMaxWidth().heightIn(max=700.dp).padding(horizontal=20.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(if (local) "筛选搜索结果" else "探索"+section!!.title,Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall)
