@@ -6,6 +6,27 @@
 - 记录版本号、受审提交、实际使用的模型及配置、审核结论和问题处理结果。重点核对登录验证、个人记录隔离、标记与评分、界面回归和覆盖升级。
 - 无法接入 Gemini 或无法确认指定配置时，标记为「未提交」，并准备可交给 Gemini 的审核包。已发送但未收到结论时标记为「待反馈」。自查、构建成功和自动化测试不能替代 Gemini 的审核结论。
 
+## 0.98.1 个人试用验证
+
+[签名候选 b81bf9c](https://github.com/treedlly-coder/doubean-pixel10/commit/b81bf9c62704b799fda79b8998046d76b8c2f2b5) 由 [Actions 52755578842](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52755578842) 构建。应用目录与[首次构建 772bcdd](https://github.com/treedlly-coder/doubean-pixel10/commit/772bcdddc093f1e4bf8cb57191462e8dde683784) 仅 ART 配置不同。两次 release 的 classes.dex 逐字节一致。
+
+- **第一轮**　两次构建均通过 117 个 JVM 测试、94 项本地检查、14 项模拟标记检查、7 项会话跳转检查。覆盖跨日与缓存恢复、12 天推荐去重、两小时边界、刷新失败保护、数字别名、按查询区分 403 和带字节顺序标记的拒绝响应。[浏览器模拟](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52754097490)及 [Android WebView](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52754097561) 通过，8 个模拟评分场景各提交一次并回读。
+- **第二轮**　[Android 17 专项](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52754097515)用模拟时钟和离线样本确认短时返回不重复读取、过期后仅请求一次、手动刷新无变化、超时保留列表、次日冷启动轮换书卡。核对两次旋转后徽标和分栏、资料提示，头像未重复解码。[慢加载](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52754097407)时仍可滚动、侧滑和切换底栏。[返回手势](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52754097473)在测试中加入 138 像素的未复位下拉量，执行系统侧滑取消后检查偏移归零。延迟 429 和两次 403 的旧回归也通过。
+- [首次界面回归](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52754097507)在大字冷启动时没有找到「今日推荐」。磁盘恢复时，正式版图片解析器不会接受模拟器用的本地资源地址。只在离线测试中恢复这类封面，保留正式版网址校验和原断言。[整套复测](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52755408478)通过 196 个界面检查点，包括强制重启、横屏和 200% 字号。[Android 17 专项复测](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52755408409)也通过。
+- **第三轮**　[Android 17 采集](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52754097453)从 27,814 条记录筛出 353 条应用规则，涵盖 25 个类、328 个方法。核对 R8 映射、DEX 校验和、方法数、签名证书、APK 和 ZIP 的 CRC、清单、内嵌提交及账号脚本。[最终覆盖测试](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52756463076)用 0.98 原包升级至签名候选，在 API 36 与 37 的断网模拟器上均保留动态取色，接受 ART 编译配置，speed-profile 编译与彩色、单色杯形图标检查均通过。
+- 原始签名产物 18242313680，APK 共 3,739,981 字节，SHA-256 为 `cf889288298ed196a958e7058998429ac6c0f18fbf0dbdc8f4cefe32471bbb55`，ZIP 为 `1be086fd04fb4575d061bebe2e39b6a8d51a096df4a657a2efddd63b98614673`。仅限个人试用，未创建公开 Release。
+- 没有使用真实豆瓣账号。还需在 Pixel 10 真机上验证已登录升级、真实登录与评分回读、实际网络和接口变动、手指下拉未松开时侧滑取消、振感和功耗。模拟日期验证了刷新和内容选择逻辑，不能推断豆瓣真实榜单每天都会变化。仍有既有 Material3 弹层与滑块接口弃用提示。
+
+[Gemini Neon 高复核记录](https://gemini.google.com/app/bf8c8b5fe7279323)使用豆浆 0.26、0.98 与 PiliPixel 共用账号。Gemini 回报五份文本的末尾标记、完整候选提交号、版本代码及 APK、ZIP 摘要，逐一描述五张模拟器截图。四项旧问题已核对。结论为通过，P0、P1 均为零，无交付前必改项。同意将本次签名包交给机主从 0.98 覆盖安装，在 Pixel 10 上个人试用。外审依据代码、测试结果和截图，没有独立执行安装包。
+
+### 0.98.1 新增的三项非阻断意见
+
+1. **失败后重试得到空列表**　`ShelfFeeds.refresh` 可能沿用前次网络错误文案和失败时间。旧错误已超过五分钟且首页仍然过期时，再回到该栏目可能反复检查。建议每次空结果都更新失败时间和提示，区分本次请求异常和真实空列表。
+2. **榜单底部提示**　Top250 翻页曾失败，两小时后首页自动刷新成功，底部仍可能写着「加载失败，重试」。点击仍有效。建议成功替换首屏时一并清除翻页错误状态。
+3. **跨日弱网**　前夜缓存不足两小时，次日首次打开遇到断网，图书或电影的补充来源可能当天都不再尝试，手动刷新仍可更新主列表。建议仅允许用户主动刷新时补试一次，继续遵守访问限制和自动请求上限。
+
+以上三项为本次审核新发现的 P2，未在受审包中追加改动。
+
 ## 0.98 个人试用验证
 
 - [签名提交 2dd3503](https://github.com/treedlly-coder/doubean-pixel10/commit/2dd3503d6eec96b81c5e060d19a52be83f839d54) 生成本次交付件。[首个构建 566c025](https://github.com/treedlly-coder/doubean-pixel10/commit/566c02508603045193b46ecd8fd7e34634705922) 与它的应用目录仅编译配置不同。两次打包的 classes.dex 逐字节相同。其余提交只涉及测试或说明。
