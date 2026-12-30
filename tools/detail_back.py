@@ -14,12 +14,19 @@ if sys.argv[1] == 'prepare':
     # Exercise 403 for the web supplement and a global rate limit with the exact
     # production mapping. These probes exist only in this offline test checkout.
     patch(fixture['base']/'data/Details.kt','        if (item.id.isNotBlank()) return Details("8.6",',"""
+        if (item.section==Section.MOVIE && item.id=="2") {
+            return Details("8.0","已读取的简介",emptyList(),emptyList(),votes=3756,
+                limit=CatalogHttp(403).detailLimit(DetailPart.RATING))
+        }
         if ((item.section==Section.MOVIE && item.id=="1") || (item.section==Section.TV && item.id=="501")) {
             val error = if (item.section==Section.MOVIE) CatalogHttp(403) else CatalogHttp(429)
             val initial = Details("8.0","已读取的简介", emptyList(), emptyList(),votes=3756,
                 distribution=listOf(0.007,0.048,0.210,0.384,0.351))
             partial(initial)
-            if (item.section==Section.TV) kotlinx.coroutines.delay(9500)
+            if (item.section==Section.TV) {
+                kotlinx.coroutines.delay(12000)
+                android.util.Log.i("BackProbe","sending deferred 429")
+            }
             return initial.copy(limit=error.detailLimit(DetailPart.WEB))
         }
         if (item.id.isNotBlank()) return Details("8.6",""")
@@ -29,6 +36,12 @@ if sys.argv[1] == 'prepare':
           '                android.util.Log.i("BackProbe","photo cancel")\n                back.animateTo(0f,')
     patch(details,'                    readingBack.snapTo(event.progress',
           '                    android.util.Log.i("BackProbe","review progress")\n                    readingBack.snapTo(event.progress')
+    patch(details, '    val canExit by rememberUpdatedState', """
+    LaunchedEffect(pager.settledPage,finished) {
+        if (subject.id=="501" && pager.settledPage==1 && !finished)
+            android.util.Log.i("BackProbe","comments selected before 429")
+    }
+    val canExit by rememberUpdatedState""")
     for needle, event in [
         ('if (leaving) seek(event.progress)', 'progress'),
         ('if (leaving) seek(null)\n            throw cancel', 'cancel'),
@@ -161,3 +174,20 @@ screen('rate-limit')
 assert calls()==before+1,(before,calls())
 assert b'page id=501 ' not in adb('logcat','-d','-s','FixtureComments:I')
 print('PASS 429 prevents both short comment requests; score distribution still visible',flush=True)
+
+assert 0 <= logs().find("comments selected before 429") < logs().find("sending deferred 429"),logs()[-1000:]
+print("PASS selected comments before delayed 429 and sent no short request",flush=True)
+find("详情",True)
+find("4星，占比38.4%")
+adb("shell","input","keyevent",4)
+find("电影",True)
+find("电影测试2",True)
+find("评论",True)
+find("模拟短评")
+find("最新",True)
+find("豆瓣暂时拒绝访问，请稍后再试（403）")
+find("长评",True)
+find("评分分布未加载，未继续获取长评 · 访问被拒绝（403）。短评也暂时无法加载。")
+assert calls()==before+3,(before,calls())
+screen("double-denial")
+print("PASS rating and second short feed both denied, long page explains missing reviews",flush=True)

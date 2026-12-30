@@ -26,6 +26,9 @@ if sys.argv[1]=="prepare":
     patch(base/"ui/Shelf.kt",'if (overview.avatarRefresh == avatarAtStart)', '''
                             android.util.Log.i("ScreenProbe","url invalidated="+(overview.avatarRefresh!=avatarAtStart))
                             if (overview.avatarRefresh == avatarAtStart)''')
+    patch(base/"ui/Shelf.kt",'if (accountHintReady) return@LaunchedEffect', """
+        android.util.Log.i("ScreenProbe","account hint already ready="+accountHintReady)
+        if (accountHintReady) return@LaunchedEffect""")
     patch(base/"DoubeanApplication.kt","        val cache = artworkCache ?: return","""        val cache = artworkCache ?: return
         android.util.Log.i("ScreenProbe","memory level="+level+" size="+cache.size+" cap="+cache.maxSize)""")
     sys.exit(0)
@@ -65,7 +68,19 @@ decoded=adb("logcat","-d","-s","FixtureAvatar:I").count(b"decoded")
 assert "url invalidated=true" in probe() and decoded==2, (probe(),decoded)
 screen("changed-avatar")
 print("PASS exactly one decode on initial entry and one on changed avatar URL",flush=True)
-find("发现",True)
+# Inspect a real configuration change while the account panel is visible.
+# No new startup hint or private profile request should be needed.
+before=probe().count("account hint already ready=true")
+for orientation in [1,0]:
+    adb("shell","wm","user-rotation","lock",orientation)
+    time.sleep(2)
+    find("更新昵称")
+    find("豆瓣头像")
+assert probe().count("account hint already ready=true")>=before+2,probe()
+assert adb("logcat","-d","-s","FixtureAvatar:I").count(b"decoded")==2
+print("PASS account hint, name and avatar survive two Activity recreations with no new decode",flush=True)
+adb("shell","input","keyevent",4)
+find("今日推荐")
 find("电影",True)
 find("电影测试1",True)
 find("查看大图")
