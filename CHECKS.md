@@ -6,6 +6,27 @@
 - 记录版本号、受审提交、实际使用的模型及配置、审核结论和问题处理结果。重点核对登录验证、个人记录隔离、标记与评分、界面回归和覆盖升级。
 - 无法接入 Gemini 或无法确认指定配置时，标记为「未提交」，并准备可交给 Gemini 的审核包。已发送但未收到结论时标记为「待反馈」。自查、构建成功和自动化测试不能替代 Gemini 的审核结论。
 
+## 0.98 个人试用验证
+
+- [签名提交 2dd3503](https://github.com/treedlly-coder/doubean-pixel10/commit/2dd3503d6eec96b81c5e060d19a52be83f839d54) 生成本次交付件。[首个构建 566c025](https://github.com/treedlly-coder/doubean-pixel10/commit/566c02508603045193b46ecd8fd7e34634705922) 与它的应用目录仅编译配置不同。两次打包的 classes.dex 逐字节相同。其余提交只涉及测试或说明。
+- 第一轮检查匿名读取、账号与标记。[签名构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52736550321) 通过 106 个 JVM 测试、94 项本地检查、14 项页面标记和 7 项会话跳转检查。[浏览器模拟](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52735127558) 验证图书与影视两站的身份、标记和拒绝处理。[Android WebView](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52735127606) 模拟的 8 个评分场景各提交一次并回读。没有访问用户的真实豆瓣账号。
+- 第二轮检查交互和图片。[Android 16 界面](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52735127553) 通过 196 个检查点，涉及搜索与分类、筛选、剧透、长评、标记、横屏与大字等。[账号慢响应](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52735127613) 期间可滚动、切换标签和侧滑返回，最后一行位于底栏上方。[屏幕初测](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52735127627) 的截图中出现 Pixel Launcher 无响应弹窗，按返回后仍在详情。[重测](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52735721989) 通过，两次 Activity 重建未重复解码头像，核对了大图重试、深色长评及圆形开孔左右横屏。
+- [手势初测](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52735127774) 通过。一次[补测](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52735721931) 未记录到大图手势取消，原因未确定。调整测试设备启动顺序，加入前台窗口记录，保留原断言。[下一次补测](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52736753645) 已通过返回和延迟限流，双重拒绝用例误选轮播里不可见的第二条。改用实际可见的第五条后，[整组复测](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52738124327) 通过。确认大图、长评取消与返回路径，验证 403 后单独读短评、先切评论再延迟 12 秒返回 429 时无短评请求、评分和短评相继被拒后长评页不再提示可读短评。[屏幕专项](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52736753643) 再次通过。
+- 第三轮检查签名、编译配置和升级。[Android 17 断网采集](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52735127605) 从 27,598 条 ART 记录筛出 331 条应用规则，包括 24 个类、307 个方法。签名构建核对 R8 映射、DEX 校验和及方法数。核对原始 ZIP、APK 的 CRC、文件清单、签名证书、内嵌提交及两份账号脚本。[0.95 覆盖 0.98 测试](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52737300766) 在 Android 16 和 17 两个模拟器上安装旧签名包，开启动态取色后覆盖安装同证书新包，设置保留。两端均接受 ART 编译配置，speed-profile 编译以及彩色与单色图标描边检查通过。
+- 交付产物 18235435852。APK 共 3,739,981 字节，SHA-256 为 `65af07613f84004903a0f2358bc3412a252ed8946fd24dd3b64e6262a7596fef`，ZIP 为 `c2c5619b17f6b16c95a70fa62eff0f7512d3f8a640e5f4c3a152614ebe7f1e78`。
+- 账号和评分用模拟页面验证。尚待 Pixel 10 真机验证带登录态升级、真实账号切换与头像、真实评分回读、弱网、手机上的返回手势、振感、刷新率、耗电和启动耗时。编译提示现有 Material3 底部弹层与评分范围滑块接口已弃用，本版仍可构建。
+
+- Gemini Neon 高逐一回报了五份材料的末尾标记、完整签名提交和 APK、ZIP 的 SHA-256，并描述了五张模拟截图。复核同意向机主交付本候选，在 Pixel 10 上从 0.95 覆盖试用。P0、P1 均为零，无交付前必改项。外审依据应用变更、关键源码、测试输出和截图，未自行执行安装包，也未逐行检查所有未改动模块。
+
+### 0.98 非阻断项
+
+1. 旋转屏幕重建页面后，昵称、头像、账号提示和记录能保留，但当次验证徽标、分栏读取提示或资料错误提示可能消失。复测覆盖昵称与解码次数，没有核对徽标。
+2. 外文原名或别名末尾含空格和四位数字时，若主标题使用中文，可能把原作排在续集之前。例如搜索「Blade Runner 2049」时会把末尾数字看作可选年份。查询原文仍保留，受影响的是前 30 个结果的排序。
+3. 下拉大图尚未松手就侧滑返回并取消，图片可能暂时停在下移位置。常规的返回与取消已复测通过，组合手势尚待实机复现。
+4. 公开接口以去掉查询参数的路径记录 403。因此单次拒绝后换搜索词或筛选条件也可能短暂受限。若限流 JSON 进入首字符判断时仍带字节顺序标记，可能漏记冷却。属于异常响应边界，未在实际豆瓣流量中证实。
+
+另需在真机复测一次大图取消，早期缺失回调的原因仍未证实。请保留现有标记提交、回读和身份隔离流程。
+
 ## 0.95 个人试用验证
 
 - [应用提交 a7dc1c4](https://github.com/treedlly-coder/doubean-pixel10/commit/a7dc1c4bc0a4a2f94831e87f095483ea6f2297be) 生成本次唯一交付包。版本代码 950000，最低 API 36，目标 API 37，包名 com.github.bumblebee202111.doubean.pixel10。交付前另有 263752b 构建，仅用于对照编译配置。各轮界面测试均从相同的应用源码和资源出发，在临时副本中注入离线数据。签名包使用原始应用代码和实采编译配置。签名后应用目录保持不变。
