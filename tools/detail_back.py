@@ -85,10 +85,17 @@ print('PASS reversed edge swipe progressed then cancelled, detail still interact
 find('查看大图',True)
 find('关闭大图')
 def reverse():
+    # Wait for the destination to own input. Never retry or replay a failed swipe.
+    time.sleep(1)
+    focus=adb("shell","dumpsys","window","windows").decode().splitlines()
+    print("MEASURE focus before reversal",[line.strip() for line in focus if "mCurrentFocus=" in line],flush=True)
     adb('shell','set -e; '+'; sleep 0.12; '.join('input touchscreen motionevent '+op+' '+str(x)+' 890' for op,x in events))
     time.sleep(1.4)
 reverse()
-assert 'photo progress' in logs() and 'photo cancel' in logs()
+if 'photo progress' not in logs() or 'photo cancel' not in logs():
+    screen('reverse-failed')
+    print(adb('logcat','-d','-s','BackNavigationController:I','EdgeBackGestureHandler:I','WindowOnBackDispatcher:W').decode()[-1400:])
+    raise AssertionError(logs()[-900:])
 find('关闭大图')
 screen('cancel-photo')
 print('PASS image edge gesture cancellation kept viewer open',flush=True)
