@@ -149,3 +149,8 @@ patch(base/'ui/Feedback.kt','performHapticFeedback(kind.pattern)',
 patch(base/'data/Channels.kt','    require(lane in section.channels && offset in 0..249)', '''
     if (offset==0) return samples(section)
     require(lane in section.channels && offset in 0..249)''')
+
+# A process restart now reuses a fresh disk snapshot. Reconstruct only the local
+# cover scheme in these disposable fixtures, leaving production HTTPS checks intact.
+patch(base/'data/Catalog.kt','        val raw = url?.trim()', '''        if (url?.startsWith("android.resource://")==true) return url
+        val raw = url?.trim()''')

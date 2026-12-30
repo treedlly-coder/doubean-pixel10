@@ -63,7 +63,7 @@ if sys.argv[1]=="prepare":
     }''')
     patch(base/"ui/Shelf.kt",'            android.widget.Toast.makeText(context,message,','''            android.util.Log.i("ScreenProbe","outcome="+message)
             android.widget.Toast.makeText(context,message,''')
-    patch(base/"data/Catalog.kt",'        val raw = url?.trim()', '''        if (url?.startsWith("android.resource://")==true || url?.endsWith("/absent.png")==true) return url
+    patch(base/"data/Catalog.kt",'        val raw = url?.trim()', '''        if (url?.endsWith("/absent.png")==true) return url
         val raw = url?.trim()''')
     sys.exit(0)
 
