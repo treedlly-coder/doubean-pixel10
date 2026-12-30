@@ -11,10 +11,14 @@ if sys.argv[1] == 'prepare':
     # so the 429 case starts without an already cached short-comment page.
     patch(fixture['base']/'data/Catalog.kt','Title(i.toString(), section.title',
           'Title((if (section==Section.TV) i+500 else i).toString(), section.title')
+    # The carousel owns items 1-4. Use the first visible grid row for the
+    # combined rating denial and latest-comments denial.
+    patch(fixture['base']/'data/Comments.kt','if (latest && title.id=="2")',
+          'if (latest && title.id in setOf("2","5"))')
     # Exercise 403 for the web supplement and a global rate limit with the exact
     # production mapping. These probes exist only in this offline test checkout.
     patch(fixture['base']/'data/Details.kt','        if (item.id.isNotBlank()) return Details("8.6",',"""
-        if (item.section==Section.MOVIE && item.id=="2") {
+        if (item.section==Section.MOVIE && item.id=="5") {
             return Details("8.0","已读取的简介",emptyList(),emptyList(),votes=3756,
                 limit=CatalogHttp(403).detailLimit(DetailPart.RATING))
         }
@@ -87,8 +91,8 @@ find('关闭大图')
 def reverse():
     # Wait for the destination to own input. Never retry or replay a failed swipe.
     time.sleep(1)
-    focus=adb("shell","dumpsys","window","windows").decode().splitlines()
-    print("MEASURE focus before reversal",[line.strip() for line in focus if "mCurrentFocus=" in line],flush=True)
+    focus=adb("shell","dumpsys","window").decode().splitlines()
+    print("MEASURE focus before reversal",[line.strip() for line in focus if "mCurrentFocus=" in line or "mFocusedApp=" in line],flush=True)
     adb('shell','set -e; '+'; sleep 0.12; '.join('input touchscreen motionevent '+op+' '+str(x)+' 890' for op,x in events))
     time.sleep(1.4)
 reverse()
@@ -188,7 +192,7 @@ find("详情",True)
 find("4星，占比38.4%")
 adb("shell","input","keyevent",4)
 find("电影",True)
-find("电影测试2",True)
+find("电影测试5",True)
 find("评论",True)
 find("模拟短评")
 find("最新",True)
