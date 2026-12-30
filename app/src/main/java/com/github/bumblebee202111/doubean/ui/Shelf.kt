@@ -11,7 +11,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import android.webkit.CookieManager
 import android.webkit.WebStorage
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
@@ -46,7 +47,9 @@ internal class ShelfModel : androidx.lifecycle.ViewModel() {
     val parents = mutableStateListOf<Title>()
     var selected by mutableStateOf<Title?>(null)
     var session: SearchSession? = null
-    val details = linkedMapOf<String, Details>()
+    val details = PreviewCache<String, Details>(12, 5 * 60_000L)
+    var account by mutableStateOf(AccountState.UNKNOWN)
+    var accountHintReady by mutableStateOf(false)
     val firstPages = PreviewCache<Pair<String,Boolean>,CommentPage>(6,90_000)
     val overview = Overview()
     val cache = mutableStateMapOf<ListKey,List<Title>>()
@@ -76,9 +79,10 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
     var page by remember { mutableStateOf<Page?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("account_state", 0) }
-    var account by remember { mutableStateOf(AccountState.UNKNOWN) }
-    var accountHintReady by remember { mutableStateOf(false) }
+    var account by model::account
+    var accountHintReady by model::accountHintReady
     LaunchedEffect(prefs) {
+        if (accountHintReady) return@LaunchedEffect
         val hint = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             if (prefs.getBoolean("verified", false)) AccountState.ACTIVE else AccountState.UNKNOWN
         }
@@ -183,7 +187,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
         if (query.isBlank()) null else model.session?.takeIf { it.query == query } ?: SearchSession(query,searchFilter)
     }
     SideEffect { model.session = session }
-    if (session != null) key(session) { session.Load() }
+    if (searching && selected==null && page==null && session!=null) key(session) { session.Load() }
     val focus = LocalFocusManager.current
     fun exitSearch() {
         focus.clearFocus()
@@ -193,7 +197,11 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
         terms = ""
 
     }
-    BackHandler(enabled = page == null && selected == null && (searching || tab != 0 || landing.mode!=Mode.HOME)) {
+    val homeBack = remember { Animatable(0f) }
+    val canGoBack = page == null && selected == null && (searching || tab != 0 || landing.mode!=Mode.HOME)
+    val destination = if (canGoBack) listOf(searching, tab, library, landing.mode, section) else null
+    val currentRoute by rememberUpdatedState(destination)
+    val navigateBack by rememberUpdatedState<() -> Unit> {
         when {
             searching -> exitSearch()
             library != null -> library = null
@@ -201,7 +209,22 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
             else -> { verifyRecords = false; tab = 0 }
         }
     }
-    Surface(Modifier.fillMaxSize()) {
+    PredictiveBackHandler(enabled=canGoBack) { events ->
+        val start = currentRoute
+        try {
+            events.collect { homeBack.snapTo(it.progress.coerceIn(0f,1f)) }
+            if (start!=null && start==currentRoute) navigateBack()
+        } finally {
+            if (homeBack.value!=0f) scope.launch(start=kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                homeBack.animateTo(0f,spring(.9f,600f))
+            }
+        }
+    }
+    val returning by remember { derivedStateOf { homeBack.value>0f } }
+    Surface(Modifier.fillMaxSize().motionRate(returning).graphicsLayer {
+        scaleX=1f-.04f*homeBack.value
+        scaleY=scaleX
+    }) {
         SharedTransitionLayout {
             val shared = this
             val seek = remember { SeekableTransitionState(selected) }
@@ -210,6 +233,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                 if (seek.currentState != selected || seek.targetState != selected) seek.animateTo(selected)
             }
             transition.AnimatedContent(
+                modifier=Modifier.motionRate(transition.isRunning || shared.isTransitionActive),
                 transitionSpec = { fadeIn() togetherWith fadeOut() }) { item ->
                 val animation = this
                 val transform: @Composable (String, Modifier) -> Modifier = { id, m ->
@@ -373,7 +397,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
             }
             if (ready) key(checking,profileOnly) {
                 val justProfile = profileOnly
-                val avatarAtStart = remember { overview.avatarGeneration }
+                val avatarAtStart = remember { overview.avatarRefresh }
                 fun stillHere() = verifyRecords && checking == checkType && tab == 1 &&
                     page == null && selected == null && library == null && justProfile == profileOnly
                 ShelfReader(checking, "collect", 0, false, summary = true, profileOnly=justProfile,
@@ -390,7 +414,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                         if (issue == null) {
                             updateAccount(AccountState.ACTIVE)
                             // identify() already invalidates the old image on URL or owner change.
-                            if (overview.avatarGeneration == avatarAtStart) overview.retryAvatar()
+                            if (overview.avatarRefresh == avatarAtStart) overview.retryAvatar()
                         }
                         profileIssue = when (issue?.code) {
                             "denied","limited" -> "资料访问受限，稍后再试"
@@ -604,7 +628,8 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
     val colors = MaterialTheme.colorScheme
     val login = { open(Page("登录豆瓣", WebPolicy.LOGIN, true)) }
     val check = { open(Page("检查账号", WebPolicy.HOME, true)) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+    val accountScroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().motionRate(accountScroll.isScrollInProgress).verticalScroll(accountScroll)
         .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = capsuleClearance() + 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -675,7 +700,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
                 Text("清除本机登录状态", color = colors.error)
             }
             HorizontalDivider()
-            TextButton(enabled = !clearingImages, onClick = {
+            TextButton(enabled = enabled && !clearingImages, onClick = {
                 clearingImages = true
                 cacheMessage = ""
                 scope.launch {

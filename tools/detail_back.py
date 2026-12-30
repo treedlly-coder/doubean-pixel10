@@ -16,9 +16,11 @@ if sys.argv[1] == 'prepare':
     patch(fixture['base']/'data/Details.kt','        if (item.id.isNotBlank()) return Details("8.6",',"""
         if ((item.section==Section.MOVIE && item.id=="1") || (item.section==Section.TV && item.id=="501")) {
             val error = if (item.section==Section.MOVIE) CatalogHttp(403) else CatalogHttp(429)
-            return Details("8.0","已读取的简介", emptyList(), emptyList(),votes=3756,
-                distribution=listOf(0.007,0.048,0.210,0.384,0.351),
-                limit=error.detailLimit(DetailPart.WEB))
+            val initial = Details("8.0","已读取的简介", emptyList(), emptyList(),votes=3756,
+                distribution=listOf(0.007,0.048,0.210,0.384,0.351))
+            partial(initial)
+            if (item.section==Section.TV) kotlinx.coroutines.delay(9500)
+            return initial.copy(limit=error.detailLimit(DetailPart.WEB))
         }
         if (item.id.isNotBlank()) return Details("8.6",""")
     patch(fixture['base']/'ui/PosterViewer.kt','                back.snapTo(it.progress',

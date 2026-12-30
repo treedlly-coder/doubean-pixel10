@@ -32,9 +32,9 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:A
     LaunchedEffect(growth) { if (growth.value<1f) growth.animateTo(1f,tween(280,easing=LinearEasing)) }
     val large=LocalDensity.current.fontScale>1.28f
     val scoreText=remember(valid) { "%.1f".format(Locale.ROOT,valid) }
-    val left=lerp(colors.surface,colors.tertiaryContainer,.68f)
-    val right=lerp(colors.surface,colors.secondaryContainer,.43f)
-    val peak=parts.indexOf(parts.max())+1
+    val left=lerp(colors.surface,colors.tertiaryContainer,.49f)
+    val right=lerp(colors.surface,colors.secondaryContainer,.33f)
+    val peak=remember(parts) { parts.indexOf(parts.max())+1 }
     val number:@Composable ()->Unit = {
         Rosette(colors.primary,78.dp) {
             Text(scoreText,color=colors.onPrimary,fontWeight=FontWeight.Black,
@@ -47,9 +47,9 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:A
             style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center)
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val stacked=large || maxWidth<334.dp
+        val stacked=large || maxWidth<320.dp
         val bars:@Composable (Modifier)->Unit = { modifier ->
-            Column(modifier.clip(RoundedCornerShape(24.dp)).background(right).padding(horizontal=8.dp,vertical=2.dp)) {
+            Column(modifier.motionRate(growth.isRunning).clip(RoundedCornerShape(24.dp)).background(right).padding(horizontal=8.dp)) {
                 for (star in 5 downTo 1) {
                     val fraction=parts[star-1]
                     val percent=remember(fraction) {
@@ -66,11 +66,13 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:A
                         val textColor=if (chosen) colors.onPrimaryContainer else colors.onSurface
                         Text("${star}星",style=MaterialTheme.typography.labelMedium,color=textColor)
                         val ink=if (chosen) colors.onPrimaryContainer else if (star==peak) colors.primary else colors.primary.copy(alpha=.67f)
-                        Canvas(Modifier.weight(1f).height(9.dp).clip(CircleShape).background(ink.copy(alpha=.12f))) {
+                        val height by animateDpAsState(if (chosen) 13.dp else if (star==peak) 11.dp else 8.dp,label="星级强调")
+                        Canvas(Modifier.weight(1f).height(height).clip(CircleShape).background(ink.copy(alpha=.12f))) {
                             val r=size.height/2
                             val t=((growth.value-(5-star)*.045f)/.82f).coerceIn(0f,1f)
                             val eased=1f-(1f-t)*(1f-t)*(1f-t)
-                            drawRoundRect(ink,size=size.copy(width=size.width*fraction.toFloat()*eased),
+                            val width = size.width*fraction.toFloat()*eased
+                            drawRoundRect(ink,size=size.copy(width=if (width>0f) width.coerceAtLeast(1f) else 0f),
                                 cornerRadius=androidx.compose.ui.geometry.CornerRadius(r,r))
                         }
                         Text(percent,Modifier.widthIn(min=44.dp),style=MaterialTheme.typography.labelMedium,
@@ -88,7 +90,7 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:A
             bars(Modifier.fillMaxWidth())
         } else Row(Modifier.height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
             Column(Modifier.fillMaxHeight().weight(.36f).clip(RoundedCornerShape(24.dp)).background(left).padding(6.dp),
-                verticalArrangement=Arrangement.SpaceEvenly,horizontalAlignment=Alignment.CenterHorizontally) {
+                verticalArrangement=Arrangement.spacedBy(18.dp, Alignment.CenterVertically),horizontalAlignment=Alignment.CenterHorizontally) {
                 Text("豆瓣评分",style=MaterialTheme.typography.titleSmall)
                 number()
                 label()

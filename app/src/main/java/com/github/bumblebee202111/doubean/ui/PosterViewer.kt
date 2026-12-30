@@ -53,6 +53,15 @@ internal fun PosterViewer(item: Title, onLoaded: () -> Unit = {}, close: () -> U
     val back = remember { Animatable(0f) }
     var direction by remember { mutableFloatStateOf(1f) }
     var returning by remember { mutableStateOf(false) }
+    var manipulating by remember { mutableStateOf(false) }
+    var animating by remember { mutableStateOf(false) }
+    fun animateImage(block: suspend () -> Unit) {
+        motion?.cancel()
+        motion = scope.launch(start=CoroutineStart.UNDISPATCHED) {
+            animating = true
+            try { block() } finally { animating = false }
+        }
+    }
     PredictiveBackHandler { events ->
         motion?.cancel()
         returning = true
@@ -73,7 +82,7 @@ internal fun PosterViewer(item: Title, onLoaded: () -> Unit = {}, close: () -> U
     }
     LaunchedEffect(Unit) { entrance.animateTo(1f,spring(.82f,500f)) }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()
-        .motionRate(returning || back.isRunning || entrance.isRunning || drop > 0f)
+        .motionRate(returning || back.isRunning || entrance.isRunning || manipulating || animating || drop > 0f)
         .graphicsLayer {
         val t = back.value.coerceIn(0f, 1f)
         alpha = (1f - drop/size.height.coerceAtLeast(1f)).coerceIn(.25f,1f) * (1f - .6f*t)
@@ -83,13 +92,13 @@ internal fun PosterViewer(item: Title, onLoaded: () -> Unit = {}, close: () -> U
     }.background(Color.Black).safeDrawingPadding()
         .pointerInput(item.page) {
             detectTapGestures(onDoubleTap = { pos ->
-                motion?.cancel()
+                if (returning || back.value>0f) return@detectTapGestures
                 val start = scale
                 val origin = shift
                 val target = if (start > 1f) 1f else 2.5f
                 val focus = pos - Offset(size.width*.5f,size.height*.5f)
                 val end = focus * (1f-target)
-                motion = scope.launch {
+                animateImage {
                     animate(0f,1f,animationSpec=tween(210)) { t,_ ->
                         scale = start + (target-start)*t
                         shift = origin + (end-origin)*t
@@ -101,40 +110,45 @@ internal fun PosterViewer(item: Title, onLoaded: () -> Unit = {}, close: () -> U
         .pointerInput(item.page) {
             awaitEachGesture {
                 val first = awaitFirstDown(requireUnconsumed=false)
+                if (returning || back.value>0f) return@awaitEachGesture
                 motion?.cancel()
                 val speed = VelocityTracker()
                 speed.addPosition(first.uptimeMillis,first.position)
                 var multi = false
                 var moved = false
-                do {
-                    val event = awaitPointerEvent()
-                    val touch = event.changes.first()
-                    speed.addPosition(touch.uptimeMillis,touch.position)
-                    multi = multi || event.changes.size > 1
-                    if (multi || (touch.position-first.position).getDistance() > viewConfiguration.touchSlop) moved = true
-                    if (moved) {
-                        val pan = event.calculatePan()
-                        val old = scale
-                        scale = (old * event.calculateZoom()).coerceIn(1f,5f)
-                        if (!multi && scale == 1f) {
-                            drop = (drop+pan.y).coerceAtLeast(0f)
-                        } else {
-                            drop = 0f
-                            val center = event.calculateCentroid(useCurrent=false)
-                            if (center != Offset.Unspecified) {
-                                val focus = center - Offset(size.width*.5f,size.height*.5f)
-                                val proposed = (shift-focus)*(scale/old)+focus+pan
-                                val dx = (scale-1f)*size.width/2f
-                                val dy = (scale-1f)*size.height/2f
-                                shift = Offset(proposed.x.coerceIn(-dx,dx),proposed.y.coerceIn(-dy,dy))
+                try {
+                    do {
+                        val event = awaitPointerEvent()
+                        if (returning || back.value>0f) return@awaitEachGesture
+                        val touch = event.changes.first()
+                        speed.addPosition(touch.uptimeMillis,touch.position)
+                        multi = multi || event.changes.size > 1
+                        if (multi || (touch.position-first.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                        if (moved) {
+                            manipulating = true
+                            val pan = event.calculatePan()
+                            val old = scale
+                            scale = (old * event.calculateZoom()).coerceIn(1f,5f)
+                            if (!multi && scale == 1f) {
+                                drop = (drop+pan.y).coerceAtLeast(0f)
+                            } else {
+                                drop = 0f
+                                val center = event.calculateCentroid(useCurrent=false)
+                                if (center != Offset.Unspecified) {
+                                    val focus = center - Offset(size.width*.5f,size.height*.5f)
+                                    val proposed = (shift-focus)*(scale/old)+focus+pan
+                                    val dx = (scale-1f)*size.width/2f
+                                    val dy = (scale-1f)*size.height/2f
+                                    shift = Offset(proposed.x.coerceIn(-dx,dx),proposed.y.coerceIn(-dy,dy))
+                                }
                             }
+                            event.changes.forEach { it.consume() }
                         }
-                        event.changes.forEach { it.consume() }
-                    }
-                } while (event.changes.any { it.pressed })
+                    } while (event.changes.any { it.pressed })
+                } finally { manipulating = false }
                 if (!multi && (drop > size.height*.20f || drop > 32.dp.toPx() && speed.calculateVelocity().y > 1100.dp.toPx())) {
                     close()
-                } else if (drop>0f) motion = scope.launch {
+                } else if (drop>0f) animateImage {
                     animate(drop,0f,animationSpec=spring(.84f,440f)) { v,_ -> drop=v.coerceAtLeast(0f) }
                 }
             }
@@ -213,7 +227,9 @@ internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifie
                             for (i in 1..8) for (j in 1..8) {
                                 val px = bitmap.getPixel(bitmap.width * i / 9, bitmap.height * j / 9)
                                 android.graphics.Color.colorToHSV(px,hsv)
-                                val weight = hsv[1] * hsv[2]
+                                // Ignore transparent edges and very bright highlights.
+                                if (android.graphics.Color.alpha(px)<200) continue
+                                val weight = hsv[1] * (1f-kotlin.math.abs(hsv[2]-.68f))
                                 if (weight > best) { best = weight; accent = Color(px) }
                             }
                             accent?.also { posterAccents.put(url,it) }

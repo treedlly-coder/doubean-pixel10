@@ -16,8 +16,16 @@ enum class DetailPart(val label: String) {
 }
 
 data class DetailLimit(val part: DetailPart, val cause: String, val blocksShort: Boolean) {
-    val message get() = "${part.label}未加载 · $cause" +
-        if (blocksShort) "。已暂停获取本条目的其他公开资料。" else "。可在评论页单独查看短评。"
+    val message get() = notice()
+    fun notice(shortUnavailable: Boolean = false, longPage: Boolean = false): String {
+        val missing = if (part == DetailPart.RATING && longPage) "评分分布未加载，未继续获取长评" else "${part.label}未加载"
+        val next = when {
+            blocksShort -> "已暂停获取本条目的其他公开资料。"
+            shortUnavailable -> "短评也暂时无法加载。"
+            else -> "可在评论页单独查看短评。"
+        }
+        return "$missing · $cause。$next"
+    }
 }
 
 internal fun Exception.detailLimit(part: DetailPart): DetailLimit? = when {

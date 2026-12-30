@@ -20,6 +20,10 @@ internal object Comments {
 
     const val GOOD=6
     const val POOR=7
+    private val blankLines = Regex("""\n[ \t]*(?:\n[ \t]*)+""")
+    internal fun paragraphs(text: String): String =
+        text.replace("\r\n","\n").replace('\r','\n').replace(blankLines,"\n\n").trim()
+
     fun spoiler(body:String)=listOf("剧透","剧洩","剧泄","泄底","劇透","剧 透","涉及结局","结局是","透露关键情节","spoiler")
         .any { body.contains(it,ignoreCase=true) }
 
@@ -46,7 +50,7 @@ internal object Comments {
         val rows = buildList {
             for (i in 0 until source.length()) {
                 val row = source.optJSONObject(i) ?: continue
-                val body = row.field("comment")
+                val body = paragraphs(row.field("comment"))
                 val id = row.optString("id", "").trim()
                 if (body.isBlank() || id.isBlank() || id == "null") continue
                 val rating = row.optJSONObject("rating")

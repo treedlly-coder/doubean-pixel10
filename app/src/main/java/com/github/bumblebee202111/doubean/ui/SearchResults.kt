@@ -64,8 +64,8 @@ internal class SearchSession(val query:String, filter:Int) {
                 if (offset == null) return@LaunchedEffect
                 val current = feeds[books] ?: SearchFeed()
                 try {
-                    if (offset == 0 && current.failure == null) delay(500)
-                    if (!books && category == 0 && current.failure == null) delay(150)
+                    if (offset == 0 && current.failure == null) delay(350)
+                    if (!books && category == 0 && current.failure == null) delay(95)
                     if (restriction != null) return@LaunchedEffect
                     val data = SubjectSearch.page(books,Hints.keyword(query),offset)
                     ensureActive()
@@ -114,13 +114,11 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
     } else hints[tab==1].orEmpty()
     val effective=Hints.effective(query, feeds[tab==1]?.term ?: feeds[tab!=1]?.term)
     val ranked = remember(tab,books,films,effective,tips) {
-        val visible =
         when (tab) {
-            0 -> SubjectSearch.ranked(effective,books,films)
-            1 -> books
-            else -> films.filter { it.section == Section.entries[tab-1] }
+            0 -> SubjectSearch.ranked(effective,books,films,tips)
+            1 -> Hints.prioritize(books,effective,tips)
+            else -> Hints.prioritize(films.filter { it.section == Section.entries[tab-1] },effective,tips)
         }
-        Hints.prioritize(visible,effective,tips)
     }
     val rows = remember(ranked,options) { options.applyTo(ranked,true) }
     val groups = sources
@@ -144,7 +142,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
         QuickMark(item,active,overview,{quick=null},open,verified,{ saved(item,it) })
     }
     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
-        if (!SubjectSearch.isIsbn(query)) FilterChip(people,{ focus.clearFocus();people=!people;state.requestScrollToItem(0) },
+        if (!SubjectSearch.isIsbn(query)) FilterChip(people,{ view.feedback(Feedback.Light);focus.clearFocus();people=!people;state.requestScrollToItem(0) },
             label={Text("人物")},leadingIcon={Icon(Glyph.Person,null,Modifier.size(16.dp))})
         Text(options.label.ifBlank { "长按条目快速标记" }.let { if (options==Facets()) it else "已加载中 ${rows.size}/${ranked.size} · $it" },Modifier.weight(1f).padding(horizontal=9.dp),
             style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -153,7 +151,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
         }
     }
     if (fetching && rows.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
-    LazyColumn(state = state, modifier = Modifier.fillMaxSize(),
+    LazyColumn(state = state, modifier = Modifier.fillMaxSize().motionRate(state.isScrollInProgress),
         contentPadding = PaddingValues(horizontal=16.dp,vertical=8.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
         val suggestions=if (people) (hints[true].orEmpty()+hints[false].orEmpty()).filter { it.person } else tips.take(6)
@@ -188,6 +186,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
             Surface(modifier=Modifier.clip(MaterialTheme.shapes.large).combinedClickable(
                 onClick={ pick(row) },onLongClickLabel="快速标记",onLongClick={
                     focus.clearFocus()
+                    view.feedback(Feedback.Selection)
                     quick=row
                 }),shape=MaterialTheme.shapes.large,
                 color=MaterialTheme.colorScheme.surfaceContainerLow) {

@@ -5,6 +5,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import android.content.Intent
@@ -44,7 +47,7 @@ private enum class DetailSlot { Hero, Switch, Score, Mark }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DetailsScreen(
-    subject: Title, details: MutableMap<String, Details>, firstPages: PreviewCache<Pair<String,Boolean>,CommentPage>, visible: Boolean,
+    subject: Title, details: PreviewCache<String, Details>, firstPages: PreviewCache<Pair<String,Boolean>,CommentPage>, visible: Boolean,
     active: Boolean, verified: () -> Unit, saved: (com.github.bumblebee202111.doubean.feature.login.PersonalRating) -> Unit,
     related: (Title) -> Unit,
     open: (Page) -> Unit, back: () -> Unit, cover: @Composable (Title, Modifier) -> Unit, overview:Overview, seek:suspend (Float?)->Unit
@@ -125,11 +128,10 @@ internal fun DetailsScreen(
         problem = null
         try {
             val detail = DetailsSource.load(subject) { result = it }
-            if (detail.limit != null) {
+            if (detail.limit != null || detail.retryAfter > 0L) {
                 // A partial success is visible on this screen only. Reopening can try again.
                 details.remove(subject.page)
             } else {
-                if (details.size >= 12 && subject.page !in details) details.remove(details.keys.first())
                 details[subject.page] = detail
             }
             result = detail
@@ -180,7 +182,39 @@ internal fun DetailsScreen(
     if (showCopy && visible) WorkCopySheet(displayed,current) { showCopy=false }
     var expanded by androidx.compose.runtime.saveable.rememberSaveable(subject.page) { mutableStateOf(false) }
     var overflow by remember(subject) { mutableStateOf(false) }
-    Surface(Modifier.fillMaxSize().graphicsLayer { scaleX = scale.value; scaleY = scale.value }) {
+    val commentPage: @Composable () -> Unit = {
+        Row(Modifier.padding(horizontal=16.dp,vertical=6.dp),
+            verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) { DetailSwitch(pager,::tab) }
+            if (filters.order!=2 && filters.stars>0) {
+                val tag=when(val stars=filters.stars) {
+                    Comments.GOOD -> "好评"
+                    Comments.POOR -> "差评"
+                    else -> "${stars}星"
+                }
+                Surface(onClick={
+                    view.feedback(Feedback.Light)
+                    filters.filter(0)
+                },shape=CircleShape,color=colors.primaryContainer,
+                    modifier=Modifier.semantics { contentDescription="清除${tag}筛选" }) {
+                    Row(Modifier.heightIn(min=48.dp).padding(horizontal=12.dp),
+                        verticalAlignment=Alignment.CenterVertically) {
+                        Text(tag,maxLines=1,style=MaterialTheme.typography.labelLarge)
+                        Icon(Glyph.Close,null,Modifier.padding(start=4.dp).size(16.dp))
+                    }
+                }
+            }
+        }
+        comments()
+    }
+    val preview by remember(readingBack) { derivedStateOf { readingBack.value > 0f } }
+    val shield = if (!preview) Modifier else Modifier.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+        }
+    }
+    Surface(Modifier.fillMaxSize().then(shield).graphicsLayer { scaleX = scale.value; scaleY = scale.value }) {
         val barColor=if (!collapsed && pager.currentPage==0 && review==null) background else colors.surface
         val sides=WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
         Column(Modifier.background(barColor).statusBarsPadding().background(colors.surface).navigationBarsPadding()) {
@@ -198,8 +232,9 @@ internal fun DetailsScreen(
                             onLongClickLabel="复制作品信息",onLongClick={showCopy=true},onClick={showCopy=true}) else Modifier,
                             style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
-                    if (compactScore!=null && (collapsed || pager.currentPage==1 || review!=null)) {
-                        Text(compactScore, maxLines=1, color=colors.primary, fontWeight=FontWeight.Bold,
+                    androidx.compose.animation.AnimatedVisibility(compactScore!=null &&
+                        (collapsed || pager.currentPage==1 || review!=null)) {
+                        Text(compactScore.orEmpty(), maxLines=1, color=colors.primary, fontWeight=FontWeight.Bold,
                             style=MaterialTheme.typography.labelLarge, modifier=Modifier.padding(horizontal=4.dp))
                     }
                     if (review==null) IconButton(onClick={
@@ -224,12 +259,11 @@ internal fun DetailsScreen(
             }
             val article = review
             if (article != null) {
-                val preview by remember(readingBack) { derivedStateOf { readingBack.value > 0f } }
                 Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(sides).motionRate(preview)) {
                     // Mount the previous local list only during the gesture. Its network effect
                     // remains disabled and its nodes are not exposed to accessibility services.
                     if (preview) Column(Modifier.matchParentSize().clearAndSetSemantics {}) {
-                        comments()
+                        commentPage()
                     }
                     Surface(Modifier.matchParentSize().graphicsLayer {
                         val progress = readingBack.value.coerceIn(0f,1f)
@@ -250,30 +284,7 @@ internal fun DetailsScreen(
                     verticalAlignment = androidx.compose.ui.Alignment.Top) { index ->
                     if (index == 1) {
                         Column(Modifier.fillMaxSize().windowInsetsPadding(sides)) {
-                            Row(Modifier.padding(horizontal=16.dp,vertical=6.dp),
-                                verticalAlignment=Alignment.CenterVertically,
-                                horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                Box(Modifier.weight(1f)) { DetailSwitch(pager,::tab) }
-                                if (filters.order!=2 && filters.stars>0) {
-                                    val tag=when(val stars=filters.stars) {
-                                        Comments.GOOD -> "好评"
-                                        Comments.POOR -> "差评"
-                                        else -> "${stars}星"
-                                    }
-                                    Surface(onClick={
-                                        view.feedback(Feedback.Light)
-                                        filters.filter(0)
-                                    },shape=CircleShape,color=colors.primaryContainer,
-                                        modifier=Modifier.semantics { contentDescription="清除${tag}筛选" }) {
-                                        Row(Modifier.heightIn(min=48.dp).padding(horizontal=12.dp),
-                                            verticalAlignment=Alignment.CenterVertically) {
-                                            Text(tag,maxLines=1,style=MaterialTheme.typography.labelLarge)
-                                            Icon(Glyph.Close,null,Modifier.padding(start=4.dp).size(16.dp))
-                                        }
-                                    }
-                                }
-                            }
-                            comments()
+                            commentPage()
                         }
                     } else {
                         LazyColumn(state=list,modifier=Modifier.motionRate(list.isScrollInProgress),contentPadding=PaddingValues(bottom=26.dp),
@@ -301,7 +312,7 @@ internal fun DetailsScreen(
                                             tab(1)
                                         }
                                         if (current?.limit?.part == DetailPart.RATING) {
-                                            AccessNotice(current.limit.message)
+                                            AccessNotice(current.limit.notice(restriction!=null))
                                         }
                                     }
                                 }
@@ -337,17 +348,18 @@ internal fun DetailsScreen(
                                         Text(if (book) "内容简介" else "剧情简介",Modifier.weight(1f),
                                             style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
                                         if (expanded || overflow) FilledTonalIconButton(onClick={expanded=!expanded},
-                                            modifier=Modifier.size(38.dp)) {
+                                            modifier=Modifier.size(48.dp)) {
                                             Icon(if (expanded) Glyph.ExpandLess else Glyph.ExpandMore,
                                                 if (expanded) "收起" else "展开")
                                         }
                                     }
                                     Spacer(Modifier.height(6.dp))
-                                    Text(data.description,Modifier.animateContentSize()
-                                        .clickable(enabled=expanded || overflow) { expanded=!expanded },
-                                        style=MaterialTheme.typography.bodyLarge,lineHeight=28.sp,
-                                        maxLines=if (expanded) Int.MAX_VALUE else 4,overflow=TextOverflow.Ellipsis,
-                                        onTextLayout={ if (!expanded) overflow=it.hasVisualOverflow })
+                                    SelectionContainer {
+                                        Text(data.description,Modifier.animateContentSize(),
+                                            style=MaterialTheme.typography.bodyLarge,lineHeight=28.sp,
+                                            maxLines=if (expanded) Int.MAX_VALUE else 4,overflow=TextOverflow.Ellipsis,
+                                            onTextLayout={ if (!expanded) overflow=it.hasVisualOverflow })
+                                    }
                                 }
                                 if (Companions.creator(subject,data).isNotBlank()) panel(key="creator") {
                                     val role=if (book) "作者" else "导演"
@@ -386,10 +398,13 @@ internal fun DetailsScreen(
                                                 }
                                                 showPerson(PersonRef(person.name,role,person.avatar,origin=subject))
                                             }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Box(Modifier.size(66.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiaryContainer),
+                                                val accent = if ("导演" in person.role) colors.tertiaryContainer else colors.secondaryContainer
+                                                Box(Modifier.size(62.dp).clip(CircleShape).background(
+                                                    androidx.compose.ui.graphics.Brush.linearGradient(listOf(
+                                                        lerp(colors.surface,accent,.78f), colors.surfaceContainerHigh))),
                                                     contentAlignment = Alignment.Center) {
-                                                    Text(person.name.take(1), style = MaterialTheme.typography.titleLarge,
-                                                        color = MaterialTheme.colorScheme.onTertiaryContainer)
+                                                    Text(person.name.take(1), Modifier.clearAndSetSemantics {},
+                                                        style=MaterialTheme.typography.titleLarge,color=colors.onSurfaceVariant)
                                                     if (person.avatar != null) AsyncImage(person.avatar, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                                 }
                                                 Text(person.name, Modifier.padding(top = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -408,7 +423,7 @@ internal fun DetailsScreen(
                                     ExtraText(if (book) "出版信息" else "详细资料",facts.joinToString("\n"))
                                 }
                                 if (data.limit?.part == DetailPart.WEB) panel(key="webNotice") {
-                                    AccessNotice(data.limit.message)
+                                    AccessNotice(data.limit.notice(restriction!=null))
                                 }
                                 restriction?.let { reason ->
                                     panel(key="pausedDetails") { AccessNotice("$source · $reason") }
@@ -466,7 +481,7 @@ private fun LazyListScope.panel(key:String?=null,content:@Composable ()->Unit) {
 }
 
 @Composable
-private fun RelatedTitles(subject: Title, data: Details, cache: MutableMap<String,Details>, visible:Boolean, limit:(String)->Unit, select: (Title) -> Unit) {
+private fun RelatedTitles(subject: Title, data: Details, cache: PreviewCache<String,Details>, visible:Boolean, limit:(String)->Unit, select: (Title) -> Unit) {
     var rows by remember(subject) { mutableStateOf(data.related) }
     LaunchedEffect(subject, data, visible) {
         if (!visible) return@LaunchedEffect

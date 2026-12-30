@@ -38,16 +38,17 @@ s=s.replace(grid_anchor,"""
             }
         }
 """+grid_anchor)
-panel='    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())'
+panel='    val accountScroll = rememberScrollState()'
 assert s.count(panel)==1
-s=s.replace(panel,"""
-    val observedScroll = rememberScrollState()
-    LaunchedEffect(observedScroll) {
-        snapshotFlow { observedScroll.value > 60 }.collect { moved ->
-            android.util.Log.i("CapsuleTest","scrolled="+moved+" max="+observedScroll.maxValue)
+s=s.replace(panel,panel+"""
+    LaunchedEffect(accountScroll) {
+        snapshotFlow { accountScroll.value > 60 }.collect { moved ->
+            android.util.Log.i("CapsuleTest","scrolled="+moved+" max="+accountScroll.maxValue)
         }
-    }
-    Column(Modifier.fillMaxSize().verticalScroll(observedScroll)""")
+    }""")
+anchor="            if (start!=null && start==currentRoute) navigateBack()"
+assert s.count(anchor)==1
+s=s.replace(anchor,'            android.util.Log.i("CapsuleTest","back stable="+(start==currentRoute))\n'+anchor)
 anchor="                    recordResult(checking,issue)"
 assert s.count(anchor)==1
 s=s.replace(anchor,anchor+'\n                    android.util.Log.i("CapsuleTest","complete="+checking+" error="+issue?.code)')

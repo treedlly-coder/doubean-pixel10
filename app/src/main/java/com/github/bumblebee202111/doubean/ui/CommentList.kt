@@ -1,6 +1,7 @@
 package com.github.bumblebee202111.doubean.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.geometry.Offset
@@ -79,8 +80,8 @@ internal fun rememberCommentList(
     val order=filters.order
     val feed=feeds[if (order==1) 1 else 0]
     val blocked = details?.limit?.blocksShort == true
-    LaunchedEffect(subject,selected,order,feed.request,blocked,restricted) {
-        if (!selected || order==2 || feed.problem!=null || blocked || restricted!=null) return@LaunchedEffect
+    LaunchedEffect(subject,selected,order,feed.request,blocked,restricted,detailsLoading) {
+        if (!selected || order==2 || feed.problem!=null || blocked || restricted!=null || detailsLoading) return@LaunchedEffect
         if (feed.next!=0 && feed.request==0) return@LaunchedEffect
         val offset=feed.next ?: return@LaunchedEffect
         feed.busy=true
@@ -112,7 +113,9 @@ internal fun rememberCommentList(
         val reviews=details?.reviews.orEmpty()
         val position=filters.positions[order]
         val colors=MaterialTheme.colorScheme
-        val stop = restricted ?: details?.limit?.takeIf { order==2 || it.blocksShort }?.message
+        val stop = if (order==2 && details?.limit!=null)
+            details.limit.notice(shortUnavailable=restricted!=null, longPage=true)
+        else restricted ?: details?.limit?.takeIf { it.blocksShort }?.message
         fun chooseStars(value: Int) {
             if (value != stars) view.feedback(Feedback.Light)
             filters.filter(value)
@@ -155,7 +158,7 @@ internal fun rememberCommentList(
                         Comments.POOR -> "1–2 星"
                         else -> "$stars 星"
                     }
-                    if (stop!=null && source.isNotEmpty()) Text(stop,style=MaterialTheme.typography.bodySmall,color=colors.error)
+                    if (stop!=null && source.isNotEmpty()) Text(stop,style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
                     Text("$mode · $tag · ${filtered.size} 条 / 已加载 ${source.size} 条",style=MaterialTheme.typography.labelMedium,
                         color=colors.onSurfaceVariant)
                 }
@@ -202,7 +205,7 @@ internal fun rememberCommentList(
                             else if (detailsLoading) ReadingPlaceholder()
                             else Text("暂未获取到公开长评",style=MaterialTheme.typography.bodyMedium)
                         }
-                        if (stop!=null && reviews.isNotEmpty()) item { Text(stop,color=colors.error) }
+                        if (stop!=null && reviews.isNotEmpty()) item { Text(stop,color=colors.onSurfaceVariant) }
                         items(reviews,key={ "long-"+it.id }) { review ->
                             Surface(enabled=stop==null,onClick={if (review.spoiler) pending=review else onReview(review)},
                                 color=colors.surfaceContainerLow,shape=MaterialTheme.shapes.large) {
@@ -216,6 +219,7 @@ internal fun rememberCommentList(
                     } else {
                         items(filtered,key={ "short-"+it.id },contentType={"comment"}) { c ->
                             CommentCard(c,revealed[c.id]==true) {
+                                view.feedback(Feedback.Light)
                                 if (revealed.remove(c.id)==null) revealed[c.id]=true
                             }
                         }
@@ -223,7 +227,7 @@ internal fun rememberCommentList(
                         // when comments replace it. Only real comments keep a stable ID.
                         item {
                             when {
-                                feed.busy && source.isEmpty() -> ReadingPlaceholder()
+                                (feed.busy || detailsLoading && stop==null) && source.isEmpty() -> ReadingPlaceholder()
                                 feed.busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
                                 stop!=null -> {
                                     if (source.isEmpty()) {
@@ -256,8 +260,8 @@ internal fun rememberCommentList(
             }
         }
         // Fetch at most once per forward gesture. Never chase a sparse filter or retry an error.
-        LaunchedEffect(position,selected,stars,stop) {
-            if (order==2 || !selected || stars!=0 || stop!=null) return@LaunchedEffect
+        LaunchedEffect(position,selected,stars,stop,detailsLoading) {
+            if (order==2 || !selected || stars!=0 || stop!=null || detailsLoading) return@LaunchedEffect
             var requested=false
             snapshotFlow {
                 val layout=position.layoutInfo
@@ -288,7 +292,7 @@ internal fun ReadingPlaceholder() {
 @Composable
 private fun CommentCard(c:ShortComment,shown:Boolean,toggle:()->Unit) {
     val colors=MaterialTheme.colorScheme
-    Column(verticalArrangement=Arrangement.spacedBy(9.dp)) {
+    Column(Modifier.animateContentSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(32.dp).clip(CircleShape).background(colors.secondaryContainer),contentAlignment=Alignment.Center) {
                 Text(c.author.take(1),style=MaterialTheme.typography.titleSmall,color=colors.onSecondaryContainer)
@@ -298,12 +302,12 @@ private fun CommentCard(c:ShortComment,shown:Boolean,toggle:()->Unit) {
                 Text(c.author,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleSmall)
                 if (c.date.isNotBlank()) Text(c.date,style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
             }
-            if (c.stars>0) Text("★".repeat(c.stars)+"☆".repeat(5-c.stars),
+            if (c.stars in 1..5) Text("★".repeat(c.stars)+"☆".repeat(5-c.stars),
                 style=MaterialTheme.typography.labelLarge,color=colors.primary)
         }
         if (c.spoiler && !shown) {
             FilledTonalButton(onClick=toggle) { Text("可能含剧透，点击查看") }
-        } else Text(c.body,style=MaterialTheme.typography.bodyLarge,lineHeight=27.sp,
+        } else Text(c.body,style=MaterialTheme.typography.bodyLarge,lineHeight=28.sp,
             color=colors.onSurface, modifier=Modifier.fillMaxWidth())
         Row(verticalAlignment=Alignment.CenterVertically) {
             if (c.votes>0) Text("${c.votes} 人觉得有用",style=MaterialTheme.typography.labelMedium,color=colors.onSurfaceVariant)

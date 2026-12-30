@@ -57,6 +57,28 @@ internal object SubjectSearch {
             URLEncoder.encode(text,"UTF-8") + "&start=$start&count=$PAGE"
     }
 
+    private fun simple(name: String): String =
+        if (name.any { it.code in 0x3400..0x9fff })
+            traditional?.let { synchronized(it) { it.transliterate(name) } } ?: name
+        else name
+
+    // Only use fields already returned by subject search. Do not fan out into details.
+    private fun JSONObject.names(vararg keys: String): List<String> = buildList {
+        fun addName(value: Any?) {
+            val text = when (value) {
+                is JSONObject -> value.field("name")
+                is String -> value.trim()
+                else -> return
+            }
+            if (text.isNotEmpty()) add(text.take(120))
+        }
+        for (key in keys) {
+            val list=optJSONArray(key)
+            if (list==null) addName(opt(key))
+            else for (i in 0 until minOf(list.length(),6)) addName(list.opt(i))
+        }
+    }.distinct()
+
     // A movie response contains movies AND television. Keep the wire order and
     // advance by all returned entries including collection charts and duplicates.
     fun parse(books: Boolean, raw: String, start: Int): SearchBatch {
@@ -81,9 +103,17 @@ internal object SubjectSearch {
             row.put("id",id)
             val title = Catalog.collectionTitle(type,row) ?: continue
             val info = title.subtitle.ifBlank { row.field("abstract") }
-            val desc = if (title.year.isBlank() || title.year in info) info else
-                listOf(title.year,info).filter { it.isNotBlank() }.joinToString(" / ")
-            parsed.add(title.copy(subtitle = desc))
+            val aliases = row.names("original_title","aka","aka_cn","other_title","alt_title")
+            val credits = if (books) row.names("author","authors").take(2) + row.names("publisher").take(1)
+                          else row.names("directors","director").take(2)
+            val desc = buildList {
+                if (title.year.isNotBlank() && title.year !in info) add(title.year)
+                addAll(credits.filterNot { it in info })
+                if (info.isNotBlank()) add(info)
+            }.distinct().joinToString(" / ")
+            val names = (listOf(title.title)+aliases).asSequence().take(10)
+                .map { Hints.normalized(simple(it)) }.filter { it.isNotBlank() }.distinct().toList()
+            parsed.add(title.copy(subtitle = desc, searchNames = names))
         }
         val next = start + items.length()
         val total = page.optInt("total",-1)
@@ -92,9 +122,7 @@ internal object SubjectSearch {
     }
 
     suspend fun page(books: Boolean, query: String, start: Int): SearchBatch = withContext(Dispatchers.IO) {
-        val raw = if (query.any { it.code in 0x3400..0x9fff }) {
-            traditional?.let { synchronized(it) { it.transliterate(query) } } ?: query
-        } else query
+        val raw = simple(query)
         try {
             parse(books,Catalog.get(url(books,raw,start),"https://m.douban.com/search/"),start).copy(term=raw)
         } catch (e: Exception) {
@@ -109,13 +137,13 @@ internal object SubjectSearch {
         }
     }
 
-    fun ranked(query: String, books: List<Title>, screen: List<Title>): List<Title> {
+    fun ranked(query: String, books: List<Title>, screen: List<Title>, tips: List<Hint> = emptyList()): List<Title> {
         val fifo = buildList<Title> {
             for (i in 0 until maxOf(books.size,screen.size)) {
                 books.getOrNull(i)?.let { add(it) }
                 screen.getOrNull(i)?.let { add(it) }
             }
         }
-        return fifo.take(30).sortedByDescending { normalize(it.title).equals(query,true) } + fifo.drop(30)
+        return Hints.prioritize(fifo,query,tips)
     }
 }

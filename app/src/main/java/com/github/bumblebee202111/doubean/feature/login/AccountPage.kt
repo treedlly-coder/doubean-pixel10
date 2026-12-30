@@ -54,25 +54,20 @@ fun AccountPage(
     val view = remember(page) {
         WebView(context).apply {
             settings.apply {
-                javaScriptEnabled = true
+                accountDefaults()
                 domStorageEnabled = true
-                allowFileAccess = false
-                allowContentAccess = false
-                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                javaScriptCanOpenWindowsAutomatically = false
                 setSupportMultipleWindows(false)
                 builtInZoomControls = true
                 displayZoomControls = false
                 useWideViewPort = true
                 loadWithOverviewMode = true
-                safeBrowsingEnabled = true
-                cacheMode = WebSettings.LOAD_NO_CACHE
             }
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 private var generation = 0
                 private var failed = false
+                private var slow: Job? = null
                 private var check: Job? = null
                 override fun shouldOverrideUrlLoading(v: WebView, req: WebResourceRequest): Boolean {
                     if (!req.isForMainFrame) return req.url.scheme != "https" && req.url.scheme != "about"
@@ -82,6 +77,7 @@ fun AccountPage(
                 }
 
                 override fun onPageStarted(v: WebView, url: String, icon: Bitmap?) {
+                    slow?.cancel()
                     check?.cancel()
                     generation++
                     failed = false
@@ -98,11 +94,12 @@ fun AccountPage(
                     notice = null
                     alternate = false
                     val step = generation
-                    v.postDelayed({
+                    slow = scope.launch {
+                        delay(18_000)
                         if (step == generation && busy && v.isAttachedToWindow) {
                             notice = "加载较慢，可继续等待或重新打开。"
                         }
-                    }, 18000)
+                    }
                 }
                 override fun onReceivedError(v: WebView, req: WebResourceRequest, error: WebResourceError) {
                     if (req.isForMainFrame) {
@@ -120,6 +117,7 @@ fun AccountPage(
                 }
                 override fun onPageFinished(v: WebView, url: String) {
                     if (v.url != url || !v.isAttachedToWindow) return
+                    slow?.cancel()
                     busy = false
                     if (failed) return
                     if (!WebPolicy.proofPage(url)) {
@@ -254,15 +252,9 @@ internal suspend fun accountRequest(
         val browser = WebView(context)
         try {
             browser.settings.apply {
+                accountDefaults()
                 if (!viaMine) ratingLayout()
-                javaScriptEnabled = true
                 blockNetworkImage = true
-                allowFileAccess = false
-                allowContentAccess = false
-                safeBrowsingEnabled = true
-                javaScriptCanOpenWindowsAutomatically = false
-                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                cacheMode = WebSettings.LOAD_NO_CACHE
             }
             CookieManager.getInstance().setAcceptThirdPartyCookies(browser, false)
             browser.webViewClient = object : WebViewClient() {
@@ -341,6 +333,17 @@ private suspend fun runAccountScript(
     return extract()
 }
 
+@SuppressLint("SetJavaScriptEnabled")
+private fun WebSettings.accountDefaults() {
+    javaScriptEnabled = true
+    allowFileAccess = false
+    allowContentAccess = false
+    safeBrowsingEnabled = true
+    javaScriptCanOpenWindowsAutomatically = false
+    mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+    cacheMode = WebSettings.LOAD_NO_CACHE
+}
+
 private fun releaseReader(view: WebView) {
     view.webViewClient = WebViewClient()
     view.webChromeClient = null
@@ -365,6 +368,7 @@ internal fun ShelfReader(
     val resetIdentity by rememberUpdatedState(identityCheck)
     val respond by rememberUpdatedState(result)
     val events = remember { Channel<Loaded>(Channel.CONFLATED) }
+    DisposableEffect(events) { onDispose { events.cancel() } }
     var prompt by remember { mutableStateOf<SessionProblem?>(null) }
     var domain by remember { mutableStateOf("") }
     var pending by remember { mutableStateOf(false) }
@@ -372,15 +376,9 @@ internal fun ShelfReader(
     val browser = remember {
         WebView(context).apply {
             settings.apply {
-                javaScriptEnabled = true
+                accountDefaults()
                 domStorageEnabled = true
-                allowFileAccess = false
-                allowContentAccess = false
-                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                javaScriptCanOpenWindowsAutomatically = false
-                cacheMode = WebSettings.LOAD_NO_CACHE
                 if (!interactive) blockNetworkImage = true
-                safeBrowsingEnabled = true
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 builtInZoomControls = true

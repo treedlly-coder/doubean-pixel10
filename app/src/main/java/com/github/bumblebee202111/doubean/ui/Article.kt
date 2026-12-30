@@ -28,10 +28,12 @@ import kotlinx.coroutines.CancellationException
 internal fun Article(subject:Title, review:Review, toolsVisible:Boolean, showTools:(Boolean)->Unit,
                      limit:(String)->Unit, original:()->Unit) {
     val context = LocalContext.current
+    val view = androidx.compose.ui.platform.LocalView.current
     val prefs = remember(context) { context.getSharedPreferences("appearance",0) }
     var size by remember { mutableIntStateOf(prefs.getInt("article_size",1).coerceIn(0,3)) }
     var airy by remember { mutableStateOf(prefs.getBoolean("article_airy",false)) }
     fun resize(n:Int) {
+        view.feedback(Feedback.Light)
         size=n.coerceIn(0,3)
         prefs.edit().putInt("article_size",size).apply()
     }
@@ -76,6 +78,7 @@ internal fun Article(subject:Title, review:Review, toolsVisible:Boolean, showToo
             TextButton(enabled=size>0,onClick={resize(size-1)}) { Text("小字") }
             TextButton(enabled=size<3,onClick={resize(size+1)}) { Text("大字") }
             TextButton(onClick={
+                view.feedback(Feedback.Light)
                 airy=!airy
                 prefs.edit().putBoolean("article_airy",airy).apply()
             }) { Text(if (airy) "行距宽松" else "行距适中") }
@@ -93,7 +96,10 @@ internal fun Article(subject:Title, review:Review, toolsVisible:Boolean, showToo
             }
         },contentPadding=PaddingValues(horizontal=20.dp,vertical=16.dp),
         verticalArrangement=Arrangement.spacedBy(if (airy) 20.dp else 14.dp)) {
-        item { Text(review.heading,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold) }
+        item {
+            Text(review.heading,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,
+                lineHeight=34.sp)
+        }
         if (review.author.isNotBlank()) item { Text(review.author,color=ink.primary,style=MaterialTheme.typography.titleSmall) }
         val failure = failed
         if (failure != null) item {
@@ -102,13 +108,13 @@ internal fun Article(subject:Title, review:Review, toolsVisible:Boolean, showToo
         } else if (paragraphs==null) item { ReadingPlaceholder() }
         items(paragraphs.orEmpty(),contentType={it.kind}) { block ->
             val body = (15+size*2).sp
-            val height = (25+size*3+if (airy) 5 else 0).sp
+            val height = (26+size*3+if (airy) 5 else 0).sp
             SelectionContainer {
                 when (block.kind) {
                     BlockKind.HEADING -> Text(block.text,Modifier.padding(top=8.dp),
                         fontSize=(18+size*2).sp,lineHeight=height,fontWeight=FontWeight.Bold)
                     BlockKind.QUOTE -> Surface(shape=RoundedCornerShape(16.dp),color=ink.surfaceContainer) {
-                        Text(block.text,Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=10.dp),
+                        Text(block.text,Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=13.dp),
                             fontSize=body,lineHeight=height,color=ink.onSurfaceVariant)
                     }
                     BlockKind.TEXT -> Text(block.text,color=bodyInk,style=MaterialTheme.typography.bodyLarge,fontSize=body,lineHeight=height)

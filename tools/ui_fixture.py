@@ -89,7 +89,7 @@ patch(base/'feature/login/AccountPage.kt','    val respond by rememberUpdatedSta
 patch(base/'ui/Shelf.kt','prefs.getBoolean("verified", false)','true')
 
 patch(base/'data/SubjectSearch.kt','internal object SubjectSearch {','internal object SubjectSearch {\n    private val failNext = java.util.concurrent.atomic.AtomicBoolean(true)')
-patch(base/'data/SubjectSearch.kt','        val raw = if (query.any', '''        if (query=="李明") android.util.Log.i("FixtureBlocked","works")
+patch(base/'data/SubjectSearch.kt','        val raw = simple(query)', '''        if (query=="李明") android.util.Log.i("FixtureBlocked","works")
         if (!books && start > 0 && failNext.getAndSet(false)) throw java.net.SocketTimeoutException()
         val section = if (books) Section.BOOK else Section.TV
         val rows = Catalog.samples(section)
@@ -104,7 +104,7 @@ patch(base/'data/SubjectSearch.kt','        val raw = if (query.any', '''       
         val subjects = JSONObject().put("start",start).put("total",rows.size).put("items",items)
         val parsed = parse(books,JSONObject().put("subjects",subjects).toString(),start)
         if (query.isNotEmpty()) return@withContext parsed.copy(rows=parsed.rows.map { it.copy(image=rows.first().image) })
-        val raw = if (query.any''')
+        val raw = simple(query)''')
 
 patch(base/'data/Explore.kt','        val raw=Catalog.get(url(section,filters,start)', '''        if (start>=0) return@withContext SearchBatch(Catalog.samples(section).map {
             it.copy(title="探索条目"+it.id,votes=888,year="2023")

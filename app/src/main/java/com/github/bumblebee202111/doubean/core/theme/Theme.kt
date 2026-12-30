@@ -143,8 +143,8 @@ fun DoubeanTheme(
     // Keep the system accent and enough separation between adjacent dark surfaces.
     val colorScheme = if (!darkTheme) scheme else scheme.copy(
         background = Color.Black, surfaceContainerLowest = Color.Black,
-        surface = lerp(scheme.surface, Color.Black, .56f),
-        surfaceDim = lerp(scheme.surfaceDim, Color.Black, .56f),
+        surface = lerp(scheme.surface, Color.Black, .68f),
+        surfaceDim = lerp(scheme.surfaceDim, Color.Black, .68f),
         surfaceContainerLow = lerp(scheme.surfaceContainerLow, Color.Black, .26f),
         surfaceContainer = lerp(scheme.surfaceContainer, Color.Black, .15f),
         surfaceContainerHigh = lerp(scheme.surfaceContainerHigh, Color.Black, .08f)

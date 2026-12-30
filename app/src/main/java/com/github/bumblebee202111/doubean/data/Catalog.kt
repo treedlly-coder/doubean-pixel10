@@ -30,7 +30,8 @@ enum class Section(val title: String, val label: String, val site: String, val l
 
 data class Title(val id: String, val title: String, val image: String?, val note: String, val section: Section,
                  val subtitle: String = "", val alternatives: List<String> = emptyList(),
-                 val score: String = "", val votes: Int = 0, val year: String = "") {
+                 val score: String = "", val votes: Int = 0, val year: String = "",
+                 val searchNames: List<String> = emptyList()) {
     val posters get() = (listOfNotNull(image) + alternatives).distinct()
     val page get() = "https://${section.site}.douban.com/subject/$id/"
 }
@@ -70,9 +71,14 @@ object Catalog {
     internal val userAgent = "Doubean/" + com.github.bumblebee202111.doubean.BuildConfig.VERSION_NAME + " (Android; public catalog)"
 
     private val requests = InFlight<Pair<String,String>,String>()
+    private val cooldown = ReadCooldown()
+    private val errorField = Regex(""""(?:banned|code)"\s*:""")
 
     internal suspend fun get(url: String, referer: String): String =
-        requests.read(url to referer) { fetch(url,referer) }
+        requests.read(url to referer) {
+            cooldown.check(url)
+            fetch(url,referer)
+        }
 
     private suspend fun fetch(url: String, referer: String): String =
         suspendCancellableCoroutine { result ->
@@ -86,10 +92,18 @@ object Catalog {
                         val body = response.use {
                             if (!it.isSuccessful) throw CatalogHttp(it.code)
                             if (it.request.url.host in setOf("sec.douban.com","accounts.douban.com")) throw SiteCheck()
-                            it.body.string().also(::rejectVerificationPage)
+                            it.body.string().also { text ->
+                                rejectVerificationPage(text)
+                                // A JSON denial can have a successful HTTP status.
+                                if (text.firstOrNull { c -> !c.isWhitespace() } == '{' && errorField.containsMatchIn(text)) {
+                                    try { JSONObject(text).checkCatalogAccess() }
+                                    catch (_: org.json.JSONException) { /* handled by the endpoint parser */ }
+                                }
+                            }
                         }
                         result.resume(body)
                     } catch (e: IOException) {
+                        cooldown.record(url, e, response.header("Retry-After"))
                         result.resumeWithException(e)
                     }
                 }

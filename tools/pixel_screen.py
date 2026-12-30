@@ -23,9 +23,9 @@ if sys.argv[1]=="prepare":
             return@LaunchedEffect
         }
         val titles = com.github.bumblebee202111.doubean.data.Catalog.samples(section)''')
-    patch(base/"ui/Shelf.kt",'if (overview.avatarGeneration == avatarAtStart)', '''
-                            android.util.Log.i("ScreenProbe","url invalidated="+(overview.avatarGeneration!=avatarAtStart))
-                            if (overview.avatarGeneration == avatarAtStart)''')
+    patch(base/"ui/Shelf.kt",'if (overview.avatarRefresh == avatarAtStart)', '''
+                            android.util.Log.i("ScreenProbe","url invalidated="+(overview.avatarRefresh!=avatarAtStart))
+                            if (overview.avatarRefresh == avatarAtStart)''')
     patch(base/"DoubeanApplication.kt","        val cache = artworkCache ?: return","""        val cache = artworkCache ?: return
         android.util.Log.i("ScreenProbe","memory level="+level+" size="+cache.size+" cap="+cache.maxSize)""")
     sys.exit(0)

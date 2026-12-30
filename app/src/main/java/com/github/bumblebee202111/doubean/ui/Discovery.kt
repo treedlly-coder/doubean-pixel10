@@ -132,7 +132,7 @@ internal fun ExploreGrid(state:Discovery, overview:Overview,select:(Title)->Unit
         loading=false
     }
     val rows=remember(options,raw.rows) { options.applyTo(raw.rows,false) }
-    LazyVerticalGrid(GridCells.Fixed(3),state=grid,
+    LazyVerticalGrid(GridCells.Fixed(3),state=grid,modifier=Modifier.motionRate(grid.isScrollInProgress),
         contentPadding=PaddingValues(start=16.dp, end=16.dp, top=16.dp, bottom=capsuleClearance()+10.dp),
         horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item(span={ GridItemSpan(maxLineSpan) }) {
@@ -189,7 +189,7 @@ internal fun YearBoard(state:Discovery,cache:MutableMap<Int,List<AnnualList>>,pi
         Box(Modifier.fillMaxWidth().padding(24.dp),contentAlignment=Alignment.Center) {
             if (error==null) LoadingIndicator() else TextButton(onClick={ retry++ }) { Text(error.orEmpty()+" · 重试") }
         }
-    } else LazyColumn(state=list,
+    } else LazyColumn(state=list,modifier=Modifier.motionRate(list.isScrollInProgress),
         contentPadding=PaddingValues(start=16.dp, end=16.dp, top=10.dp, bottom=capsuleClearance()+10.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         item { Text("豆瓣年度榜单 · 榜单发布时评分",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary) }

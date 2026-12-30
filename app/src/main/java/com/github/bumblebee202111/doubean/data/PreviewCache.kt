@@ -20,4 +20,6 @@ internal class PreviewCache<K : Any, V : Any>(
         entries[key] = Entry(now(), value)
         if (entries.size > capacity) entries.remove(entries.keys.first())
     }
+
+    @Synchronized fun remove(key: K) { entries.remove(key) }
 }

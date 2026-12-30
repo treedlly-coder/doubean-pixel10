@@ -41,6 +41,7 @@ internal object Hints {
     }
     // Keep numeric titles such as "1917" and "神奇女侠 1984" searchable as written.
     private val yearSuffix=Regex("""^(.+?)\s*[(（]((?:18|19|20)\d{2})[)）]$""")
+    private val possibleYear = Regex("""^(.+?)\s+((?:18|19|20)\d{2})$""")
     fun keyword(query:String)=yearSuffix.matchEntire(query)?.groupValues?.get(1)?.trim() ?: query
     // Keep the explicit year while using the spelling actually sent by the search client.
     fun effective(query: String, term: String?): String {
@@ -48,22 +49,26 @@ internal object Hints {
         return (term?.takeIf { it.isNotBlank() } ?: base) + query.removePrefix(base)
     }
     fun prioritize(raw:List<Title>,query:String,tips:List<Hint>):List<Title> {
-        val term=keyword(query)
-        val needle=normalized(term)
-        val year=query.dropLast(1).takeLast(4).toIntOrNull()?.takeIf { term!=query }
+        val explicit=yearSuffix.matchEntire(query)
+        val suffix=explicit ?: possibleYear.matchEntire(query)
+        val needle=normalized(suffix?.groupValues?.get(1) ?: query)
+        val literal=normalized(query)
+        val year=suffix?.groupValues?.get(2)?.toIntOrNull()
         if (needle.isBlank()) return raw
         val aliases=tips.filter { !it.person && normalized(it.alias)==needle }.map { it.book to it.id }.toSet()
-        // Only change the first two batches. Appending another page should not move a reader's current row.
-        return raw.take(30).sortedByDescending {
-            val title=normalized(it.title)
+        // Decorate once per item. Stable sort preserves the server order for ties.
+        val top=raw.take(30).map { row ->
+            val title=normalized(row.title)
             val match=when {
-                title==needle -> 5
-                ((it.section==Section.BOOK) to it.id) in aliases -> 4
-                normalized(it.title.substringBefore('（').substringBefore('('))==needle -> 3
+                explicit==null && suffix!=null && title==literal -> 14
+                title==needle -> 6
+                needle in row.searchNames || ((row.section==Section.BOOK) to row.id) in aliases -> 5
+                normalized(row.title.substringBefore('（').substringBefore('('))==needle -> 4
                 title.startsWith(needle) -> 2
                 else -> 0
             }
-            match + if (year!=null && it.releaseYear==year && match>0) 6 else 0
-        } + raw.drop(30)
+            row to (match + if (year!=null && match>=4 && row.releaseYear==year) 7 else 0)
+        }
+        return top.sortedByDescending { it.second }.map { it.first } + raw.drop(30)
     }
 }

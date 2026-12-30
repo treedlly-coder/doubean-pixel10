@@ -165,7 +165,7 @@ internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier
         if (matches.isEmpty() && records.isNotEmpty() && !busy)
             Text("已加载的记录中没有匹配项", Modifier.padding(vertical = 12.dp))
         key(section,status,terms) {
-            LazyVerticalGrid(GridCells.Fixed(if (compact) 3 else 1), Modifier.fillMaxSize(),state=state.grid,
+            LazyVerticalGrid(GridCells.Fixed(if (compact) 3 else 1), Modifier.fillMaxSize().motionRate(state.grid.isScrollInProgress),state=state.grid,
                 contentPadding = PaddingValues(top = 10.dp, bottom = capsuleClearance() + 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 items(matches,key = { it.title.page }) { record ->
