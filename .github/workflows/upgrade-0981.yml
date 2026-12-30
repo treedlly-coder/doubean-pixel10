@@ -37,12 +37,12 @@ jobs:
           echo "c2c5619b17f6b16c95a70fa62eff0f7512d3f8a640e5f4c3a152614ebe7f1e78  old.zip" | sha256sum -c -
           unzip -p old.zip Doubean-0.98-arm64-v8a.apk > old.apk
           echo "65af07613f84004903a0f2358bc3412a252ed8946fd24dd3b64e6262a7596fef  old.apk" | sha256sum -c -
-          gh api "$api/actions/runs/52754097416" | jq -e '.head_sha=="772bcdddc093f1e4bf8cb57191462e8dde683784" and .conclusion=="success"'
-          gh api "$api/actions/artifacts/18243116547" | jq -e '.workflow_run.id==52754097416 and .expired==false'
-          gh api "$api/actions/artifacts/18243116547/zip" > new.zip
-          echo "2bdb7f0b7a7d17019c46ac9de49efd2b90ded4951358f10fbab9784f9d5134a9  new.zip" | sha256sum -c -
+          gh api "$api/actions/runs/52755578842" | jq -e '.head_sha=="b81bf9c62704b799fda79b8998046d76b8c2f2b5" and .conclusion=="success"'
+          gh api "$api/actions/artifacts/18242313680" | jq -e '.workflow_run.id==52755578842 and .expired==false'
+          gh api "$api/actions/artifacts/18242313680/zip" > new.zip
+          echo "1be086fd04fb4575d061bebe2e39b6a8d51a096df4a657a2efddd63b98614673  new.zip" | sha256sum -c -
           unzip -p new.zip Doubean-0.98.1-arm64-v8a.apk > new.apk
-          echo "11e5a1991899d8df39625d41cb586282e3716351ec9f10dbd5b7bab4c33a7b34  new.apk" | sha256sum -c -
+          echo "cf889288298ed196a958e7058998429ac6c0f18fbf0dbdc8f4cefe32471bbb55  new.apk" | sha256sum -c -
           for file in old.apk new.apk; do
             "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose --print-certs "$file" > cert.txt
             grep -F 'Verified using v3 scheme (APK Signature Scheme v3): true' cert.txt
