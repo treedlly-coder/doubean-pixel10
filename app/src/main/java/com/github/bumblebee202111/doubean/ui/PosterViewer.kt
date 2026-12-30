@@ -62,9 +62,14 @@ internal fun PosterViewer(item: Title, onLoaded: () -> Unit = {}, close: () -> U
             try { block() } finally { animating = false }
         }
     }
+    // Back can cancel a pointer stream before its up event, including during snap-back.
+    var dragEpoch by remember { mutableIntStateOf(0) }
     PredictiveBackHandler { events ->
-        motion?.cancel()
         returning = true
+        dragEpoch++
+        motion?.cancel()
+        manipulating = false
+        drop = 0f
         try {
             events.collect {
                 direction = if (it.swipeEdge == androidx.activity.BackEventCompat.EDGE_RIGHT) -1f else 1f
@@ -112,14 +117,16 @@ internal fun PosterViewer(item: Title, onLoaded: () -> Unit = {}, close: () -> U
                 val first = awaitFirstDown(requireUnconsumed=false)
                 if (returning || back.value>0f) return@awaitEachGesture
                 motion?.cancel()
+                val epoch = dragEpoch
                 val speed = VelocityTracker()
                 speed.addPosition(first.uptimeMillis,first.position)
                 var multi = false
                 var moved = false
+                var released = false
                 try {
                     do {
                         val event = awaitPointerEvent()
-                        if (returning || back.value>0f) return@awaitEachGesture
+                        if (epoch != dragEpoch || returning || back.value>0f) return@awaitEachGesture
                         val touch = event.changes.first()
                         speed.addPosition(touch.uptimeMillis,touch.position)
                         multi = multi || event.changes.size > 1
@@ -145,7 +152,11 @@ internal fun PosterViewer(item: Title, onLoaded: () -> Unit = {}, close: () -> U
                             event.changes.forEach { it.consume() }
                         }
                     } while (event.changes.any { it.pressed })
-                } finally { manipulating = false }
+                    released = true
+                } finally {
+                    manipulating = false
+                    if (!released) drop = 0f
+                }
                 if (!multi && (drop > size.height*.20f || drop > 32.dp.toPx() && speed.calculateVelocity().y > 1100.dp.toPx())) {
                     close()
                 } else if (drop>0f) animateImage {

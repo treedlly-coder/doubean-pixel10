@@ -55,19 +55,24 @@ internal object Hints {
         val literal=normalized(query)
         val year=suffix?.groupValues?.get(2)?.toIntOrNull()
         if (needle.isBlank()) return raw
-        val aliases=tips.filter { !it.person && normalized(it.alias)==needle }.map { it.book to it.id }.toSet()
+        val suggestions=tips.filterNot { it.person }.groupBy { it.book to it.id }
+        val ambiguous=explicit==null && suffix!=null
         // Decorate once per item. Stable sort preserves the server order for ties.
         val top=raw.take(30).map { row ->
             val title=normalized(row.title)
+            val suggestionsForRow=suggestions[(row.section==Section.BOOK) to row.id].orEmpty()
+            fun alsoNamed(name:String) = name in row.searchNames ||
+                suggestionsForRow.any { normalized(it.alias)==name || normalized(it.label)==name }
             val match=when {
-                explicit==null && suffix!=null && title==literal -> 14
+                ambiguous && title==literal -> 15
+                ambiguous && alsoNamed(literal) -> 14
                 title==needle -> 6
-                needle in row.searchNames || ((row.section==Section.BOOK) to row.id) in aliases -> 5
+                alsoNamed(needle) -> 5
                 normalized(row.title.substringBefore('（').substringBefore('('))==needle -> 4
                 title.startsWith(needle) -> 2
                 else -> 0
             }
-            row to (match + if (year!=null && match>=4 && row.releaseYear==year) 7 else 0)
+            row to (match + if (year!=null && match in 4..6 && row.releaseYear==year) 7 else 0)
         }
         return top.sortedByDescending { it.second }.map { it.first } + raw.drop(30)
     }

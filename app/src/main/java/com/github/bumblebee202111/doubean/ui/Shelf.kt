@@ -12,6 +12,9 @@ import androidx.compose.animation.togetherWith
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -36,10 +39,6 @@ import com.github.bumblebee202111.doubean.feature.login.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-internal data class ListKey(val section: Section, val lane: Int = 0)
-private data class Feed(val titles: List<Title> = emptyList(), val loading: Boolean = false,
-    val error: String? = null)
-
 internal class ShelfModel : androidx.lifecycle.ViewModel() {
     private val sceneGate = SceneGate()
     val discovery = Section.entries.map { Discovery(it,sceneGate) }
@@ -52,8 +51,11 @@ internal class ShelfModel : androidx.lifecycle.ViewModel() {
     var accountHintReady by mutableStateOf(false)
     val firstPages = PreviewCache<Pair<String,Boolean>,CommentPage>(6,90_000)
     val overview = Overview()
-    val cache = mutableStateMapOf<ListKey,List<Title>>()
-    val offsets = mutableMapOf<ListKey,Int>()
+    // Tied to this verified in-memory identity, never to saved state or the startup hint.
+    val recordState = mutableStateMapOf<Section, String>()
+    var profileIssue by mutableStateOf<String?>(null)
+    var sessionVerified by mutableStateOf(false)
+    val feeds = ShelfFeeds()
     override fun onCleared() {
         overview.clear()
         super.onCleared()
@@ -90,12 +92,12 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
         if (account == AccountState.UNKNOWN) account = hint
         accountHintReady = true
     }
-    val recordState = remember { mutableStateMapOf<Section, String>() }
+    val recordState = model.recordState
     val overview = model.overview
     var verifyRecords by remember { mutableStateOf(false) }
     var profileOnly by remember { mutableStateOf(false) }
-    var profileIssue by remember { mutableStateOf<String?>(null) }
-    var sessionVerified by remember { mutableStateOf(false) }
+    var profileIssue by model::profileIssue
+    var sessionVerified by model::sessionVerified
     val updateAccount: (AccountState) -> Unit = { state ->
         if (state != AccountState.UNKNOWN) {
             account = state
@@ -112,6 +114,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
     fun beforeIdentity(next: String) {
         val previous = overview.profile?.owner
         if (previous == next) return
+        sessionVerified = false
         recordState.clear()
         profileIssue = null
         if (previous != null && previous.startsWith("uid:") != next.startsWith("uid:")) {
@@ -124,6 +127,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
         if (issue?.code in setOf("login","destination","site")) {
             // One subdomain asking for login is not proof the entire session ended.
             sessionVerified = false
+            profileIssue = null
             overview.clear()
             overview.requested = true
             recordState.clear()
@@ -162,11 +166,13 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
             page = next
         }
     }
-    val cache = model.cache
     val history = remember { lazy { SearchHistory(context.applicationContext) } }
     val lanes = Section.entries.map { rememberSaveable { mutableIntStateOf(0) } }
     val sections = rememberPagerState(initialPage = section.ordinal) { Section.entries.size }
-    val slides = Section.entries.map { kind -> rememberPagerState { cache[ListKey(kind)]?.count { t -> t.image != null }?.coerceIn(0,4) ?: 0 } }
+    val slides = Section.entries.map { kind ->
+        val feed = model.feeds.page(ListKey(kind))
+        rememberPagerState { feed.featured.size }
+    }
     val scope = rememberCoroutineScope()
     val grids = Section.entries.map { rememberLazyGridState() }
     val landing = model.discovery[sections.currentPage]
@@ -279,6 +285,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                     { selected = it }, page == null && selected == null, identityCheck = {
                                         recordState.clear()
                                         sessionVerified = false
+                                        profileIssue = null
                                         overview.clear()
                                         overview.personal[recordKey] = personal
                                     }) { result, issue ->
@@ -369,7 +376,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                         }
                                         if (discovery.mode!=Mode.HOME) DiscoveryBar(discovery,channels,lane,changeLane)
                                         when (discovery.mode) {
-                                            Mode.HOME -> Browse(ListKey(type,lane), grids[index], cache, model.offsets, open, pick, cover, overview,
+                                            Mode.HOME -> Browse(ListKey(type,lane), grids[index], model.feeds, open, pick, cover, overview,
                                                 if (lane == 0) slides[index] else null,discovery,changeLane,page==null && selected==null && !sections.isScrollInProgress && sections.settledPage==index)
                                             Mode.EXPLORE -> ExploreGrid(discovery,overview,pick,cover)
                                             Mode.YEAR -> YearBoard(discovery,model.boards,pick) { title ->
@@ -469,20 +476,24 @@ internal fun Poster(row: Title, modifier: Modifier) {
 
 @Composable
 private fun Browse(
-    key: ListKey, grid: LazyGridState, cache: MutableMap<ListKey, List<Title>>, offsets:MutableMap<ListKey,Int>,
+    key: ListKey, grid: LazyGridState, feeds: ShelfFeeds,
     open: (Page) -> Unit, select: (Title) -> Unit, cover: @Composable (Title, Modifier) -> Unit, overview: Overview, slides: PagerState?,
     discovery:Discovery,changeLane:(Int)->Unit,active:Boolean
 ) {
     val section = key.section
     var refresh by remember(key) { mutableIntStateOf(0) }
-    var feed by remember(key) {
-        mutableStateOf(Feed(cache[key].orEmpty(), loading = true))
-    }
+    val feed = remember(feeds,key) { feeds.page(key) }
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val lifecycle = (LocalActivity.current as LifecycleOwner).lifecycle
+    val phase by lifecycle.currentStateFlow.collectAsState()
+    val visible = active && phase == Lifecycle.State.RESUMED
+    var handled by remember(key) { mutableIntStateOf(0) }
+    var manualRefresh by remember(key) { mutableStateOf(false) }
     fun reload() {
-        discovery.lastAttempt=null
+        if (!visible || feed.loading || feed.paging || refresh != handled) return
+        discovery.lastAttempt = null
         refresh++
     }
-    val context = androidx.compose.ui.platform.LocalContext.current
     val lane = remember(key) { section.channels[key.lane] }
     val heading = when (lane.sort) {
         SortOrder.HIGH -> if (section == Section.TV) "热门剧集 · 8 分以上" else "Top250 · 8 分以上"
@@ -490,59 +501,45 @@ private fun Browse(
         else -> lane.title
     }
     val target = if (key.lane == 0) section.browse else lane.link
-    var paging by remember(key) { mutableStateOf(false) }
-    var end by remember(key) { mutableStateOf(offsets[key] == 250) }
+    var paging by feed::paging
+    val end = feed.offset == 250
     var pageError by remember(key) { mutableStateOf(false) }
-    LaunchedEffect(key, refresh) {
-        if (refresh == 0 && feed.titles.isNotEmpty()) {
-            feed = feed.copy(loading = false)
-            return@LaunchedEffect
-        }
-        feed = feed.copy(loading = true, error = null)
-        if (key.lane == 0 && refresh == 0) {
-            val disk = ShelfCache.read(context,section)
-            if (disk.isNotEmpty()) {
-                cache[key] = disk
-                feed = feed.copy(titles = disk)
-            }
-        }
-        try {
-            val rows = when {
-                key.lane == 0 -> Catalog.landing(section)
-                else -> Catalog.channel(section,lane,0) { offsets[key] = it }
-            }
-            if (rows.isNotEmpty()) {
-                cache[key] = rows
-            }
-            feed = if (rows.isEmpty()) feed.copy(loading = false, error = "当前栏目暂无内容") else Feed(rows)
-            end = rows.isEmpty()
+    LaunchedEffect(key,visible,refresh) {
+        if (!visible) return@LaunchedEffect
+        val manual = refresh != handled
+        handled = refresh
+        manualRefresh = manual
+        feeds.refresh(context,key,manual) { message ->
             pageError = false
-            if (key.lane == 0 && rows.isNotEmpty()) ShelfCache.put(context,section,rows)
-        } catch (cancel: CancellationException) { throw cancel }
-          catch (e: Exception) { feed = feed.copy(loading = false, error = e.readMessage()) }
+            android.widget.Toast.makeText(context,message,android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
-    LaunchedEffect(key,paging) {
+    LaunchedEffect(key,paging,visible) {
         if (!paging) return@LaunchedEffect
         try {
+            if (!visible) return@LaunchedEffect
             val before = feed.titles
-            val offset = offsets[key] ?: before.size
-            val page = Catalog.channel(section,lane,offset) { offsets[key] = it }
+            val offset = feed.offset.takeIf { it > 0 } ?: before.size
+            var next = offset
+            val page = Catalog.channel(section,lane,offset) { next = it }
             val combined = (before + page).distinctBy { it.id }.take(250)
-            end = combined.size == before.size || offsets[key] == 250
-            if (end) offsets[key] = 250
-            cache[key] = combined
-            feed = Feed(combined)
+            feed.offset = if (combined.size == before.size) 250 else next
+            feed.titles = combined
+            pageError = false
         } catch (cancel: CancellationException) { throw cancel }
           catch (_: Exception) { pageError = true }
         finally { paging = false }
     }
-    val featured = remember(key,feed.titles) { if (key.lane==0) showcase(section,feed.titles) else emptyList() }
-    val entries = remember(feed.titles, key) {
-        if (key.lane != 0) lane.arrange(feed.titles) else feed.titles.filterNot { it in featured }
+    val featured = feed.featured
+    val entries = remember(feed.titles, featured, key) {
+        if (key.lane != 0) lane.arrange(feed.titles) else {
+            val shown = featured.mapTo(hashSetOf()) { it.page }
+            feed.titles.filterNot { it.page in shown }
+        }
     }
     val moving = remember(grid) { derivedStateOf { grid.isScrollInProgress } }
     val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
-    val canPull by rememberUpdatedState(active && !feed.loading && !paging)
+    val canPull by rememberUpdatedState(visible && !feed.loading && !paging)
     val view = LocalView.current
     LaunchedEffect(pull, view) {
         var ticked = false
@@ -555,7 +552,7 @@ private fun Browse(
         }
     }
     CompositionLocalProvider(LocalImageRetry provides refresh, LocalFeedMovement provides moving) {
-        PullToRefreshBox(state = pull, isRefreshing = feed.loading && refresh > 0, onRefresh = { if (!feed.loading && !paging) reload() },
+        PullToRefreshBox(state = pull, isRefreshing = feed.loading && refresh > 0 && manualRefresh, onRefresh = { if (!feed.loading && !paging) reload() },
             modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(columns = GridCells.Fixed(3), state = grid,
             modifier = Modifier.motionRate(active && moving.value),
@@ -566,7 +563,7 @@ private fun Browse(
             if (slides != null) item(key = "精选", span = { GridItemSpan(maxLineSpan) }) {
                 when {
                     featured.isNotEmpty() && section==Section.BOOK -> BookShowcase(featured,select)
-                    featured.isNotEmpty() -> Featured(featured,slides,discovery,active && !moving.value && !feed.loading && feed.error==null,refresh,select)
+                    featured.isNotEmpty() -> Featured(featured,slides,discovery,visible && !moving.value && !feed.loading && feed.error==null,refresh,select)
                     feed.loading -> Box(Modifier.fillMaxWidth().height(heroHeight(section==Section.BOOK))
                         .clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center) { LoadingIndicator() }
@@ -588,7 +585,7 @@ private fun Browse(
                         }
                     }
                     feed.error?.let { message ->
-                        Text(message)
+                        Text(if (feed.titles.isEmpty()) message else "正在使用缓存 · $message")
                         TextButton(onClick = ::reload) { Text("重试") }
                     }
                 }
@@ -646,7 +643,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
                 } else "登录豆瓣",
                     maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (active && sessionVerified && profile!=null) Icon(Glyph.Verified, null, Modifier.size(19.dp).padding(end = 3.dp), tint = colors.primary)
+                    if (active && sessionVerified && profile!=null) Icon(Glyph.Verified, "本次已验证", Modifier.size(19.dp).padding(end = 3.dp), tint = colors.primary)
                     Text(when {
                         clearing -> "正在退出…"
                         profile!=null -> "豆瓣 ID  "+profile.displayId

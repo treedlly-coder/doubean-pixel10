@@ -16,6 +16,14 @@ if sys.argv[1]=="prepare":
                     android.util.Log.i("ScreenProbe","underlying cover recovered")
                 onLoaded()''')
     patch(base/"feature/login/AccountPage.kt",'        val titles = com.github.bumblebee202111.doubean.data.Catalog.samples(section)', '''
+        if (section==Section.MOVIE && !profileOnly) {
+            result(null, SessionProblem("denied"))
+            return@LaunchedEffect
+        }
+        if (profileOnly && context.cacheDir.resolve("denied.png").isFile) {
+            result(null, SessionProblem("limited"))
+            return@LaunchedEffect
+        }
         if (profileOnly) {
             onProfile(AccountProfile("123","更新昵称",simulatedPicture.replace("cup.png","updated.png")))
             kotlinx.coroutines.delay(800)
@@ -31,6 +39,32 @@ if sys.argv[1]=="prepare":
         if (accountHintReady) return@LaunchedEffect""")
     patch(base/"DoubeanApplication.kt","        val cache = artworkCache ?: return","""        val cache = artworkCache ?: return
         android.util.Log.i("ScreenProbe","memory level="+level+" size="+cache.size+" cap="+cache.maxSize)""")
+    patch(base/"ui/Shelf.kt",'    val accountScroll = rememberScrollState()', '''    SideEffect {
+        android.util.Log.i("ScreenProbe","verified=$sessionVerified movie="+recordState[Section.MOVIE]+" issue="+profileIssue)
+    }
+    val accountScroll = rememberScrollState()''')
+    # Advance only the test feed's clock, without changing the device clock.
+    patch(base/"ui/ShelfFeeds.kt",'        val day = LocalDate.now().toEpochDay()', '''
+        val day = if (context.cacheDir.resolve("tomorrow.png").isFile) 101L else 100L
+        if (context.cacheDir.resolve("stale.png").delete()) feed.success = 1L''')
+    patch(base/"ui/ShelfFeeds.kt",'                    if (main) Catalog.landing(section)', '''
+                    if (main && section==Section.BOOK) {
+                        android.util.Log.i("ScreenProbe","book read manual="+manual)
+                        if (context.cacheDir.resolve("offline.png").delete()) throw java.net.SocketTimeoutException()
+                    }
+                    if (main) Catalog.landing(section)''')
+    patch(base/"data/Channels.kt",'    if (offset==0) return samples(section)', '''
+    if (offset==0) {
+        android.util.Log.i("ScreenProbe","pool="+lane.shelf)
+        if (section == Section.BOOK) return samples(section).map {
+            it.copy(id=(it.id.toInt()+section.channels.indexOf(lane)*100).toString(),title=lane.title+it.id)
+        }
+        return samples(section)
+    }''')
+    patch(base/"ui/Shelf.kt",'            android.widget.Toast.makeText(context,message,','''            android.util.Log.i("ScreenProbe","outcome="+message)
+            android.widget.Toast.makeText(context,message,''')
+    patch(base/"data/Catalog.kt",'        val raw = url?.trim()', '''        if (url?.startsWith("android.resource://")==true || url?.endsWith("/absent.png")==true) return url
+        val raw = url?.trim()''')
     sys.exit(0)
 
 assert sys.argv[1]=="verify"
@@ -39,6 +73,35 @@ def probe():
     return adb("logcat","-d","-s","ScreenProbe:I").decode()
 def prepare_photo(name):
     adb("shell","run-as",package,"cp","cache/cup.png","cache/"+name+".png")
+
+find("图书测试1")
+find("近期热门1")
+find("虚构1")
+screen("daily-first")
+component=package+"/com.github.bumblebee202111.doubean.MainActivity"
+def resume():
+    adb("shell","input","keyevent",3)
+    time.sleep(1.8)
+    adb("shell","am","start","-W","--activity-single-top","-n",component)
+    find("今日推荐")
+resume()
+assert probe().count("book read manual=false")==1,probe()[-750:]
+prepare_photo("stale")
+resume()
+assert probe().count("book read manual=false")==2,probe()[-750:]
+assert probe().count("pool=book_")==2
+find("刷新",True)
+time.sleep(1.6)
+assert "outcome=已刷新，内容暂无变化" in probe(),probe()[-750:]
+prepare_photo("offline")
+find("刷新",True)
+find("正在使用缓存 · 网络超时，请检查连接")
+find("图书测试1")
+screen("daily-offline")
+find("重试",True)
+find("虚构1")
+assert probe().count("book read manual=true")==3,probe()[-750:]
+print("PASS fresh resume skipped network, stale resume refreshed once, manual unchanged and offline fallback",flush=True)
 
 find("图书测试1",True)
 find("查看大图",True)
@@ -70,12 +133,21 @@ screen("changed-avatar")
 print("PASS exactly one decode on initial entry and one on changed avatar URL",flush=True)
 # Inspect a real configuration change while the account panel is visible.
 # No new startup hint or private profile request should be needed.
+prepare_photo("denied")
+find("设置",True)
+find("刷新账号资料",True)
+find("资料访问受限，稍后再试")
+find("本次已验证")
 before=probe().count("account hint already ready=true")
 for orientation in [1,0]:
     adb("shell","wm","user-rotation","lock",orientation)
     time.sleep(2)
     find("更新昵称")
     find("豆瓣头像")
+    find("本次已验证")
+    find("资料访问受限，稍后再试")
+    assert "verified=true movie=访问受限 403 issue=资料访问受限，稍后再试" in [line for line in probe().splitlines() if "verified=" in line][-1],probe()[-750:]
+print("PASS badge and both account errors retained after each rotation",flush=True)
 assert probe().count("account hint already ready=true")>=before+2,probe()
 assert adb("logcat","-d","-s","FixtureAvatar:I").count(b"decoded")==2
 print("PASS account hint, name and avatar survive two Activity recreations with no new decode",flush=True)
@@ -114,3 +186,13 @@ adb("shell","input","keyevent",3)
 time.sleep(2)
 print(probe()[-600:])
 print("PASS landscape controls and immersive long review in night mode",flush=True)
+
+prepare_photo("tomorrow")
+adb("shell","cmd","uimode","night","no")
+adb("shell","am","force-stop",package)
+adb("shell","am","start","-W","-n",component)
+find("非虚构1")
+find("近期热门2")
+screen("daily-rotated")
+assert probe().count("pool=book_nonfiction")==1,probe()[-750:]
+print("PASS new local date and cold restart used previous IDs and alternated genre",flush=True)

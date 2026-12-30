@@ -145,7 +145,7 @@ internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,read
                 Row(Modifier.fillMaxSize().padding(start=18.dp,end=18.dp,top=if (compact) 6.dp else 14.dp,bottom=if (compact) 20.dp else 28.dp),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(if (compact) 2.dp else 8.dp)) {
-                        if (!compact) Text(item.section.label,style=MaterialTheme.typography.labelLarge,color=Color.White,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        if (!compact) Text("今日推荐",style=MaterialTheme.typography.labelLarge,color=Color.White,maxLines=1,overflow=TextOverflow.Ellipsis)
                         Text(item.title,LocalTransition.current(item.page+"#title",Modifier),
                             style=if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,
                             maxLines=if (compact) 1 else 2,overflow=TextOverflow.Ellipsis,color=Color.White)

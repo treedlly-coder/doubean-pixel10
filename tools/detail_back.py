@@ -34,6 +34,15 @@ if sys.argv[1] == 'prepare':
             return initial.copy(limit=error.detailLimit(DetailPart.WEB))
         }
         if (item.id.isNotBlank()) return Details("8.6",""")
+    # Start a real system back with a pending vertical offset, without needing
+    # an emulator driver to inject two simultaneous edge and drag gestures.
+    patch(fixture['base']/'ui/PosterViewer.kt','        dragEpoch++','''        drop = 138f
+        manipulating = true
+        dragEpoch++''')
+    patch(fixture['base']/'ui/PosterViewer.kt','                back.animateTo(0f, spring(.86f, 500f))',
+          '''                check(drop == 0f && !manipulating)
+                android.util.Log.i("BackProbe","offset reset")
+                back.animateTo(0f, spring(.86f, 500f))''')
     patch(fixture['base']/'ui/PosterViewer.kt','                back.snapTo(it.progress',
           '                android.util.Log.i("BackProbe","photo progress")\n                back.snapTo(it.progress')
     patch(fixture['base']/'ui/PosterViewer.kt','                back.animateTo(0f,',
@@ -100,6 +109,8 @@ if 'photo progress' not in logs() or 'photo cancel' not in logs():
     screen('reverse-failed')
     print(adb('logcat','-d','-s','BackNavigationController:I','EdgeBackGestureHandler:I','WindowOnBackDispatcher:W').decode()[-1400:])
     raise AssertionError(logs()[-900:])
+assert 'offset reset' in logs()
+print('PASS cancelled predictive back cleared seeded pending drag offset',flush=True)
 find('关闭大图')
 screen('cancel-photo')
 print('PASS image edge gesture cancellation kept viewer open',flush=True)

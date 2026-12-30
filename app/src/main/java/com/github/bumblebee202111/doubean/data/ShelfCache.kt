@@ -8,20 +8,30 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-// Only public first pages. Queries, marks and account data never go into this cache.
+internal data class ShelfSnapshot(val rows: List<Title>, val time: Long)
+
+// Only public first pages and daily picks. Queries, marks and account data stay out.
 internal object ShelfCache {
     private const val TTL = 24L * 60 * 60 * 1000
-    private fun file(context: Context, section: Section) =
-        AtomicFile(File(context.cacheDir, "shelf-${section.name}.json"))
+    private fun file(context: Context, section: Section, kind: String) =
+        AtomicFile(File(context.cacheDir, "$kind-${section.name}.json"))
 
-    suspend fun read(context: Context, section: Section): List<Title> = withContext(Dispatchers.IO) {
-        synchronized(this@ShelfCache) {
-            try {
-                val source = file(context, section)
-                if (System.currentTimeMillis() - source.baseFile.lastModified() !in 0L..TTL) emptyList()
-                else Catalog.collection(section, String(source.readFully(), Charsets.UTF_8))
-            } catch (_: Exception) { emptyList() }
+    private fun <T> readFile(source: AtomicFile, parse: (String,Long) -> T?): T? = synchronized(this) {
+        try {
+            val raw = String(source.readFully(), Charsets.UTF_8)
+            parse(raw, source.baseFile.lastModified())
+        } catch (_: Exception) { null }
+    }
+
+    suspend fun read(context: Context, section: Section) = withContext(Dispatchers.IO) {
+        readFile(file(context,section,"shelf")) { raw, time ->
+            if (System.currentTimeMillis() - time !in 0L..TTL) null
+            else Catalog.collection(section,raw).takeIf { it.isNotEmpty() }?.let { ShelfSnapshot(it,time) }
         }
+    }
+
+    suspend fun daily(context: Context, section: Section) = withContext(Dispatchers.IO) {
+        readFile(file(context,section,"daily")) { raw, _ -> DailyPicks.decode(section,raw) }
     }
 
     internal fun encode(rows: List<Title>): String {
@@ -38,11 +48,18 @@ internal object ShelfCache {
     }
 
     suspend fun put(context: Context, section: Section, rows: List<Title>) = withContext(Dispatchers.IO) {
-        synchronized(this@ShelfCache) {
-            val target = file(context, section)
-            val stream = try { target.startWrite() } catch (_: Exception) { return@synchronized }
+        write(file(context,section,"shelf"),encode(rows))
+    }
+
+    suspend fun saveDaily(context: Context, section: Section, picks: DailyPicks) = withContext(Dispatchers.IO) {
+        write(file(context,section,"daily"),picks.encode())
+    }
+
+    private fun write(target: AtomicFile, raw: String) {
+        synchronized(this) {
+            val stream = try { target.startWrite() } catch (_: Exception) { return }
             try {
-                stream.write(encode(rows).toByteArray())
+                stream.write(raw.toByteArray())
                 target.finishWrite(stream)
             } catch (_: Exception) { target.failWrite(stream) }
         }

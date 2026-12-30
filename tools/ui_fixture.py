@@ -144,3 +144,8 @@ patch(base/'ui/LibraryOverview.kt','overview.avatarLoaded(profile,generation,it)
 # Count only dispatches that pass the real attachment and focus checks.
 patch(base/'ui/Feedback.kt','performHapticFeedback(kind.pattern)',
     'android.util.Log.i("FixtureFeedback",kind.name)\n        performHapticFeedback(kind.pattern)')
+
+# No live supplemental channels, including in the WebView comparison fixture.
+patch(base/'data/Channels.kt','    require(lane in section.channels && offset in 0..249)', '''
+    if (offset==0) return samples(section)
+    require(lane in section.channels && offset in 0..249)''')

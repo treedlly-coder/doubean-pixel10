@@ -74,6 +74,17 @@ object Catalog {
     private val cooldown = ReadCooldown()
     private val errorField = Regex(""""(?:banned|code)"\s*:""")
 
+    internal fun checkedBody(raw: String): String {
+        val body = raw.trimStart { it.isWhitespace() || it == '\uFEFF' }
+        rejectVerificationPage(body)
+        // Even an HTTP 200 denial must reach the same cooldown as an HTTP error.
+        if (body.startsWith('{') && errorField.containsMatchIn(body)) {
+            try { JSONObject(body).checkCatalogAccess() }
+            catch (_: org.json.JSONException) { /* handled by the endpoint parser */ }
+        }
+        return body
+    }
+
     internal suspend fun get(url: String, referer: String): String =
         requests.read(url to referer) {
             cooldown.check(url)
@@ -92,14 +103,7 @@ object Catalog {
                         val body = response.use {
                             if (!it.isSuccessful) throw CatalogHttp(it.code)
                             if (it.request.url.host in setOf("sec.douban.com","accounts.douban.com")) throw SiteCheck()
-                            it.body.string().also { text ->
-                                rejectVerificationPage(text)
-                                // A JSON denial can have a successful HTTP status.
-                                if (text.firstOrNull { c -> !c.isWhitespace() } == '{' && errorField.containsMatchIn(text)) {
-                                    try { JSONObject(text).checkCatalogAccess() }
-                                    catch (_: org.json.JSONException) { /* handled by the endpoint parser */ }
-                                }
-                            }
+                            checkedBody(it.body.string())
                         }
                         result.resume(body)
                     } catch (e: IOException) {

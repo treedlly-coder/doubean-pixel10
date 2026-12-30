@@ -1,14 +1,33 @@
 package com.github.bumblebee202111.doubean.data
 
 import java.io.IOException
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okio.ByteString.Companion.encodeUtf8
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
-// Only anonymous catalog reads participate. No cookies, query strings or disk state.
+// Anonymous reads only. Hold no raw search text, cookies or disk state.
 internal class ReadCooldown(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
     private val denied = linkedMapOf<String,Long>()
     private var global: Long? = null
     private var challenge = false
+
+    // Only vary by meaningful public query fields. Pagination never clears a denial.
+    private fun scope(url: String): String {
+        val path = url.substringBefore('?')
+        val fields = when {
+            path.endsWith("/search/subjects") -> listOf("type","q")
+            path.endsWith("/search") || path.endsWith("/j/subject_suggest") -> listOf("q")
+            path.endsWith("/recommend") -> listOf("tags","sort","score_range")
+            else -> return path
+        }
+        val parsed = url.toHttpUrlOrNull() ?: return path
+        val values = fields.joinToString("") { name ->
+            val value = parsed.queryParameter(name).orEmpty()
+            "${value.length}:$value"
+        }
+        return path + "#" + values.encodeUtf8().sha256().hex()
+    }
 
     @Synchronized fun check(url: String) {
         val at = now()
@@ -19,7 +38,7 @@ internal class ReadCooldown(private val now: () -> Long = { System.nanoTime() / 
             }
             global = null
         }
-        val path = url.substringBefore('?')
+        val path = scope(url)
         val until = denied[path] ?: return
         if (at < until) throw CatalogHttp(403)
         denied.remove(path)
@@ -36,7 +55,7 @@ internal class ReadCooldown(private val now: () -> Long = { System.nanoTime() / 
         }
         val until = at + (seconds ?: 60L).coerceIn(30L, 86_400L) * 1000
         if (error is CatalogHttp && error.status == 403) {
-            val path = url.substringBefore('?')
+            val path = scope(url)
             denied[path] = maxOf(denied[path] ?: until, until)
             if (denied.size > 32) denied.remove(denied.keys.first())
         } else {
