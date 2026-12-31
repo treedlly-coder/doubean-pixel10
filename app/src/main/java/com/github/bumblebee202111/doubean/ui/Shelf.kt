@@ -3,6 +3,7 @@ package com.github.bumblebee202111.doubean.ui
 import androidx.compose.ui.res.stringResource
 import com.github.bumblebee202111.doubean.R
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.core.*
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -233,6 +234,10 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
     }) {
         SharedTransitionLayout {
             val shared = this
+            // Critical damping keeps the artwork inside its target even on a fast back reversal.
+            val posterMotion = remember {
+                BoundsTransform { _, _ -> spring(dampingRatio = 1f, stiffness = 520f) }
+            }
             val seek = remember { SeekableTransitionState(selected) }
             val transition = rememberTransition(seek,label="海报与详情")
             LaunchedEffect(selected) {
@@ -243,7 +248,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                 transitionSpec = { fadeIn() togetherWith fadeOut() }) { item ->
                 val animation = this
                 val transform: @Composable (String, Modifier) -> Modifier = { id, m ->
-                    with(shared) { m.sharedElement(rememberSharedContentState(id),animation) }
+                    with(shared) { m.sharedElement(rememberSharedContentState(id), animation, boundsTransform = posterMotion) }
                 }
                 val cover: @Composable (Title, Modifier) -> Unit = { row, m -> Poster(row,transform(row.page,m)) }
                 CompositionLocalProvider(LocalTransition provides transform) {
@@ -331,7 +336,10 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                     exit=androidx.compose.animation.shrinkVertically(shrinkTowards=Alignment.Top)+fadeOut()) {
                                 FindBar(searching, terms, { terms = it }, focusOnEntry, { focusOnEntry = false },
                                     { if (searching) exitSearch() else { searching = true; focusOnEntry = true } },
-                                    { history.value.store(terms) },{ landing.editing=true })
+                                    { history.value.store(terms) },{
+                                        // Resolve against the pager at the tap, including the last frame of a swipe.
+                                        model.discovery[sections.currentPage].editing = true
+                                    })
                                 }
                                 if (!searching && landing.editing) FilterSheet(landing.kind,
                                     if (landing.mode==Mode.EXPLORE) landing.options else Facets(),
@@ -489,8 +497,11 @@ private fun Browse(
     val visible = active && phase == Lifecycle.State.RESUMED
     var handled by remember(key) { mutableIntStateOf(0) }
     var manualRefresh by remember(key) { mutableStateOf(false) }
+    // Keep the list interactive while an explicit retry of today's extra source is in progress.
+    // A second refresh would cancel the same LaunchedEffect after the retry was consumed.
+    var recovering by remember(key) { mutableStateOf(false) }
     fun reload() {
-        if (!visible || feed.loading || feed.paging || refresh != handled) return
+        if (!visible || recovering || feed.loading || feed.paging || refresh != handled) return
         discovery.lastAttempt = null
         refresh++
     }
@@ -509,9 +520,12 @@ private fun Browse(
         val manual = refresh != handled
         handled = refresh
         manualRefresh = manual
-        feeds.refresh(context,key,manual) { message ->
-            android.widget.Toast.makeText(context,message,android.widget.Toast.LENGTH_SHORT).show()
-        }
+        recovering = manual && feed.daily?.retryShelf != null
+        try {
+            feeds.refresh(context,key,manual) { message ->
+                android.widget.Toast.makeText(context,message,android.widget.Toast.LENGTH_SHORT).show()
+            }
+        } finally { recovering = false }
     }
     LaunchedEffect(key,paging,visible) {
         if (!paging) return@LaunchedEffect
@@ -538,7 +552,7 @@ private fun Browse(
     }
     val moving = remember(grid) { derivedStateOf { grid.isScrollInProgress } }
     val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
-    val canPull by rememberUpdatedState(visible && !feed.loading && !paging)
+    val canPull by rememberUpdatedState(visible && !recovering && !feed.loading && !paging)
     val view = LocalView.current
     LaunchedEffect(pull, view) {
         var ticked = false
@@ -551,10 +565,10 @@ private fun Browse(
         }
     }
     CompositionLocalProvider(LocalImageRetry provides refresh, LocalFeedMovement provides moving) {
-        PullToRefreshBox(state = pull, isRefreshing = feed.loading && refresh > 0 && manualRefresh, onRefresh = { if (!feed.loading && !paging) reload() },
+        PullToRefreshBox(state = pull, isRefreshing = feed.loading && refresh > 0 && manualRefresh, onRefresh = ::reload,
             modifier = Modifier.fillMaxSize()) {
         LazyVerticalGrid(columns = GridCells.Fixed(3), state = grid,
-            modifier = Modifier.motionRate(active && moving.value),
+            modifier = Modifier.motionRate(active && (moving.value || pull.isAnimating)),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = capsuleClearance() + 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Keep the first grid key stable while the network request completes. Inserting
@@ -578,7 +592,7 @@ private fun Browse(
                             Section.MOVIE -> "热映电影"
                             Section.TV -> "热播剧集"
                         } else heading, Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        IconButton(enabled = !feed.loading && !paging, onClick = ::reload) { Icon(Glyph.Refresh, "刷新") }
+                        IconButton(enabled = !recovering && !feed.loading && !paging, onClick = ::reload) { Icon(Glyph.Refresh, "刷新") }
                         IconButton(onClick = { open(Page(heading, target)) }) {
                             Icon(Glyph.OpenInNew, "栏目原页")
                         }

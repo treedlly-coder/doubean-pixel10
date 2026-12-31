@@ -21,6 +21,7 @@ import com.github.bumblebee202111.doubean.model.theme.ThemeMode
 
 private val lightScheme = lightColorScheme(
     primary = primaryLight,
+    surfaceTint = DoubanGreen,
     onPrimary = onPrimaryLight,
     primaryContainer = primaryContainerLight,
     onPrimaryContainer = onPrimaryContainerLight,

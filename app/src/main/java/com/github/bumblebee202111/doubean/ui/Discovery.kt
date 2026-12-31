@@ -117,7 +117,7 @@ internal fun PosterTile(row:Title,overview:Overview,select:(Title)->Unit,cover:@
             cover(row,Modifier.fillMaxWidth().aspectRatio(.68f))
             overview.marks[row.page]?.let { MarkBadge(row,it,Modifier.align(Alignment.TopEnd).padding(5.dp)) }
         }
-        PosterCaption(row.title,row.score,row.note)
+        PosterCaption(row.title,row.score,row.note,row.votes)
     }
 }
 

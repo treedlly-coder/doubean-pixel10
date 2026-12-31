@@ -165,6 +165,10 @@ try:
         middle=find('图书测试17','bounds')
         ratings=[tuple(map(int,re.findall(r'\d+',n.get('bounds'))))
                  for n in dump().iter('node') if (n.get('text') or '').strip()=='8.6']
+        counts=[tuple(map(int,re.findall(r'\d+',n.get('bounds'))))
+                for n in dump().iter('node') if (n.get('text') or '').strip()=='62.5万人']
+        assert counts and middle[3]<=max(b[3] for b in counts)<left[1], (counts,left)
+        print('PASS vote count and last title clear the gesture capsule',counts[-1],left,flush=True)
         screen('last')
         assert last[3]<left[1],(last,left)
         assert middle[3]<left[1] and at_grid_end(logs()),(middle,left)

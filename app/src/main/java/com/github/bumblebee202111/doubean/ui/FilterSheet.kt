@@ -23,7 +23,7 @@ private fun Choices(name:String, all:List<String>, value:String, change:(String)
     val view=LocalView.current
     val choices=remember(all) { listOf("")+all }
     val scroll=androidx.compose.foundation.lazy.rememberLazyListState(choices.indexOf(value).coerceAtLeast(0))
-    LazyRow(state=scroll,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+    LazyRow(state=scroll,modifier=Modifier.motionRate(scroll.isScrollInProgress),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
         items(choices) { tag ->
             FilterChip(tag==value,{ if (tag!=value) { view.feedback(Feedback.Light); change(tag) } },label={ Text(tag.ifEmpty { "不限" }) })
         }
@@ -49,14 +49,18 @@ internal fun FilterSheet(section:Section?,before:Facets,close:()->Unit,apply:(Fa
         rating.startValue=next.floor
         options=next
     }
-    ModalBottomSheet(onDismissRequest=close,sheetState=rememberFullSheetState()) {
+    val sheet = rememberFullSheetState()
+    val scroll = rememberScrollState()
+    val lastTick = remember { longArrayOf(0L) }
+    ModalBottomSheet(onDismissRequest=close,sheetState=sheet) {
         val view=LocalView.current
-        Column(Modifier.fillMaxWidth().heightIn(max=700.dp).padding(horizontal=20.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(max=700.dp).padding(horizontal=20.dp)
+            .motionRate(scroll.isScrollInProgress || sheet.currentValue != sheet.targetValue)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(if (local) "筛选搜索结果" else "探索"+section.title,Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall)
                 TextButton(onClick={ updateRating(Facets()) }) { Text("重置") }
             }
-            Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()),
+            Column(Modifier.weight(1f,fill=false).verticalScroll(scroll),
                 verticalArrangement=Arrangement.spacedBy(5.dp)) {
                 if (local) Text("范围为已加载的结果，热度按评价人数排序。", style=MaterialTheme.typography.bodySmall)
                 Text("排序",style=MaterialTheme.typography.titleSmall)
@@ -74,7 +78,13 @@ internal fun FilterSheet(section:Section?,before:Facets,close:()->Unit,apply:(Fa
                 // Keep drags that start on an end thumb inside this control, even in gesture mode.
                 RangeSlider(state=rating,modifier=Modifier.systemGestureExclusion(),onValueChange={
                     val low=if (options.rare) maxOf(8f,it.start) else it.start
-                    updateRating(options.copy(min=low,max=maxOf(low,it.endInclusive)))
+                    val high=maxOf(low,it.endInclusive)
+                    val now=android.os.SystemClock.uptimeMillis()
+                    if ((low != options.floor || high != options.max) && now-lastTick[0] >= 70L) {
+                        view.feedback(Feedback.Light)
+                        lastTick[0] = now
+                    }
+                    updateRating(options.copy(min=low,max=high))
                 })
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

@@ -3,6 +3,9 @@ package com.github.bumblebee202111.doubean.ui
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.updateTransition
+import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -64,24 +67,26 @@ private fun CompactNavigation(selected: Int, select: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val view = LocalView.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val slide = animateFloatAsState(selected.toFloat(), spring(.85f, 520f), label = "导航位置")
+    val tabs = updateTransition(selected, label = "底栏切换")
+    val slide = tabs.animateFloat(transitionSpec = { spring(.91f, 580f) }, label = "导航位置") { it.toFloat() }
+    val surface = if (DoubeanTheme.isDark) colors.surfaceContainerHigh else colors.surfaceContainerLowest
     BoxWithConstraints(Modifier.fillMaxWidth()
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
         .padding(vertical = CapsuleMargin), contentAlignment = Alignment.Center) {
         Surface(
-            modifier = Modifier.width((maxWidth * .5f).coerceIn(156.dp, 272.dp)).height(CapsuleHeight),
-            shape = CircleShape, color = colors.surfaceContainerHigh, shadowElevation = 3.dp
+            modifier = Modifier.width((maxWidth * .5f).coerceIn(156.dp, 272.dp)).height(CapsuleHeight).motionRate(tabs.isRunning),
+            shape = CircleShape, color = surface, shadowElevation = 3.dp
         ) {
             Box(Modifier.padding(2.dp)) {
                 Box(Modifier.fillMaxWidth(.5f).fillMaxHeight()
                     .graphicsLayer {
                         translationX = size.width * slide.value * if (rtl) -1f else 1f
                     }
-                    .padding(3.dp).background(colors.primaryContainer, CircleShape))
+                    .padding(3.dp).background(colors.secondaryContainer, CircleShape))
                 Row(Modifier.fillMaxSize().selectableGroup()) {
                     repeat(2) { i ->
                         val active = i == selected
-                        val tint = animateColorAsState(if (active) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                        val tint = animateColorAsState(if (active) colors.onSecondaryContainer else colors.onSurfaceVariant,
                             label = "导航着色")
                         val scale = animateFloatAsState(if (active) 1.08f else .96f,
                             spring(.65f, 530f), label = "导航回弹")

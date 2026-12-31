@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import java.util.Locale
 import java.text.NumberFormat
 
@@ -35,9 +36,10 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:A
     val left=lerp(colors.surface,colors.tertiaryContainer,.49f)
     val right=lerp(colors.surface,colors.secondaryContainer,.33f)
     val peak=remember(parts) { parts.indexOf(parts.max())+1 }
+    val brand=DoubeanTheme.extendedColors
     val number:@Composable ()->Unit = {
-        Rosette(colors.primary,78.dp) {
-            Text(scoreText,color=colors.onPrimary,fontWeight=FontWeight.Black,
+        Rosette(brand.ratingBadge,78.dp) {
+            Text(scoreText,color=brand.onRatingBadge,fontWeight=FontWeight.Black,
                 fontSize=with(LocalDensity.current) { (if (valid>=9.95) 24.dp else 30.dp).toSp() })
         }
     }

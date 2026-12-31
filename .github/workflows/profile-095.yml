@@ -1,7 +1,7 @@
 name: Android 17 isolated ART sample
 on:
   push:
-    branches: ["pixel10/0.99.0"]
+    branches: ["pixel10/0.99.5"]
     paths: [".github/workflows/profile-095.yml", "tools/profile_095.py", "app/src/main/java/**"]
   workflow_dispatch:
 permissions:

@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import com.github.bumblebee202111.doubean.data.*
 import kotlinx.coroutines.CancellationException
 
@@ -43,6 +44,7 @@ internal class CommentFilters {
     val positions=List(3) { LazyListState() }
     var order by mutableIntStateOf(0)
     var stars by mutableIntStateOf(0)
+    var readingShorts by mutableStateOf(false)
     fun filter(value:Int) {
         if (order==2) order=0
         stars=value
@@ -85,6 +87,7 @@ internal fun rememberCommentList(
         if (feed.next!=0 && feed.request==0) return@LaunchedEffect
         val offset=feed.next ?: return@LaunchedEffect
         feed.busy=true
+        filters.readingShorts=true
         try {
             val key = subject.page to (order==1)
             val page = Comments.load(subject,offset,order==1)
@@ -101,7 +104,10 @@ internal fun rememberCommentList(
           catch (e:Exception) {
             feed.problem=e.readMessage()
             if (e.accessLimited()) limit(e.readMessage())
-        } finally { feed.busy=false }
+        } finally {
+            feed.busy=false
+            filters.readingShorts=false
+        }
     }
     return {
         val stars=filters.stars
@@ -303,7 +309,7 @@ private fun CommentCard(c:ShortComment,shown:Boolean,toggle:()->Unit) {
                 if (c.date.isNotBlank()) Text(c.date,style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
             }
             if (c.stars in 1..5) Text("★".repeat(c.stars)+"☆".repeat(5-c.stars),
-                style=MaterialTheme.typography.labelLarge,color=colors.primary)
+                style=MaterialTheme.typography.labelLarge,color=DoubeanTheme.extendedColors.starInk)
         }
         if (c.spoiler && !shown) {
             FilledTonalButton(onClick=toggle) { Text("可能含剧透，点击查看") }

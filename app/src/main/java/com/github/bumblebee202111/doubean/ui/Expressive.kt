@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
+import com.github.bumblebee202111.doubean.data.ratingCountText
 import kotlin.math.*
 
 internal val states = listOf("wish", "do", "collect")
@@ -66,16 +67,16 @@ internal fun Rosette(color: Color, size: Dp, content: @Composable BoxScope.() ->
 
 @Composable
 internal fun Score(value: String, count: Int) {
-    val dark = DoubeanTheme.isDark
+    val palette = DoubeanTheme.extendedColors
     val score = value.toDoubleOrNull()?.takeIf { it > 0 && it <= 10 }
     if (score == null) {
         Text("暂无评分", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Rosette(if (dark) Color(0xFF69420B) else Color(0xFFFFCF82), 68.dp) {
+        Rosette(palette.ratingBadge, 68.dp) {
             Text("%.1f".format(java.util.Locale.ROOT, score), fontWeight = FontWeight.Black,
-                color = if (dark) Color(0xFFFFE4B3) else Color(0xFF362308),
+                color = palette.onRatingBadge,
                 maxLines = 1, fontSize = with(androidx.compose.ui.platform.LocalDensity.current) {
                     (if (score >= 9.95) 20.dp else 25.dp).toSp()
                 })
@@ -102,7 +103,7 @@ internal fun RatingStar(star: Int, stars: Int, description: String, onClick: () 
         }
         scale.animateTo(1f, spring(.5f, 530f))
     }
-    val color by animateColorAsState(if (filled) Color(0xFFFFAE16) else MaterialTheme.colorScheme.outline,label="点星")
+    val color by animateColorAsState(if (filled) DoubeanTheme.extendedColors.ratingStar else MaterialTheme.colorScheme.outline,label="点星")
     IconButton(onClick = onClick) {
         Icon(if (filled) Glyph.Star else Glyph.StarBorder, description,
             Modifier.size(34.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value; rotationZ = (scale.value-1f)*24f },
@@ -110,13 +111,23 @@ internal fun RatingStar(star: Int, stars: Int, description: String, onClick: () 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PosterCaption(title: String, score: String, note: String) {
+internal fun PosterCaption(title: String, score: String, note: String, votes: Int = 0) {
     Text(title, Modifier.padding(top = 6.dp), maxLines = 2, style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold, overflow = TextOverflow.Ellipsis)
-    if (score.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Glyph.Star, null, Modifier.size(16.dp), tint = Color(0xFFF6AA19))
-        Text(" $score", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+    if (score.isNotBlank()) {
+        // At large font sizes or in narrow windows, move the count below the
+        // rating as a unit rather than truncating the number or shrinking text.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Glyph.Star, null, Modifier.size(16.dp), tint = DoubeanTheme.extendedColors.ratingStar)
+                Text(" $score", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+            }
+            if (votes > 0) Text(remember(votes) { ratingCountText(votes) },
+                modifier = Modifier.align(Alignment.CenterVertically),
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+        }
     } else if (note.isNotBlank()) Text(note, maxLines = 1, overflow = TextOverflow.Ellipsis,
         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 }

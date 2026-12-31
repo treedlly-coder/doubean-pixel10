@@ -186,7 +186,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
             Surface(modifier=Modifier.clip(MaterialTheme.shapes.large).combinedClickable(
                 onClick={ pick(row) },onLongClickLabel="快速标记",onLongClick={
                     focus.clearFocus()
-                    view.feedback(Feedback.Selection)
+                    // combinedClickable already delivers the native long-press feedback.
                     quick=row
                 }),shape=MaterialTheme.shapes.large,
                 color=MaterialTheme.colorScheme.surfaceContainerLow) {

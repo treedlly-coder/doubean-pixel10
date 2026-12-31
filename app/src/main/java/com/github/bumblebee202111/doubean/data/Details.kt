@@ -64,6 +64,7 @@ internal object DetailsSource {
 
     suspend fun load(
         item: Title, read: suspend (String, String) -> String = Catalog::get,
+        beforeSupplement: suspend (Details) -> Unit = {},
         partial: (Details) -> Unit
     ): Details {
         val type = item.section.name.lowercase()
@@ -99,6 +100,9 @@ internal object DetailsSource {
             }
         }
         val current = mobile
+        // Only the optional desktop read can yield to short comments. A fallback
+        // or a request already on the wire must resolve its access limits first.
+        if (current != null) beforeSupplement(current)
         // The desktop page may have additional reviews, but never discard working mobile data.
         val web = try {
             withContext(Dispatchers.IO) {

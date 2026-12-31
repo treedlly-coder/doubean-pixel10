@@ -85,6 +85,7 @@ def prepare_photo(name):
 find("图书测试1")
 find("近期热门1")
 find("虚构1")
+find("62.5万人")
 screen("daily-first")
 component=package+"/com.github.bumblebee202111.doubean.MainActivity"
 def resume():
@@ -270,6 +271,22 @@ print("MEASURE search track", start, width, y,flush=True)
 adb("shell","input","swipe",start+round(width*.985),y,start+round(width*.65),y,650)
 find("豆瓣评分    0.0 – 6.5")
 screen("search-rating-end")
-adb("shell","input","keyevent","4")
+# An edge swipe away from the slider must still dismiss only this sheet.
+assert adb("shell","settings","get","secure","navigation_mode").strip()==b"2"
+adb("shell","input","swipe",1,above-45,530,above-45,460)
 find("Demo图书测试1")
-print("PASS search filter edge drag adjusted rating and back dismissed just the sheet",flush=True)
+print("PASS search filter edge drag adjusted rating and system edge swipe dismissed just the sheet",flush=True)
+
+# Full-density portrait, first click after two independent cold starts. No tap replay.
+adb("shell","am","force-stop",package)
+adb("shell","wm","size","1080x2424")
+adb("shell","wm","density","420")
+for index in range(2):
+    adb("shell","am","force-stop",package)
+    adb("shell","am","start","-W","-n",component)
+    find("分类筛选",True)
+    find("探索图书")
+    adb("shell","input","keyevent",4)
+    find("62.5万人")
+    screen("portrait-"+str(index))
+print("PASS first filter tap on two cold launches at 1080x2424 / 420 dpi",flush=True)

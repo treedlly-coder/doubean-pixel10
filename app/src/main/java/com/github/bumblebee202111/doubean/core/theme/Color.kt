@@ -4,77 +4,83 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-val primaryLight = Color(0xFF00675D)
+// A uses the vivid leaf as a tonal elevation tint. Solid buttons and links
+// need a deeper green to keep white labels and small text readable.
+val DoubanGreen = Color(0xFF00B51D)
+private val SoyYellow = Color(0xFFF9C84B)
+private val Roast = Color(0xFF49250F)
+
+val primaryLight = Color(0xFF007618)
 val onPrimaryLight = Color(0xFFFFFFFF)
-val primaryContainerLight = Color(0xFFC2F1E6)
-val onPrimaryContainerLight = Color(0xFF002D29)
-val secondaryLight = Color(0xFF40655E)
+val primaryContainerLight = Color(0xFFDBF6DA)
+val onPrimaryContainerLight = Color(0xFF0D3715)
+val secondaryLight = Color(0xFF3C6337)
 val onSecondaryLight = Color(0xFFFFFFFF)
-val secondaryContainerLight = Color(0xFFA4EADB)
-val onSecondaryContainerLight = Color(0xFF092F2A)
-val tertiaryLight = Color(0xFF675397)
+val secondaryContainerLight = Color(0xFFC6F2BE)
+val onSecondaryContainerLight = Color(0xFF073A0E)
+val tertiaryLight = Color(0xFF815000)
 val onTertiaryLight = Color(0xFFFFFFFF)
-val tertiaryContainerLight = Color(0xFFEBE2FF)
-val onTertiaryContainerLight = Color(0xFF241440)
+val tertiaryContainerLight = Color(0xFFFFF0BE)
+val onTertiaryContainerLight = Color(0xFF482A08)
 val errorLight = Color(0xFFBA1A1A)
 val onErrorLight = Color(0xFFFFFFFF)
 val errorContainerLight = Color(0xFFFFDAD6)
 val onErrorContainerLight = Color(0xFF410002)
-val backgroundLight = Color(0xFFFBFDFC)
-val onBackgroundLight = Color(0xFF151D1D)
-val surfaceLight = Color(0xFFFBFDFC)
-val onSurfaceLight = Color(0xFF151D1D)
-val surfaceVariantLight = Color(0xFFDCE5E3)
-val onSurfaceVariantLight = Color(0xFF404947)
-val outlineLight = Color(0xFF707977)
-val outlineVariantLight = Color(0xFFC0C9C6)
+val backgroundLight = Color(0xFFFBFDFA)
+val onBackgroundLight = Color(0xFF151C14)
+val surfaceLight = Color(0xFFFBFDFA)
+val onSurfaceLight = Color(0xFF151C14)
+val surfaceVariantLight = Color(0xFFDEE9DA)
+val onSurfaceVariantLight = Color(0xFF3F493C)
+val outlineLight = Color(0xFF6B7868)
+val outlineVariantLight = Color(0xFFC2CDBE)
 val scrimLight = Color(0xFF000000)
-val inverseSurfaceLight = Color(0xFF2B3231)
-val inverseOnSurfaceLight = Color(0xFFEBF2F0)
-val inversePrimaryLight = Color(0xFF7ADACC)
-val surfaceDimLight = Color(0xFFD5DBD9)
-val surfaceBrightLight = Color(0xFFFBFDFC)
+val inverseSurfaceLight = Color(0xFF2A3329)
+val inverseOnSurfaceLight = Color(0xFFEFF6EC)
+val inversePrimaryLight = Color(0xFF83DF7D)
+val surfaceDimLight = Color(0xFFD4DDD2)
+val surfaceBrightLight = Color(0xFFFBFDFA)
 val surfaceContainerLowestLight = Color(0xFFFFFFFF)
-val surfaceContainerLowLight = Color(0xFFF1F7F5)
-val surfaceContainerLight = Color(0xFFEAF4F1)
-val surfaceContainerHighLight = Color(0xFFE1EDE9)
-val surfaceContainerHighestLight = Color(0xFFDDE6E3)
+val surfaceContainerLowLight = Color(0xFFF3F8F1)
+val surfaceContainerLight = Color(0xFFEDF5EA)
+val surfaceContainerHighLight = Color(0xFFE8F3E6)
+val surfaceContainerHighestLight = Color(0xFFDEE9DA)
 
-val primaryDark = Color(0xFF7ADACC)
-val onPrimaryDark = Color(0xFF003730)
-val primaryContainerDark = Color(0xFF005048)
-val onPrimaryContainerDark = Color(0xFFC2F1E6)
-val secondaryDark = Color(0xFFB0CDC6)
-val onSecondaryDark = Color(0xFF1E3531)
-val secondaryContainerDark = Color(0xFF204C46)
-val onSecondaryContainerDark = Color(0xFFA4EADB)
-val tertiaryDark = Color(0xFFCEBBFF)
-val onTertiaryDark = Color(0xFF362456)
-val tertiaryContainerDark = Color(0xFF49396C)
-val onTertiaryContainerDark = Color(0xFFEBE2FF)
+val primaryDark = Color(0xFF83DF7D)
+val onPrimaryDark = Color(0xFF00390A)
+val primaryContainerDark = Color(0xFF194B1F)
+val onPrimaryContainerDark = Color(0xFFD4F8CD)
+val secondaryDark = Color(0xFFB4D6A9)
+val onSecondaryDark = Color(0xFF183715)
+val secondaryContainerDark = Color(0xFF244C25)
+val onSecondaryContainerDark = Color(0xFFD8F7D2)
+val tertiaryDark = Color(0xFFFFD476)
+val onTertiaryDark = Color(0xFF402900)
+val tertiaryContainerDark = Color(0xFF543C0D)
+val onTertiaryContainerDark = Color(0xFFFFE8AF)
 val errorDark = Color(0xFFFFB4AB)
 val onErrorDark = Color(0xFF690005)
 val errorContainerDark = Color(0xFF93000A)
 val onErrorContainerDark = Color(0xFFFFDAD6)
-val backgroundDark = Color(0xFF0E1514)
-val onBackgroundDark = Color(0xFFDDE6E3)
-val surfaceDark = Color(0xFF0E1514)
-val onSurfaceDark = Color(0xFFDDE6E3)
-val surfaceVariantDark = Color(0xFF404947)
-val onSurfaceVariantDark = Color(0xFFC0C9C6)
-val outlineDark = Color(0xFF899492)
-val outlineVariantDark = Color(0xFF404947)
+val backgroundDark = Color(0xFF0F140F)
+val onBackgroundDark = Color(0xFFE1E8DE)
+val surfaceDark = Color(0xFF0F140F)
+val onSurfaceDark = Color(0xFFE1E8DE)
+val surfaceVariantDark = Color(0xFF3F493C)
+val onSurfaceVariantDark = Color(0xFFC2CBBE)
+val outlineDark = Color(0xFF909D8C)
+val outlineVariantDark = Color(0xFF3F493C)
 val scrimDark = Color(0xFF000000)
-val inverseSurfaceDark = Color(0xFFDDE6E3)
-val inverseOnSurfaceDark = Color(0xFF2B3231)
-val inversePrimaryDark = Color(0xFF00675D)
-val surfaceDimDark = Color(0xFF0E1514)
-val surfaceBrightDark = Color(0xFF343B39)
-val surfaceContainerLowestDark = Color(0xFF09100F)
-val surfaceContainerLowDark = Color(0xFF151D1D)
-val surfaceContainerDark = Color(0xFF19211F)
-val surfaceContainerHighDark = Color(0xFF242C2A)
-val surfaceContainerHighestDark = Color(0xFF303836)
+val inverseSurfaceDark = Color(0xFFE1E8DE)
+val inverseOnSurfaceDark = Color(0xFF293127)
+val inversePrimaryDark = Color(0xFF007618)
+val surfaceDimDark = Color(0xFF0F140F)
+val surfaceBrightDark = Color(0xFF353C34)
+val surfaceContainerLowestDark = Color(0xFF090E09)
+val surfaceContainerLowDark = Color(0xFF161D15)
+val surfaceContainerDark = Color(0xFF1A2119)
+val surfaceContainerHighDark = Color(0xFF242C23)
+val surfaceContainerHighestDark = Color(0xFF30382F)
 
 @Immutable
 data class DoubeanExtendedColors(
@@ -82,18 +88,24 @@ data class DoubeanExtendedColors(
     val rankFirst: Color,
     val rankSecond: Color,
     val rankThird: Color,
+    val starInk: Color = ratingStar,
+    val ratingBadge: Color = SoyYellow,
+    val onRatingBadge: Color = Roast,
 )
 
 internal val LightDoubeanExtendedColors = DoubeanExtendedColors(
-    ratingStar = Color(0xFFE59800),
+    ratingStar = Color(0xFFB87100),
+    starInk = Color(0xFF885000),
     rankFirst = Color(0xFF9E6100),
     rankSecond = Color(0xFF5C656E),
     rankThird = Color(0xFF965530),
 )
 
 internal val DarkDoubeanExtendedColors = DoubeanExtendedColors(
-    ratingStar = Color(0xFFFFCA4B),
-    rankFirst = Color(0xFFFFCA4B),
+    ratingStar = SoyYellow,
+    ratingBadge = Color(0xFF614716),
+    onRatingBadge = Color(0xFFFFE6A2),
+    rankFirst = SoyYellow,
     rankSecond = Color(0xFFB8C0C8),
     rankThird = Color(0xFFE09F78),
 )

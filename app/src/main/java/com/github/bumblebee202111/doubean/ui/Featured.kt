@@ -25,18 +25,21 @@ import kotlinx.coroutines.*
 
 @Composable
 private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->Unit, compact:Boolean=false) {
-    val dark=DoubeanTheme.isDark
+    val colors=MaterialTheme.colorScheme
+    val brand=DoubeanTheme.extendedColors
     val main=slot==0
     val base=when(slot) {
-        0 -> if(dark) Color(0xFF594521) else Color(0xFFFFE6A4)
-        1 -> if(dark) Color(0xFF33462C) else Color(0xFFE4EFCB)
-        else -> if(dark) Color(0xFF48395B) else Color(0xFFEDE2FF)
+        0 -> colors.secondaryContainer
+        1 -> colors.tertiaryContainer
+        else -> colors.primaryContainer
     }
+    val count=if (item.score.isNotBlank()) ratingCountText(item.votes) else ""
+    val scale=LocalDensity.current.fontScale
     val tint=remember(item.image) { mutableStateOf<Color?>(null) }
     val paint by animateColorAsState(lerp(base,tint.value ?: base,.08f),label="书封取色")
     val shape=if (main) RoundedCornerShape(28.dp,52.dp,28.dp,28.dp) else RoundedCornerShape(25.dp)
     Surface(onClick={ select(item) },modifier=modifier,shape=shape,color=paint,
-        contentColor=if(dark) Color(0xFFFFF7F0) else Color(0xFF2D251E)) {
+        contentColor=colors.onSurface) {
         CompositionLocalProvider(LocalPosterTint provides tint) {
             if (main && !compact) Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=12.dp),
@@ -50,12 +53,23 @@ private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->
                     Text(item.title,LocalTransition.current(item.page+"#title",Modifier),style=MaterialTheme.typography.titleMedium,
                         fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
                     val author=item.subtitle.substringBefore('/').substringBefore('\n').trim()
-                    if (author.isNotEmpty()) Text(author,style=MaterialTheme.typography.bodySmall,
-                        maxLines=1,overflow=TextOverflow.Ellipsis)
+                    if (author.isNotEmpty() || count.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                            horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            if (author.isNotEmpty()) Text(author,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,
+                                maxLines=1,overflow=TextOverflow.Ellipsis)
+                            if (count.isNotEmpty() && (author.isEmpty() || scale<=1.3f)) {
+                                Text(count,style=MaterialTheme.typography.labelMedium,maxLines=1)
+                            }
+                        }
+                        if (count.isNotEmpty() && author.isNotEmpty() && scale>1.3f) {
+                            Text(count,style=MaterialTheme.typography.labelMedium,maxLines=1)
+                        }
+                    }
                 }
                 if (item.score.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).padding(top=30.dp,end=10.dp)) {
-                    Rosette(Color(0xFF643715),46.dp) {
-                        Text(item.score,color=Color.White,fontWeight=FontWeight.Bold,
+                    Rosette(brand.ratingBadge,46.dp) {
+                        Text(item.score,color=brand.onRatingBadge,fontWeight=FontWeight.Bold,
                             fontSize=with(LocalDensity.current) { 16.dp.toSp() },maxLines=1)
                     }
                 }
@@ -64,12 +78,16 @@ private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->
                 Box(Modifier.fillMaxWidth(.39f).fillMaxHeight(),contentAlignment=Alignment.Center) {
                     Poster(item,LocalTransition.current(item.page,Modifier.widthIn(max=92.dp).aspectRatio(.68f)))
                 }
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     Text(item.title,LocalTransition.current(item.page+"#title",Modifier),
                         style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
                     if (item.score.isNotBlank()) Row(verticalAlignment=Alignment.CenterVertically) {
-                        Icon(Glyph.Star,null,Modifier.size(17.dp),tint=Color(0xFFE69900))
+                        Icon(Glyph.Star,null,Modifier.size(17.dp),tint=brand.ratingStar)
                         Text(" "+item.score,style=MaterialTheme.typography.labelLarge,maxLines=1)
+                    }
+                    // The small card must keep the title and score legible at 200% text.
+                    if (count.isNotEmpty() && scale<=1.3f) {
+                        Text(count,style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -116,7 +134,7 @@ internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,read
         HorizontalPager(state,Modifier.fillMaxSize()) { index ->
             val item=rows.getOrNull(index) ?: return@HorizontalPager
             val accent=remember(item.image) { mutableStateOf<Color?>(null) }
-            val tone by animateColorAsState(lerp(Color.Black,accent.value ?: colors.primary,.39f),label="剧照取色")
+            val tone by animateColorAsState(lerp(Color.Black,accent.value ?: colors.primary,.30f),label="剧照取色")
             // Only the lead tile can request a still. No carousel prefetch or polling.
             var scene by remember(item.page) { mutableStateOf(discovery.scenes[item.page]) }
             val leadVisible=index==0 && state.settledPage==0
@@ -141,7 +159,7 @@ internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,read
                 if (scene==null || failed) Artwork(item,null,Modifier.fillMaxSize(),ContentScale.Crop)
                 else AsyncImage(scene,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop,
                     onError={ failed=true })
-                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(tone,tone.copy(alpha=.76f),tone.copy(alpha=.32f)))))
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(tone,tone.copy(alpha=.85f),tone.copy(alpha=.32f)))))
                 Row(Modifier.fillMaxSize().padding(start=18.dp,end=18.dp,top=if (compact) 6.dp else 14.dp,bottom=if (compact) 20.dp else 28.dp),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(if (compact) 2.dp else 8.dp)) {
@@ -151,6 +169,9 @@ internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,read
                             maxLines=if (compact) 1 else 2,overflow=TextOverflow.Ellipsis,color=Color.White)
                         val line=listOfNotNull(item.score.takeIf { it.isNotBlank() }?.let { "★ "+it },item.year.takeIf { it.isNotEmpty() }).joinToString("  ·  ")
                         if (line.isNotEmpty()) Text(line,color=Color(0xFFFFDF91),style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        if (item.score.isNotBlank() && item.votes>0 && (!compact || LocalDensity.current.fontScale<=1.3f)) {
+                            Text(ratingCountText(item.votes),color=Color.White,style=MaterialTheme.typography.labelMedium,maxLines=1)
+                        }
                     }
                     CompositionLocalProvider(LocalPosterTint provides accent) {
                         Box(Modifier.fillMaxWidth(.34f).fillMaxHeight(),contentAlignment=Alignment.Center) {
@@ -166,7 +187,7 @@ internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,read
             repeat(rows.size) { i ->
                 val active=i==state.currentPage
                 val width by animateDpAsState(if (active) 19.dp else 6.dp,label="海报位置")
-                Box(Modifier.size(width,6.dp).background(Color.White.copy(alpha=if(active) 1f else .54f),RoundedCornerShape(50)))
+                Box(Modifier.size(width,6.dp).background(if(active) Color(0xFFFFDF91) else Color.White.copy(alpha=.54f),RoundedCornerShape(50)))
             }
         }
     }

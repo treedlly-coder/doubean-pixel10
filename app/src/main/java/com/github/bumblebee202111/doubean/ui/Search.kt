@@ -54,7 +54,13 @@ internal fun FindBar(searching: Boolean, text: String, edit: (String)->Unit,
                     Text("搜索书名、影视、人物",Modifier.padding(start=12.dp),color=colors.onSurfaceVariant,
                         maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
-                IconButton(onClick=filters) { Icon(Glyph.Tune,"分类筛选",tint=colors.primary) }
+                val view = androidx.compose.ui.platform.LocalView.current
+                IconButton(onClick = {
+                    view.feedback(Feedback.Light)
+                    filters()
+                }, modifier = Modifier.size(52.dp, 48.dp)) {
+                    Icon(Glyph.Tune,"分类筛选",tint=colors.primary)
+                }
             }
         }
     } else {

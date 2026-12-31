@@ -39,10 +39,22 @@ import com.github.bumblebee202111.doubean.data.*
 import com.github.bumblebee202111.doubean.feature.login.Page
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 // Keep the jump target and the order of leading list slots in one place.
 private enum class DetailSlot { Hero, Switch, Score, Mark }
+
+internal enum class SupplementDemand { IDLE, SHORTS, DETAILS }
+
+// Give a reader who is still at the top a brief opportunity to switch to
+// comments. The deadline only applies to idleness, never to a short feed.
+internal suspend fun awaitSupplement(demand: Flow<SupplementDemand>) {
+    withTimeoutOrNull(1_200L) { demand.first { it != SupplementDemand.IDLE } }
+    demand.first { it != SupplementDemand.SHORTS }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -56,6 +68,7 @@ internal fun DetailsScreen(
     var review by remember(subject) { mutableStateOf<Review?>(null) }
     var result by remember(subject) { mutableStateOf(details[subject.page]) }
     var finished by remember(subject) { mutableStateOf(result != null) }
+    var supplementQueued by remember(subject) { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
     val list = rememberLazyListState()
@@ -76,7 +89,9 @@ internal fun DetailsScreen(
         source = part
         restriction = reason
     }
-    val comments = rememberCommentList(subject, firstPages, restriction, { stop("短评",it) }, visible && review==null && pager.settledPage == 1, result, filters, !finished && problem==null, { review = it }) {
+    val commentsWaiting = !finished && problem==null && (!supplementQueued || filters.order==2)
+    val comments = rememberCommentList(subject, firstPages, restriction, { stop("短评",it) },
+        visible && review==null && pager.settledPage == 1, result, filters, commentsWaiting, { review = it }) {
         open(Page("豆瓣短评", subject.page + "comments/"))
     }
     val canExit by rememberUpdatedState(visible && !zoom && person==null && sheet==null)
@@ -127,7 +142,27 @@ internal fun DetailsScreen(
         }
         problem = null
         try {
-            val detail = DetailsSource.load(subject) { result = it }
+            val detail = DetailsSource.load(subject, beforeSupplement = { primary ->
+                val incomplete = primary.description.isBlank() || primary.facts.isEmpty() ||
+                    primary.score.isBlank() || primary.distribution.size != 5
+                supplementQueued = true
+                try {
+                    awaitSupplement(snapshotFlow {
+                        when {
+                            filters.readingShorts || pager.isScrollInProgress ||
+                                (pager.settledPage == 1 && filters.order != 2) -> SupplementDemand.SHORTS
+                            pager.settledPage == 1 || incomplete || list.canScrollBackward ||
+                                sheet != null || person != null -> SupplementDemand.DETAILS
+                            else -> SupplementDemand.IDLE
+                        }
+                    })
+                    // A denied comment request may have unblocked the flow just
+                    // before recomposition cancels this effect. Do not race it.
+                    if (restriction != null) throw CancellationException("Public reads paused")
+                } finally {
+                    supplementQueued = false
+                }
+            }) { result = it }
             if (detail.limit != null || detail.retryAfter > 0L) {
                 // A partial success is visible on this screen only. Reopening can try again.
                 details.remove(subject.page)
@@ -429,7 +464,8 @@ internal fun DetailsScreen(
                                     panel(key="pausedDetails") { AccessNotice("$source · $reason") }
                                 }
                                 if (finished && paused == null) panel(key = "more") {
-                                    RelatedTitles(subject, data, details, visible, {stop("相关推荐",it)}, related)
+                                    RelatedTitles(subject, data, details, visible && pager.settledPage == 0,
+                                        {stop("相关推荐",it)}, related)
                                 }
                             }
                         }

@@ -178,8 +178,14 @@ internal fun PosterViewer(item: Title, onLoaded: () -> Unit = {}, close: () -> U
 }
 
 private val posterAccents = android.util.LruCache<String,Color>(32)
+// Retain only Coil keys for recent public posters, never a second set of bitmaps.
+// Detail and zoom can immediately reuse the same URL while decoding at the new size.
+private val posterKeys = android.util.LruCache<String,coil3.memory.MemoryCache.Key>(48)
 
-internal fun clearPosterAccents() = posterAccents.evictAll()
+internal fun clearPosterAccents() {
+    posterAccents.evictAll()
+    posterKeys.evictAll()
+}
 internal val LocalImageRetry = compositionLocalOf { 0 }
 internal val LocalFeedMovement = compositionLocalOf<State<Boolean>?> { null }
 
@@ -215,14 +221,20 @@ internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifie
         val cached = remember(url,tint) { if (tint != null) posterAccents.get(url) else null }
         val moving = LocalFeedMovement.current
         // Snapshot once per decode. Starting or ending a fling must not restart a request.
-        val model = remember(context, url, tint, size, cached) {
+        val model = remember(context, url, tint, size, cached, contentScale) {
             ImageRequest.Builder(context).data(url).size(size)
-                .apply { if (moving?.value == true) crossfade(false) }
+                .apply {
+                    if (moving?.value == true) crossfade(false)
+                    if (tint != null || contentScale == ContentScale.Fit) {
+                        posterKeys.get(url)?.let { placeholderMemoryCacheKey(it) }
+                    }
+                }
                 .allowHardware(tint == null || cached != null)
                 .build()
         }
         AsyncImage(model = model, contentDescription = contentDescription, modifier = modifier.then(size),
             onSuccess = { loaded ->
+                loaded.result.memoryCacheKey?.let { posterKeys.put(url,it) }
                 onLoaded()
                 val bitmap = (loaded.result.image as? BitmapImage)?.bitmap
                 if (tint != null && cached != null) tint.value = cached

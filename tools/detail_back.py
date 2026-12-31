@@ -18,6 +18,16 @@ if sys.argv[1] == 'prepare':
     # Exercise 403 for the web supplement and a global rate limit with the exact
     # production mapping. These probes exist only in this offline test checkout.
     patch(fixture['base']/'data/Details.kt','        if (item.id.isNotBlank()) return Details("8.6",',"""
+        if (item.section==Section.MOVIE && item.id=="6") {
+            val initial=Details("8.0","已读取的简介",listOf("导演  测试"),emptyList(),votes=3756,
+                distribution=listOf(0.007,0.048,0.210,0.384,0.351))
+            partial(initial)
+            // A late rating response arrives while the reader is switching tabs.
+            kotlinx.coroutines.delay(7000)
+            beforeSupplement(initial)
+            android.util.Log.i("BackProbe","extra requested")
+            return initial.copy(reviews=listOf(Review("456","补充长评","作者")))
+        }
         if (item.section==Section.MOVIE && item.id=="5") {
             return Details("8.0","已读取的简介",emptyList(),emptyList(),votes=3756,
                 limit=CatalogHttp(403).detailLimit(DetailPart.RATING))
@@ -213,3 +223,16 @@ find("评分分布未加载，未继续获取长评 · 访问被拒绝（403）�
 assert calls()==before+3,(before,calls())
 screen("double-denial")
 print("PASS rating and second short feed both denied, long page explains missing reviews",flush=True)
+
+find("详情",True)
+find("我的标记")
+adb("shell","input","keyevent",4)
+find("电影测试6",True)
+find("评论",True)
+find("模拟短评")
+assert calls()==before+4 and "extra requested" not in logs(),logs()[-500:]
+screen("short-first")
+find("长评",True)
+find("补充长评")
+assert calls()==before+4 and logs().count("extra requested")==1,logs()[-500:]
+print("PASS visible shorts loaded first, desktop held until long review, one read each",flush=True)
