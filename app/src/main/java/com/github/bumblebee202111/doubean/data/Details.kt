@@ -64,12 +64,17 @@ internal object DetailsSource {
 
     suspend fun load(
         item: Title, read: suspend (String, String) -> String = Catalog::get,
+        staged: PreviewCache<Pair<Section,String>, Details>? = null,
         beforeSupplement: suspend (Details) -> Unit = {},
         partial: (Details) -> Unit
     ): Details {
         val type = item.section.name.lowercase()
         val url = "https://m.douban.com/rexxar/api/v2/$type/${item.id}"
-        var mobile = try {
+        // Only a successfully rated public response can be reused after an interrupted
+        // wait. A denial or a failed rating lookup must never be treated as complete.
+        val key = item.section to item.id
+        val previous = staged?.get(key)
+        var mobile = previous ?: try {
             withContext(Dispatchers.IO) {
                 val preview = previews[type+item.id]
                 structured(preview ?: read(url, "https://m.douban.com/$type/"), item)
@@ -82,7 +87,7 @@ internal object DetailsSource {
         }
         mobile?.let { first ->
             partial(first)
-            if (first.score.isNotBlank()) {
+            if (previous == null && first.score.isNotBlank()) {
                 val chart = try {
                     withContext(Dispatchers.IO) {
                         Distribution.json(read("$url/rating", "https://m.douban.com/$type/subject/${item.id}/"))
@@ -102,7 +107,12 @@ internal object DetailsSource {
         val current = mobile
         // Only the optional desktop read can yield to short comments. A fallback
         // or a request already on the wire must resolve its access limits first.
-        if (current != null) beforeSupplement(current)
+        if (current != null) {
+            if (previous == null && staged != null && current.distribution.size == 5 &&
+                current.score.isNotBlank() && current.limit == null) staged[key] = current
+            beforeSupplement(current)
+            staged?.remove(key)
+        }
         // The desktop page may have additional reviews, but never discard working mobile data.
         val web = try {
             withContext(Dispatchers.IO) {

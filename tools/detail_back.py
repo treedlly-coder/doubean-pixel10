@@ -18,16 +18,6 @@ if sys.argv[1] == 'prepare':
     # Exercise 403 for the web supplement and a global rate limit with the exact
     # production mapping. These probes exist only in this offline test checkout.
     patch(fixture['base']/'data/Details.kt','        if (item.id.isNotBlank()) return Details("8.6",',"""
-        if (item.section==Section.MOVIE && item.id=="6") {
-            val initial=Details("8.0","已读取的简介",listOf("导演  测试"),emptyList(),votes=3756,
-                distribution=listOf(0.007,0.048,0.210,0.384,0.351))
-            partial(initial)
-            // A late rating response arrives while the reader is switching tabs.
-            kotlinx.coroutines.delay(7000)
-            beforeSupplement(initial)
-            android.util.Log.i("BackProbe","extra requested")
-            return initial.copy(reviews=listOf(Review("456","补充长评","作者")))
-        }
         if (item.section==Section.MOVIE && item.id=="5") {
             return Details("8.0","已读取的简介",emptyList(),emptyList(),votes=3756,
                 limit=CatalogHttp(403).detailLimit(DetailPart.RATING))
@@ -43,7 +33,27 @@ if sys.argv[1] == 'prepare':
             }
             return initial.copy(limit=error.detailLimit(DetailPart.WEB))
         }
-        if (item.id.isNotBlank()) return Details("8.6",""")
+        if (item.id.isNotBlank() && !(item.id=="6" && item.section==Section.MOVIE)) return Details("8.6",""")
+    # Run the real mobile/rating/desktop scheduling and parsers for this sample.
+    # Substitute only the I/O function, with a late rating and distinct request markers.
+    patch(fixture['base']/'data/Details.kt','String = Catalog::get,','''String = { url, referer ->
+            if (item.section!=Section.MOVIE || item.id!="6") Catalog.get(url,referer)
+            else when {
+                url.endsWith("/rating") -> {
+                    android.util.Log.i("BackProbe","priority rating")
+                    kotlinx.coroutines.delay(7000)
+                    """{"stats":[0.007,0.048,0.210,0.384,0.351]}"""
+                }
+                url==item.page -> {
+                    android.util.Log.i("BackProbe","extra requested")
+                    """<div id="info">导演: 王宁</div><div class="review-item"><h2><a href="/review/456/">补充长评</a></h2></div>"""
+                }
+                else -> {
+                    android.util.Log.i("BackProbe","priority subject")
+                    """{"id":"6","intro":"简介","year":2000,"rating":{"value":8.0,"count":3756}}"""
+                }
+            }
+        },''')
     # Start a real system back with a pending vertical offset, without needing
     # an emulator driver to inject two simultaneous edge and drag gestures.
     patch(fixture['base']/'ui/PosterViewer.kt','        dragEpoch++','''        drop = 138f
@@ -232,6 +242,15 @@ find("评论",True)
 find("模拟短评")
 assert calls()==before+4 and "extra requested" not in logs(),logs()[-500:]
 screen("short-first")
+app="com.github.bumblebee202111.doubean.pixel10.test"
+adb("shell","input","keyevent",3)
+time.sleep(1.9)
+assert "extra requested" not in logs(), logs()[-500:]
+adb("shell","am","start","-W","--activity-single-top","-n",app+"/com.github.bumblebee202111.doubean.MainActivity")
+find("模拟短评")
+assert calls()==before+4 and "extra requested" not in logs(),logs()[-500:]
+assert logs().count("priority subject")==logs().count("priority rating")==1, logs()[-500:]
+print("PASS resume retained checked rating and comments, background did not launch extra work",flush=True)
 find("长评",True)
 find("补充长评")
 assert calls()==before+4 and logs().count("extra requested")==1,logs()[-500:]

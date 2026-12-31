@@ -64,6 +64,10 @@ if sys.argv[1]=="prepare":
         android.util.Log.i("ScreenProbe","pool="+lane.shelf)
         if (lane.shelf=="book_hot" && java.io.File("/data/user/0/com.github.bumblebee202111.doubean.pixel10.test/cache/poolfail.png").delete())
             throw java.net.SocketTimeoutException()
+        if (lane.shelf=="book_hot" && java.io.File("/data/user/0/com.github.bumblebee202111.doubean.pixel10.test/cache/slow-extra.png").delete()) {
+            android.util.Log.i("ScreenProbe","manual extra started")
+            kotlinx.coroutines.delay(2400)
+        }
         if (section == Section.BOOK) return samples(section).map {
             it.copy(id=(it.id.toInt()+section.channels.indexOf(lane)*100).toString(),title=lane.title+it.id)
         }
@@ -226,10 +230,20 @@ assert daily_json().get("retryShelf")=="book_hot",probe()[-800:]
 restart()
 resume()
 assert probe().count("pool=book_hot")==hot+1,probe()[-800:]
-find("刷新",True)
+prepare_photo("slow-extra")
+x,y,r,b=find("刷新","bounds")
+reads=probe().count("book read manual=true")
+adb("shell","input","tap",(x+r)//2,(y+b)//2)
+for _ in range(30):
+    if "manual extra started" in probe(): break
+    time.sleep(.1)
+assert "manual extra started" in probe()
+adb("shell","input","tap",(x+r)//2,(y+b)//2)
 for _ in range(30):
     if any(row["title"].startswith("近期热门") for row in daily_json()["subject_collection_items"]): break
     time.sleep(.25)
+assert probe().count("book read manual=true")==reads+1,probe()[-1000:]
+print("PASS repeated tap during slow manual recovery kept the original request",flush=True)
 assert not daily_json().get("retryShelf")
 assert any(row["title"].startswith("近期热门") for row in daily_json()["subject_collection_items"])
 find("刷新",True)

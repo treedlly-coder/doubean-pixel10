@@ -75,6 +75,39 @@ class CommentPriorityTest {
         }
     }
 
+    @Test(timeout=8000) fun rotationWhileOnShortsReusesOnlyCompleteCheckedPublicData() = runBlocking {
+        val reads = AtomicInteger()
+        val staged = PreviewCache<Pair<Section,String>,Details>(2,60_000L)
+        val key = title.section to title.id
+        suspend fun read(url:String, referer:String):String {
+            assertTrue(referer.isNotBlank())
+            reads.incrementAndGet()
+            return when {
+                url.endsWith("/rating") -> chart
+                url==title.page -> desktop
+                else -> primary
+            }
+        }
+        try {
+            DetailsSource.load(title, read=::read, staged=staged, beforeSupplement={
+                throw CancellationException("configuration change")
+            }) {}
+            fail("Cancelled supplement should not complete")
+        } catch (_: CancellationException) {}
+        assertEquals(2, reads.get())
+        assertEquals(5, staged[key]?.distribution?.size)
+        val detail = DetailsSource.load(title, read=::read, staged=staged) {}
+        assertEquals(3, reads.get())
+        assertEquals("长评标题", detail.reviews.single().heading)
+        assertNull(staged[key])
+        val denied = DetailsSource.load(title, read={ url, _ ->
+            if (url.endsWith("/rating")) throw CatalogHttp(429)
+            primary
+        }, staged=staged) {}
+        assertTrue(denied.limit?.blocksShort==true)
+        assertNull(staged[key])
+    }
+
     @Test(timeout=8000) fun idleDetailStillFillsWithoutRequiringUserInput() = runBlocking {
         awaitSupplement(MutableStateFlow(SupplementDemand.IDLE))
     }

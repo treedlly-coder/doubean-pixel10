@@ -14,6 +14,9 @@ import android.content.Intent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
@@ -59,11 +62,15 @@ internal suspend fun awaitSupplement(demand: Flow<SupplementDemand>) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DetailsScreen(
-    subject: Title, details: PreviewCache<String, Details>, firstPages: PreviewCache<Pair<String,Boolean>,CommentPage>, visible: Boolean,
+    subject: Title, details: PreviewCache<String, Details>, staged: PreviewCache<Pair<Section,String>,Details>,
+    firstPages: PreviewCache<Pair<String,Boolean>,CommentPage>, visible: Boolean,
     active: Boolean, verified: () -> Unit, saved: (com.github.bumblebee202111.doubean.feature.login.PersonalRating) -> Unit,
     related: (Title) -> Unit,
     open: (Page) -> Unit, back: () -> Unit, cover: @Composable (Title, Modifier) -> Unit, overview:Overview, seek:suspend (Float?)->Unit
 ) {
+    val lifecycle = (LocalActivity.current as LifecycleOwner).lifecycle
+    val phase by lifecycle.currentStateFlow.collectAsState()
+    val foreground = visible && phase == Lifecycle.State.RESUMED
     var zoom by remember(subject) { mutableStateOf(false) }
     var review by remember(subject) { mutableStateOf<Review?>(null) }
     var result by remember(subject) { mutableStateOf(details[subject.page]) }
@@ -86,12 +93,13 @@ internal fun DetailsScreen(
     var restriction by remember(subject) { mutableStateOf<String?>(null) }
     var source by remember(subject) { mutableStateOf("条目资料") }
     fun stop(part: String, reason: String) {
+        staged.remove(subject.section to subject.id)
         source = part
         restriction = reason
     }
     val commentsWaiting = !finished && problem==null && (!supplementQueued || filters.order==2)
     val comments = rememberCommentList(subject, firstPages, restriction, { stop("短评",it) },
-        visible && review==null && pager.settledPage == 1, result, filters, commentsWaiting, { review = it }) {
+        foreground && review==null && pager.settledPage == 1, result, filters, commentsWaiting, { review = it }) {
         open(Page("豆瓣短评", subject.page + "comments/"))
     }
     val canExit by rememberUpdatedState(visible && !zoom && person==null && sheet==null)
@@ -134,15 +142,15 @@ internal fun DetailsScreen(
             }
         }
     }
-    LaunchedEffect(subject, retry, visible, restriction) {
-        if (!visible || finished) return@LaunchedEffect
+    LaunchedEffect(subject, retry, foreground, restriction) {
+        if (!foreground || finished) return@LaunchedEffect
         if (restriction != null) {
             problem="$source · $restriction"
             return@LaunchedEffect
         }
         problem = null
         try {
-            val detail = DetailsSource.load(subject, beforeSupplement = { primary ->
+            val detail = DetailsSource.load(subject, staged = staged, beforeSupplement = { primary ->
                 val incomplete = primary.description.isBlank() || primary.facts.isEmpty() ||
                     primary.score.isBlank() || primary.distribution.size != 5
                 supplementQueued = true
@@ -158,7 +166,8 @@ internal fun DetailsScreen(
                     })
                     // A denied comment request may have unblocked the flow just
                     // before recomposition cancels this effect. Do not race it.
-                    if (restriction != null) throw CancellationException("Public reads paused")
+                    if (restriction != null || lifecycle.currentState != Lifecycle.State.RESUMED)
+                        throw CancellationException("Public reads paused")
                 } finally {
                     supplementQueued = false
                 }
@@ -464,7 +473,7 @@ internal fun DetailsScreen(
                                     panel(key="pausedDetails") { AccessNotice("$source · $reason") }
                                 }
                                 if (finished && paused == null) panel(key = "more") {
-                                    RelatedTitles(subject, data, details, visible && pager.settledPage == 0,
+                                    RelatedTitles(subject, data, details, foreground && pager.settledPage == 0,
                                         {stop("相关推荐",it)}, related)
                                 }
                             }

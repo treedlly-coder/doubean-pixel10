@@ -47,6 +47,8 @@ internal class ShelfModel : androidx.lifecycle.ViewModel() {
     val parents = mutableStateListOf<Title>()
     var selected by mutableStateOf<Title?>(null)
     var session: SearchSession? = null
+    // Briefly hold public metadata across rotation while a reader is on short comments.
+    val staged = PreviewCache<Pair<Section,String>,Details>(2,60_000L)
     val details = PreviewCache<String, Details>(12, 5 * 60_000L)
     var account by mutableStateOf(AccountState.UNKNOWN)
     var accountHintReady by mutableStateOf(false)
@@ -253,7 +255,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                 val cover: @Composable (Title, Modifier) -> Unit = { row, m -> Poster(row,transform(row.page,m)) }
                 CompositionLocalProvider(LocalTransition provides transform) {
                     if (item != null) {
-                        DetailsScreen(item, details, model.firstPages, page == null && selected == item,
+                        DetailsScreen(item, details, model.staged, model.firstPages, page == null && selected == item,
                             account == AccountState.ACTIVE, { updateAccount(AccountState.ACTIVE) },
                             { overview.saved(item,it); recordState.clear() },
                             { next ->
