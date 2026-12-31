@@ -6,6 +6,25 @@
 - 记录版本号、受审提交、实际使用的模型及配置、审核结论和问题处理结果。重点核对登录验证、个人记录隔离、标记与评分、界面回归和覆盖升级。
 - 无法接入 Gemini 或无法确认指定配置时，标记为「未提交」，并准备可交给 Gemini 的审核包。已发送但未收到结论时标记为「待反馈」。自查、构建成功和自动化测试不能替代 Gemini 的审核结论。
 
+## 0.99.0 个人试用验证
+
+[签名候选 890064c](https://github.com/treedlly-coder/doubean-pixel10/commit/890064cf116f25b564fa19de2fedbfe82ae94d38) 由 [Actions 52892595151](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52892595151) 构建。版本代码 990000，产物 18301130043。APK 共 3,756,260 字节，与 ZIP 内的 APK 逐字节一致。
+
+- **第一轮**　123 个 JVM 测试、94 项离线检查、14 项标记检查和 7 项会话跳转检查通过。[浏览器模拟](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52890481047)和 [Android WebView](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52890480913) 验证了模拟登录及评分路径。按依赖要求使用 37.1 编译，最低和目标 API 仍为 36 和 37。
+- **第二轮**　[Android 16 界面回归](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52890480901)通过 203 个检查点，覆盖大字、横屏和筛选。[Android 17 专项](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52890622398)通过 67 个检查点，验证空结果重新计时、成功刷新后清除翻页错误、跨日弱网后仅手动补试一次。早期测试中右端滑块拖动曾误触返回。限定手势排除区域后，同一轨迹在搜索筛选面板调整成功。
+- **第三轮**　[Android 17 采样](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52890480947)重跑从 27,456 条记录中筛出 356 条规则，覆盖 24 个类与 332 个方法。最终签名包和受测 10dc050 的 classes.dex 相同。校验包名、证书、对齐、版本及 ART 配置后，在 [API 36 和 37 断网模拟器](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52893333561)从 0.98.1 原签名包覆盖安装，动态取色设置保留，配置安装和 speed-profile 编译通过。
+
+APK SHA-256 为 `f46fe3f186fed4bfb561101ac1044de37f7ed10204887596231e3480bc6137d8`。ZIP SHA-256 为 `02e295539b965f47ab6886b98e2e9997126cc66f718ebf4d076139c84ec15249`。
+
+**外审通过**　沿用 0.98.1 的 Gemini 账号，使用 Neon 高审阅五份材料与五张模拟器截图，核对文件末尾标记、提交号、版本代码和两份摘要。无 P0、P1 或交付前必改项，同意机主在 Pixel 10 上个人试用。外审依据代码、截图和测试记录，未单独运行 APK。未公开发布。
+
+### 本次非阻断意见与验证范围
+
+- 手动补试在发请求前消耗当日机会。主列表完成后短时间内再次刷新可能取消进行中的补试。后续可在补试期间单独限制重复手动刷新。
+- 首轮 ART 采样冷启动时点击「分类筛选」未进入探索页，未见崩溃，原代码与脚本重跑通过，原因尚未确定。
+- [详情返回](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52888694571)和[账号慢加载导航](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52888694585)在较早提交 005406f 通过。Android 17 搜索滑块实测横拖，关闭弹层用系统返回键。外审 UI 材料中未改动的 AccountPanel 仅有片段。
+- 尚未验证 Pixel 10 真机上的已登录升级、实网登录与评分、封面请求、边缘侧滑返回、高刷、振感及功耗。
+
 ## 0.98.1 个人试用验证
 
 [签名候选 b81bf9c](https://github.com/treedlly-coder/doubean-pixel10/commit/b81bf9c62704b799fda79b8998046d76b8c2f2b5) 由 [Actions 52755578842](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52755578842) 构建。应用目录与[首次构建 772bcdd](https://github.com/treedlly-coder/doubean-pixel10/commit/772bcdddc093f1e4bf8cb57191462e8dde683784) 仅 ART 配置不同。两次 release 的 classes.dex 逐字节一致。

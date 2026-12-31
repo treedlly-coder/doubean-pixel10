@@ -1,4 +1,4 @@
-# 豆浆 0.98.1 · Pixel 10
+# 豆浆 0.99.0 · Pixel 10
 
 从 [原作者 0.15.0 正式版提交](https://github.com/Bumblebee202111/doubean-public/commit/c75f02c41f844ade1013eb7ce6bbdee11840ba2e) 提取 Gradle Wrapper 与 Compose 主题资源，保留原 MIT 许可。主题改用 Expressive 动效，去掉旧系统判断。公开快照缺少可直接使用的认证仓库和部分网络模型，所以本工程重新实现了应用入口、数据读取、界面与账号流程。没有合并 0.16.x 的业务源码。包名和证书指纹用于保持安装身份。
 
@@ -17,6 +17,15 @@
 | 标记与评分 | 在详情页或长按搜索结果选择想看、在看、看过，图书对应想读、在读、读过。可以不打星。点星时选择看过或读过。点「保存评分」或「保存标记」，核对条目和星级后点「确认保存」。应用回读并核对结果 |
 | 图像与交互 | 动态取色、系统字体、共享海报、详情返回手势、分类切换和登录确认触觉、双指缩放。仅查看大图时按设备能力请求宽色域，退出时还原 |
 | 精简 | 不含音乐、动态、小组、后台轮询、Root 读取、手动导入凭据。外部网页仍由豆瓣控制，可能显示其站内导航 |
+
+## 0.99.0 个人试用
+
+版本代码 990000。保留原包名和签名，可从 0.98.1 直接覆盖安装。支持 Android 16 起的设备，目标版本为 Android 17。
+
+- **首页刷新**　重试返回空列表时保留缓存，按这一次的结果更新提示并重新计算五分钟自动重试间隔。榜单首屏刷新成功后清除上一次翻页失败的提示。
+- **今日推荐**　跨日后首次补充因网络故障失败，手动刷新主列表成功时可当天再补一次，只读取失败的来源。403、429 和验证页不触发补试。离开页面或再次刷新可能中断补试，当天不自动追加请求。
+- **评分筛选**　更新五处弹层和评分区间滑块，仅在滑块范围内排除系统返回手势，避免拖动右端滑块时意外关闭弹层。
+- **组件**　升级 Coil 3.7.0、OkHttp 5.5.1、jsoup 1.24.1、Compose BOM 2026.12.00 和 Activity Compose 1.13.1。沿用 Material 3 1.5.0，更新 Gradle 9.9.4、AGP 9.5.3 及 Kotlin 和 Compose 编译插件 2.5.0。没有增加权限。
 
 ## 0.98.1 个人试用
 
@@ -139,7 +148,7 @@
 
 ## 编译
 
-需要 JDK 21、Android SDK Platform 37、Build Tools 37.0.0 及初次下载依赖所需的网络。用 Android Studio 打开包含 settings.gradle.kts 的目录，设置 SDK 路径。命令行也可用 ANDROID_HOME 指向 SDK。
+需要 JDK 21、Android SDK Platform 37.1、Build Tools 37.0.0 及初次下载依赖所需的网络。用 Android Studio 打开包含 settings.gradle.kts 的目录，设置 SDK 路径。命令行也可用 ANDROID_HOME 指向 SDK。
 
 Windows 可以双击 build-debug.cmd 执行测试并构建调试包。终端命令如下。
 
@@ -153,9 +162,9 @@ Linux 或 macOS 在工程根目录执行
 bash gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-调试产物为 app/build/outputs/apk/debug/app-debug.apk，应用 ID 以 .test 结尾，可与日用版共存。Release 使用 com.github.bumblebee202111.doubean.pixel10 和 versionCode 900001。minSdk 36，targetSdk 37，原生库只允许 arm64-v8a。首次构建本地 release 产物未签名。
+调试产物为 app/build/outputs/apk/debug/app-debug.apk，应用 ID 以 .test 结尾，可与日用版共存。Release 使用 com.github.bumblebee202111.doubean.pixel10 和 versionCode 990000。minSdk 36，targetSdk 37，原生库只允许 arm64-v8a。首次构建本地 release 产物未签名。
 
-包内没有签名密钥、密码、访问令牌或个人数据。构建工作流在 pixel10/0.9 分支推送应用、构建配置或检查代码时或手动触发时运行，不创建 Release。它依赖仓库中已有的四个 SIGNING_* Secrets，按预设证书指纹校验、检查包名和对齐、输出 SHA-256。没有旧签名时，请只测试 .test 版本。
+包内没有签名密钥、密码、访问令牌或个人数据。构建工作流在 pixel10/0.99.0 分支推送应用、构建配置或检查代码时或手动触发时运行，不创建 Release。它依赖仓库中已有的四个 SIGNING_* Secrets，按预设证书指纹校验、检查包名和对齐、输出 SHA-256。没有旧签名时，请只测试 .test 版本。
 
 ## 登录验证路径
 
@@ -182,7 +191,7 @@ bash gradlew :app:testDebugUnitTest :app:assembleDebug
 
 进入「我的 → 检查屏幕能力」查看系统报告的刷新率、ARR、宽色域及 HDR 支持。该值为查询瞬间的系统报告，不能代表应用实际帧率。未锁定刷新率或把普通海报转换为 HDR。
 
-0.98.1 已加入 [Android 17 断网模拟器采集](tools/profile_095.py) 的 353 条应用规则。采集使用本地模拟数据，保留稳定的应用入口、界面与主题类及方法。构建时[校验最终配置](tools/check_profile.py)与发布 DEX、R8 映射的一致性。原包升级测试中显式调用了编译命令。普通安装后何时编译由系统决定。
+0.99.0 已加入 [Android 17 断网模拟器采集](tools/profile_095.py) 的 356 条应用规则。采集使用本地模拟数据，保留稳定的应用入口、界面与主题类及方法。构建时[校验最终配置](tools/check_profile.py)与发布 DEX、R8 映射的一致性。原包升级测试中显式调用了编译命令。普通安装后何时编译由系统决定。
 
 如需在手机上另行采集，先在独立工作副本中备份并移开已有配置。附带 [Baseline Profile 采集脚本](tools/collect_profile.py)。仅在启用 USB 调试并连接一台测试机后手动执行。要求 Python 3.11+、adb、JDK 21 和 Android SDK。脚本安装独立 .collect 包，重置的只是采集版的编译记录，不触碰日用版。采集包关闭 R8 和调试，使用测试签名。按提示滚动、搜索、打开详情与长评并返回，无需输入账号。
 
