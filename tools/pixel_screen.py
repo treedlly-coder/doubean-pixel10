@@ -252,3 +252,24 @@ adb("shell","am","start","-W","--activity-single-top","-n",component)
 find("加载更多")
 screen("rank-refresh")
 print("PASS empty retry replaced timeout and automatic ranked refresh cleared page error",flush=True)
+
+# Reproduce the edge drag on the shorter search sheet as well as the discovery
+# sheet covered by the API 36 suite. Leave normal back navigation enabled.
+find("搜索",True)
+find("搜索历史")
+adb("shell","input","text","Demo")
+adb("shell","input","keyevent","66")
+find("Demo图书测试1")
+find("筛选",True)
+start,_,_,above=find("豆瓣评分    0.0 – 10.0","bounds")
+_,below,_,_=find("冷门佳作","bounds")
+screen("search-rating-start")
+width=int.from_bytes(adb("exec-out","screencap","-p")[16:20],"big")-2*start
+y=(above+below)//2
+print("MEASURE search track", start, width, y,flush=True)
+adb("shell","input","swipe",start+round(width*.985),y,start+round(width*.65),y,650)
+find("豆瓣评分    0.0 – 6.5")
+screen("search-rating-end")
+adb("shell","input","keyevent","4")
+find("Demo图书测试1")
+print("PASS search filter edge drag adjusted rating and back dismissed just the sheet",flush=True)
