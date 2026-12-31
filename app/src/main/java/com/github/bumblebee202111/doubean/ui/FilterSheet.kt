@@ -53,7 +53,7 @@ internal fun FilterSheet(section:Section?,before:Facets,close:()->Unit,apply:(Fa
         val view=LocalView.current
         Column(Modifier.fillMaxWidth().heightIn(max=700.dp).padding(horizontal=20.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
-                Text(if (local) "筛选搜索结果" else "探索"+section!!.title,Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall)
+                Text(if (local) "筛选搜索结果" else "探索"+section.title,Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall)
                 TextButton(onClick={ updateRating(Facets()) }) { Text("重置") }
             }
             Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()),

@@ -47,6 +47,11 @@ internal class ShelfFeed {
         return rows
     }
 
+    // A user-triggered repair may retry a stale tab after a second timeout there.
+    // Reuse fresh rows. Catalog still enforces site-wide and path-specific limits.
+    fun needsSupplement(now: Long, explicitRetry: Boolean) =
+        needsShelfRead(now,success,if (explicitRetry) null else failed,false)
+
     suspend fun refreshDaily(section: Section, day: Long, manual: Boolean,
                              save: suspend (DailyPicks) -> Unit, read: suspend (Channel) -> List<Title>) {
         val last = daily
@@ -133,9 +138,10 @@ internal class ShelfFeeds {
         }
         if (!main || feed.titles.isEmpty()) return
 
+        val retry = feed.daily?.takeIf { manual && it.day == day }?.retryShelf
         feed.refreshDaily(section,day,manual,{ ShelfCache.saveDaily(context,section,it) }) { channel ->
             val other = page(ListKey(section,section.channels.indexOf(channel)))
-            if (needsShelfRead(System.currentTimeMillis(),other.success,other.failed,false)) {
+            if (other.needsSupplement(System.currentTimeMillis(),retry == channel.shelf)) {
                 delay(550)
                 var next = 0
                 val rows = withTimeoutOrNull(3500) {

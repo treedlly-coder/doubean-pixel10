@@ -99,6 +99,17 @@ class ShelfRefreshTest {
         assertTrue(feed.featured.any { it.id == "201" })
     }
 
+    @Test fun explicitRepairOfTimedOutTabStillReusesARecentSuccess() {
+        val other = ShelfFeed()
+        val now = SHELF_FRESH_MS * 3
+        other.success = now - SHELF_FRESH_MS
+        other.failed = now - 50
+        assertFalse(other.needsSupplement(now,false))
+        assertTrue(other.needsSupplement(now,true))
+        other.success = now - 100
+        assertFalse(other.needsSupplement(now,true))
+    }
+
     @Test fun rejectionAndCancellationNeverScheduleSupplementalRetry() {
         for (reason in listOf(CatalogHttp(403),CatalogHttp(429),SiteCheck(),CatalogHttp(500))) {
             val feed = ShelfFeed()
