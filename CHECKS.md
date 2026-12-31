@@ -6,6 +6,25 @@
 - 记录版本号、受审提交、实际使用的模型及配置、审核结论和问题处理结果。重点核对登录验证、个人记录隔离、标记与评分、界面回归和覆盖升级。
 - 无法接入 Gemini 或无法确认指定配置时，标记为「未提交」，并准备可交给 Gemini 的审核包。已发送但未收到结论时标记为「待反馈」。自查、构建成功和自动化测试不能替代 Gemini 的审核结论。
 
+## 0.99.8 个人试用验证
+
+[签名提交 be743eb](https://github.com/treedlly-coder/doubean-pixel10/commit/be743eb1e5d9cfe97cea66a847356a2b97937157) 由 [Actions 52929337774](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52929337774) 构建。版本代码 990008，产物 18315700527。APK 共 3,789,028 字节，ZIP 内的 APK 与单独交付件逐字节一致。
+
+- **第一轮**　[功能构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52927063870)通过 151 项单元测试、94 项离线检查、14 项页面标记和 7 项会话跳转检查，浅色、深色各通过 36 项对比度检查。[浏览器](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52927063958)和 [Android WebView](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52927063824)均以模拟内容复核。首轮测试曾遗漏推荐候选所需的封面，已补齐测试数据。
+- **第二轮**　[Android 16 界面](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52927063971)通过 222 个检查点。「最新＋差评」横竖屏两次切换后仍保留，长评重开可回到原段落。888 人评价的样本在门槛为 1000 人时排除、500 人时显示。测试脚本重开筛选后先滑动到对应选项。模拟保存后核对收到 403，重开后仅查记录，合计只写入一次。[Android 17 屏幕测试](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52927064219)通过 67 个检查点。自动补充与手动补试均不被重复刷新取消。另查验[详情与评论](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52927064243)、[底栏与导航](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52927063892)。[30 次独立冷启动](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52927063961)均在 1080 × 2424、420 dpi 模拟器上首次点击即打开分类筛选，尚未确认此前偶发漏点的根因。
+- **第三轮**　[Android 17 采样](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52927063859)从 27,691 条记录中筛出 412 条规则，覆盖 26 类和 386 个方法。第一次采样时出现一次发送返回键后仍停在全屏海报，原提交重跑通过。[15 次独立大图返回](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52928338893)均一次返回到详情。该项为模拟器验证，首次失败原因未确定。与功能构建对比，最终签名包的 DEX、清单、资源和账号脚本一致。两包核验原证书。[Android 16 与 17 断网模拟器](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52930228695)实测从 0.99.5 覆盖升级到 0.99.8。壁纸取色偏好保留，ART 配置安装与 speed-profile 编译通过。
+
+APK SHA-256 为 `dc9805c13956cb48a4aa7253baf8be6906280d1df54d493ec96ac154a256c446`。ZIP SHA-256 为 `2ef40964bc20e7132810224b0076d09ccc36538396166e998c5fac0bad837422`。
+
+**外审通过**　核实与 0.99.5 为同一 Gemini 账号，选用 Neon 高。五份文本的末尾标记、五张模拟器截图、受审提交、版本代码和两份文件摘要均已对照。外审依据代码差异、关键上下文、截图和测试记录，没有独立运行 APK。P0 与 P1 均为零，无交付前必改项。同意机主在 Pixel 10、Android 17 上从 0.99.5 原签名覆盖安装试用。未公开发布。
+
+### 非阻断观察与复核范围
+
+- 刚打开大图就快速返回仍需真机观察。补测的 15 次界面均正确返回，窗口焦点诊断字段为空，无法据此确定首次异常原因。
+- 审核材料未附未改动的标记脚本全文。对外审提出的断网及超时错误码疑问，随后从受审 APK 提取原脚本做了 6 项离线模拟。写入断网、写入 502、回读网络错误或中断都得到 unconfirmed，写入与回读 403 分别得到 write-denied 和 check-denied。每例仅模拟一次写入。Kotlin 的提交超时映射为 write-timeout，和 unconfirmed 均保留待核对状态。模拟不能覆盖所有真实网络故障。
+- 人数等横向选项位于边缘且仅部分可见时，可能需手动滑动至完整显示。搜索结果缺少评分时，即使有评价人数也不单独展示。
+- 已登录升级、真实豆瓣写入与回读、真机高刷、触感、功耗、任意壁纸取色与冷启动首次点击仍待个人试用验证。
+
 ## 0.99.5 个人试用验证
 
 [签名提交 d12ee6e](https://github.com/treedlly-coder/doubean-pixel10/commit/d12ee6e79752cda5104554c958ff390dfd38e6b1) 由 [Actions 52920765209](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52920765209) 构建。版本代码 990005，产物 18312510204。APK 共 3,772,644 字节，比 0.99.0 增加 16 KiB。ZIP 内的 APK 与单独交付件逐字节一致。
