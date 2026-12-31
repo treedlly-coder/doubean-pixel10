@@ -130,6 +130,32 @@ find('我的标记')
 adb('shell','input','keyevent','4')
 find('分类探索',True)
 find('探索图书')
+# The discovery sheet has an unfiltered 0–10 range. Its labels and full-width
+# action share a column, so derive gesture positions from the rendered layout.
+rating_text='豆瓣评分    '
+left_edge,_,_,label_end=find(rating_text+'0.0 – 10.0','bounds')
+rare_left,rare_top,_,rare_bottom=find('冷门佳作','bounds')
+screen_width=int.from_bytes(adb('exec-out','screencap','-p')[16:20],'big')
+width=screen_width-2*left_edge
+slider_y=(label_end+rare_top)//2
+assert width>0 and rare_top>label_end and abs(rare_left-left_edge)<5
+def track_x(fraction):
+    return left_edge+round(width*fraction)
+screen('rating-start')
+print('MEASURE rating track', left_edge, width, slider_y, flush=True)
+adb('shell','input','swipe',track_x(.985),slider_y,track_x(.65),slider_y,650)
+find(rating_text+'0.0 – 6.5')
+adb('shell','input','tap',track_x(.93),(rare_top+rare_bottom)//2)
+find(rating_text+'8.0 – 8.0')
+screen('rating-clamp')
+find('重置',True)
+find(rating_text+'0.0 – 10.0')
+# Verify both thumbs returned to the ends, not just the numeric label.
+adb('shell','input','swipe',track_x(.015),slider_y,track_x(.35),slider_y,650)
+find(rating_text+'3.5 – 10.0')
+find('重置',True)
+find(rating_text+'0.0 – 10.0')
+print('PASS half-point rating drags, rare threshold and slider reset',flush=True)
 adb('shell','input','keyevent','4')
 find('冷门佳作',True)
 find('探索条目1')
@@ -269,30 +295,6 @@ find('按评分',True)
 screen('person')
 find('关闭',True)
 find('筛选',True)
-# The search sheet has an unfiltered 0–10 range. Its labels and full-width
-# action share a column, so derive gesture positions from the rendered layout.
-rating_text='豆瓣评分    '
-left_edge,_,_,label_end=find(rating_text+'0.0 – 10.0','bounds')
-rare_left,rare_top,_,rare_bottom=find('冷门佳作','bounds')
-screen_width=int.from_bytes(adb('exec-out','screencap','-p')[16:20],'big')
-width=screen_width-2*left_edge
-slider_y=(label_end+rare_top)//2
-assert width>0 and rare_top>label_end and abs(rare_left-left_edge)<5
-def track_x(fraction):
-    return left_edge+round(width*fraction)
-adb('shell','input','swipe',track_x(.985),slider_y,track_x(.65),slider_y,650)
-find(rating_text+'0.0 – 6.5')
-adb('shell','input','tap',track_x(.93),(rare_top+rare_bottom)//2)
-find(rating_text+'8.0 – 8.0')
-screen('rating-clamp')
-find('重置',True)
-find(rating_text+'0.0 – 10.0')
-# Verify both thumbs returned to the ends, not just the numeric label.
-adb('shell','input','swipe',track_x(.015),slider_y,track_x(.35),slider_y,650)
-find(rating_text+'3.5 – 10.0')
-find('重置',True)
-find(rating_text+'0.0 – 10.0')
-print('PASS half-point rating drags, rare threshold and slider reset',flush=True)
 find('评分',True)
 find('应用筛选',True)
 time.sleep(.5)

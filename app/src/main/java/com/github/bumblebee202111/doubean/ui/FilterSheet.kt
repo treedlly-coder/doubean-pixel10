@@ -71,7 +71,8 @@ internal fun FilterSheet(section:Section?,before:Facets,close:()->Unit,apply:(Fa
                 }
                 Choices("年份与年代",if (local) periods else periods.takeWhile { it!="1960年代" },options.period) { options=options.copy(period=it) }
                 Text("豆瓣评分    ${options.floor} – ${options.max}",style=MaterialTheme.typography.titleSmall)
-                RangeSlider(state=rating,onValueChange={
+                // Keep drags that start on an end thumb inside this control, even in gesture mode.
+                RangeSlider(state=rating,modifier=Modifier.systemGestureExclusion(),onValueChange={
                     val low=if (options.rare) maxOf(8f,it.start) else it.start
                     updateRating(options.copy(min=low,max=maxOf(low,it.endInclusive)))
                 })
