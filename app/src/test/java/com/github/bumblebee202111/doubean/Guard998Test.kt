@@ -11,7 +11,7 @@ import org.junit.Test
 
 class Guard998Test {
     private fun ready() = ShelfFeed().apply {
-        titles = (1..10).map { Title("$it","书$it",null,"",Section.BOOK) }
+        titles = (1..10).map { Title("$it","书$it","https://img1.doubanio.com/$it.jpg","",Section.BOOK) }
     }
 
     @Test fun firstAutomaticMixSurvivesSecondTapDuringSaveAndDuringRead() = runBlocking {

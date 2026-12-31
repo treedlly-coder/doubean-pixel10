@@ -85,7 +85,8 @@ internal class Overview {
         // A refused POST differs from a refused read-back. The latter, a
         // missing acknowledgement or a delayed update needs reconciliation.
         when (failure?.code) {
-            "check-denied", "unconfirmed", "write-timeout", "unchanged", "limited", "site" -> Unit
+            "check-denied", "unconfirmed", "write-timeout", "unchanged", "limited", "site",
+            "redirect", "parse", "layout" -> Unit
             "login" -> pending.clear()
             else -> pending.remove(title.page)
         }

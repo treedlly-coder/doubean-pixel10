@@ -62,6 +62,10 @@ class CommentSessionTest {
         long.key = "long-41"
         assertSame(long,state.position(2,5))
         assertEquals(1 to 0,long.restore(true,listOf(Review("41","长评","")),rows))
+        val denied = listOf(Review("40","前一条",""), Review("41","选中",""))
+        assertEquals(3 to 0,long.restore(true,denied,rows,notice=true))
+        assertEquals(2 to 0,long.restore(false,denied,rows,notice=true))
+        assertEquals(6 to 35,hot.restore(false,emptyList(),rows,notice=true))
     }
 
     @Test fun openBodySurvivesRotationButClosingRetainsOnlyTheParagraphAnchor() {

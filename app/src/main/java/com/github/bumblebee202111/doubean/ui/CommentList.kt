@@ -158,7 +158,7 @@ internal fun rememberCommentList(
             // In landscape or with large fonts let all controls scroll out with the list.
             val inline = maxHeight < 360.dp || LocalDensity.current.fontScale > 1.35f
             val position = remember(spot, inline) {
-                val (index, offset) = spot.restore(inline, reviews, filtered)
+                val (index, offset) = spot.restore(inline, reviews, filtered, notice = stop != null)
                 LazyListState(index, offset)
             }
             DisposableEffect(position) {

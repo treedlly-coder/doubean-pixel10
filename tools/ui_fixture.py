@@ -76,6 +76,7 @@ patch(base/'data/Comments.kt','        require(title.id.matches', '''        and
         require(title.id.matches''')
 patch(base/'feature/login/AccountData.kt','        val writing = args.optString("op") == "commit"', '''        val markResult = context.cacheDir.resolve("verified-test-"+section.name+args.optString("id"))
         if (args.optString("op")=="commit") {
+            check(section==Section.BOOK && args.optString("id")=="1" && args.optString("from")=="wish" && args.optInt("previous")==0)
             check(args.optString("desired")=="collect" && args.optInt("score")==4)
             check(markResult.createNewFile())
             android.util.Log.i("FixtureMark","simulated commit")

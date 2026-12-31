@@ -13,7 +13,7 @@ class MarkRecoveryTest {
     private val score = MarkDraft("collect",4)
 
     @Test fun uncertainResultsKeepOnlyAReadOnlyIntent() {
-        for (code in listOf("check-denied","unconfirmed","write-timeout","unchanged","limited","site")) {
+        for (code in listOf("check-denied","unconfirmed","write-timeout","unchanged","limited","site","redirect","parse","layout")) {
             val o = Overview()
             val session = o.markSession
             assertTrue(o.beginMark(session,book,score))

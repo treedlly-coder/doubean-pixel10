@@ -60,14 +60,15 @@ internal class CommentFilters(
 internal class CommentSpot {
     var key: String? = null
     var offset = 0
-    fun restore(inline: Boolean, reviews: List<Review>, rows: List<ShortComment>): Pair<Int,Int> {
+    fun restore(inline: Boolean, reviews: List<Review>, rows: List<ShortComment>, notice: Boolean = false): Pair<Int,Int> {
         val target = key ?: return 0 to 0
         val index = when {
             target.startsWith("long-") -> reviews.indexOfFirst { it.id == target.removePrefix("long-") }
             target.startsWith("short-") -> rows.indexOfFirst { it.id == target.removePrefix("short-") }
             else -> -1
         }
-        return if (index < 0) 0 to 0 else (index + if (inline) 1 else 0) to offset
+        val headers = (if (inline) 1 else 0) + (if (notice && target.startsWith("long-")) 1 else 0)
+        return if (index < 0) 0 to 0 else (index + headers) to offset
     }
 }
 
