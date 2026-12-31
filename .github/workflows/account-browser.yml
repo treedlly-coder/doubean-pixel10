@@ -1,7 +1,7 @@
 name: Account form fixtures
 on:
   push:
-    branches: ["pixel10/0.9"]
+    branches: ["pixel10/0.99.0"]
     paths: ["app/src/main/java/**/ui/*.kt", "gradle/libs.versions.toml", "app/src/main/java/**/feature/login/**", "app/build.gradle.kts", "tools/account-browser-check.cjs", "app/src/main/assets/account.js", "app/src/main/assets/mark.js", ".github/workflows/account-browser.yml"]
   workflow_dispatch:
 permissions:
@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Check form handling with local fixtures only

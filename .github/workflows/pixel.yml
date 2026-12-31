@@ -24,7 +24,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Android SDK
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0"
       - name: Check account transitions
         run: python3 tools/offline_checks.py
       - name: Compile and test

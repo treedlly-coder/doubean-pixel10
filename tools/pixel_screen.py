@@ -45,17 +45,25 @@ if sys.argv[1]=="prepare":
     val accountScroll = rememberScrollState()''')
     # Advance only the test feed's clock, without changing the device clock.
     patch(base/"ui/ShelfFeeds.kt",'        val day = LocalDate.now().toEpochDay()', '''
-        val day = if (context.cacheDir.resolve("tomorrow.png").isFile) 101L else 100L
+        val day = if (context.cacheDir.resolve("weak.png").isFile) 102L else if (context.cacheDir.resolve("tomorrow.png").isFile) 101L else 100L
         if (context.cacheDir.resolve("stale.png").delete()) feed.success = 1L''')
     patch(base/"ui/ShelfFeeds.kt",'                    if (main) Catalog.landing(section)', '''
                     if (main && section==Section.BOOK) {
                         android.util.Log.i("ScreenProbe","book read manual="+manual)
                         if (context.cacheDir.resolve("offline.png").delete()) throw java.net.SocketTimeoutException()
                     }
-                    if (main) Catalog.landing(section)''')
+                    if (main && context.cacheDir.resolve("empty.png").delete()) emptyList()
+                    else if (main) Catalog.landing(section)''')
     patch(base/"data/Channels.kt",'    if (offset==0) return samples(section)', '''
+    if (lane.ranked) {
+        if (offset>0) throw java.net.SocketTimeoutException()
+        advance(3)
+        return samples(section).take(3)
+    }
     if (offset==0) {
         android.util.Log.i("ScreenProbe","pool="+lane.shelf)
+        if (lane.shelf=="book_hot" && java.io.File("/data/user/0/com.github.bumblebee202111.doubean.pixel10.test/cache/poolfail.png").delete())
+            throw java.net.SocketTimeoutException()
         if (section == Section.BOOK) return samples(section).map {
             it.copy(id=(it.id.toInt()+section.channels.indexOf(lane)*100).toString(),title=lane.title+it.id)
         }
@@ -196,3 +204,51 @@ find("近期热门2")
 screen("daily-rotated")
 assert probe().count("pool=book_nonfiction")==1,probe()[-750:]
 print("PASS new local date and cold restart used previous IDs and alternated genre",flush=True)
+
+# Day 102 starts with a fresh primary cache and an unavailable supplemental source.
+# Neither returning to the page nor process death should spend the manual retry.
+import json
+def restart():
+    adb("shell","am","force-stop",package)
+    adb("shell","am","start","-W","-n",component)
+    find("今日推荐")
+def daily_json():
+    return json.loads(adb("exec-out","run-as",package,"cat","cache/daily-BOOK.json"))
+prepare_photo("weak")
+prepare_photo("poolfail")
+hot=probe().count("pool=book_hot")
+restart()
+for _ in range(30):
+    if daily_json().get("retryShelf")=="book_hot": break
+    time.sleep(.25)
+assert daily_json().get("retryShelf")=="book_hot",probe()[-800:]
+restart()
+resume()
+assert probe().count("pool=book_hot")==hot+1,probe()[-800:]
+find("刷新",True)
+for _ in range(30):
+    if any(row["title"].startswith("近期热门") for row in daily_json()["subject_collection_items"]): break
+    time.sleep(.25)
+assert not daily_json().get("retryShelf")
+assert any(row["title"].startswith("近期热门") for row in daily_json()["subject_collection_items"])
+find("刷新",True)
+time.sleep(1.8)
+assert probe().count("pool=book_hot")==hot+2,probe()[-800:]
+print("PASS one manual supplemental recovery after cold restart, no automatic retry",flush=True)
+prepare_photo("offline")
+find("刷新",True)
+find("正在使用缓存 · 网络超时，请检查连接")
+prepare_photo("empty")
+find("重试",True)
+find("正在使用缓存 · 当前栏目暂无内容")
+find("重试",True)
+find("高分",True)
+find("加载更多",True)
+find("加载失败，重试")
+prepare_photo("stale")
+adb("shell","input","keyevent",3)
+time.sleep(1.8)
+adb("shell","am","start","-W","--activity-single-top","-n",component)
+find("加载更多")
+screen("rank-refresh")
+print("PASS empty retry replaced timeout and automatic ranked refresh cleared page error",flush=True)

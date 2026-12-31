@@ -5,7 +5,9 @@ plugins {
 
 android {
     namespace = "com.github.bumblebee202111.doubean"
-    compileSdk = libs.versions.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = 1 }
+    }
     defaultConfig {
         applicationId = "com.github.bumblebee202111.doubean.pixel10"
         versionName = "0.99.0"

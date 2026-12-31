@@ -1,7 +1,7 @@
 name: Android shelf fixtures
 on:
   push:
-    branches: ["pixel10/0.9"]
+    branches: ["pixel10/0.99.0"]
     paths: ["app/src/main/java/**/ui/*.kt", "gradle/libs.versions.toml", "app/src/main/java/**/feature/login/**", "app/build.gradle.kts", "tools/webview_fixture.py", ".github/workflows/shelf-emulator.yml", "app/src/main/assets/account.js", "app/src/main/assets/mark.js"]
   workflow_dispatch:
 permissions:
@@ -11,14 +11,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Prepare Android emulator and debug-only fixtures
         run: |
           set -euo pipefail
@@ -27,7 +27,7 @@ jobs:
           echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           image="system-images;android-36;google_apis;x86_64"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" "emulator" "$image" >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" "emulator" "$image" >/dev/null
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name shelf --package "$image" --device pixel_7 --path "$ANDROID_AVD_HOME/shelf.avd"
           test -f "$ANDROID_AVD_HOME/shelf.avd/config.ini"
           printf 'avd.ini.encoding=UTF-8\npath=%s/shelf.avd\ntarget=android-36\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/shelf.ini"
