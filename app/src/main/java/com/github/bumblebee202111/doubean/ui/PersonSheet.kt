@@ -61,7 +61,7 @@ internal fun PersonSheet(who:PersonRef,stop:String?,limit:(String)->Unit,close:(
         }
         sorted.partition { Companions.creditMatch(it,names,who.role) }
     }
-    ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+    ModalBottomSheet(onDismissRequest=close,sheetState=rememberFullSheetState()) {
         LazyColumn(Modifier.fillMaxWidth().fillMaxHeight(.93f),state=position,
             contentPadding=PaddingValues(start=20.dp,end=20.dp,bottom=30.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {

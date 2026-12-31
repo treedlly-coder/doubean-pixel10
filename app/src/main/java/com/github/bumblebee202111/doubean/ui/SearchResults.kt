@@ -253,8 +253,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
 private fun QuickMark(item:Title,active:Boolean,overview:Overview,close:()->Unit,open:(Page)->Unit,
     verified:()->Unit,saved:(PersonalRating)->Unit) {
     var writing by remember { mutableStateOf(false) }
-    val sheet=rememberModalBottomSheetState(skipPartiallyExpanded=true,
-        confirmValueChange={ !writing || it!=SheetValue.Hidden })
+    val sheet=rememberFullSheetState { !writing || it!=SheetValue.Hidden }
     val tint=remember { mutableStateOf<Color?>(null) }
     val panel=rememberRatingPanel(item,active,true,{ close();open(it) },verified,saved,tint,overview) { writing=it }
     ModalBottomSheet(sheetState=sheet,onDismissRequest={ if (!writing) close() }) {

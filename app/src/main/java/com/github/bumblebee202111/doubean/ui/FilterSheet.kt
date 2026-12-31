@@ -31,15 +31,30 @@ private fun Choices(name:String, all:List<String>, value:String, change:(String)
 }
 
 @Composable
+internal fun rememberFullSheetState(confirmValueChange:(SheetValue)->Boolean = { true }):SheetState =
+    rememberBottomSheetState(
+        initialValue=SheetValue.Hidden,
+        enabledValues=remember { setOf(SheetValue.Hidden,SheetValue.Expanded) },
+        confirmValueChange=confirmValueChange
+    )
+
+@Composable
 internal fun FilterSheet(section:Section?,before:Facets,close:()->Unit,apply:(Facets)->Unit) {
     val local=section==null
     var options by remember { mutableStateOf(before) }
-    ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+    val rating=remember { RangeSliderState(before.floor,before.max,steps=19,trackRange=0f..10f) }
+    fun updateRating(next:Facets) {
+        // Raise the upper bound first when "冷门佳作" moves both thumbs up to 8.
+        rating.endValue=next.max
+        rating.startValue=next.floor
+        options=next
+    }
+    ModalBottomSheet(onDismissRequest=close,sheetState=rememberFullSheetState()) {
         val view=LocalView.current
         Column(Modifier.fillMaxWidth().heightIn(max=700.dp).padding(horizontal=20.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(if (local) "筛选搜索结果" else "探索"+section!!.title,Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall)
-                TextButton(onClick={ options=Facets() }) { Text("重置") }
+                TextButton(onClick={ updateRating(Facets()) }) { Text("重置") }
             }
             Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()),
                 verticalArrangement=Arrangement.spacedBy(5.dp)) {
@@ -56,16 +71,16 @@ internal fun FilterSheet(section:Section?,before:Facets,close:()->Unit,apply:(Fa
                 }
                 Choices("年份与年代",if (local) periods else periods.takeWhile { it!="1960年代" },options.period) { options=options.copy(period=it) }
                 Text("豆瓣评分    ${options.floor} – ${options.max}",style=MaterialTheme.typography.titleSmall)
-                RangeSlider(value=options.floor..options.max, onValueChange={
+                RangeSlider(state=rating,onValueChange={
                     val low=if (options.rare) maxOf(8f,it.start) else it.start
-                    options=options.copy(min=low,max=maxOf(low,it.endInclusive))
-                },valueRange=0f..10f,steps=19)
+                    updateRating(options.copy(min=low,max=maxOf(low,it.endInclusive)))
+                })
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("冷门佳作",style=MaterialTheme.typography.titleMedium)
                         Text("至少 8 分，50 至 9999 人评价",style=MaterialTheme.typography.bodySmall)
                     }
-                    Switch(options.rare,{ options=options.copy(rare=it,max=if (it) maxOf(8f,options.max) else options.max) })
+                    Switch(options.rare,{ updateRating(options.copy(rare=it,max=if (it) maxOf(8f,options.max) else options.max)) })
                 }
             }
             Button(onClick={ view.feedback(Feedback.Confirm);apply(options) },

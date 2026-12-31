@@ -34,7 +34,7 @@ internal fun copyFields(work: Title, details: Details?): List<Pair<String, Strin
 internal fun WorkCopySheet(work:Title, details:Details?, close:()->Unit) {
     val context = LocalContext.current
     val fields = remember(work,details) { copyFields(work,details) }
-    ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+    ModalBottomSheet(onDismissRequest=close,sheetState=rememberFullSheetState()) {
         LazyColumn(Modifier.fillMaxWidth(),contentPadding=PaddingValues(bottom=20.dp)) {
             item { Text("复制作品信息", Modifier.padding(horizontal=22.dp,vertical=8.dp),
                 style=MaterialTheme.typography.titleLarge) }

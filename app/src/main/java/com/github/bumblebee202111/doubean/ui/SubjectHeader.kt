@@ -143,7 +143,7 @@ internal fun CompanionSheet(item:Title,info:Details,versions:Boolean,stop:String
           }
         finally { loading=false }
     }
-    ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+    ModalBottomSheet(onDismissRequest=close,sheetState=rememberFullSheetState()) {
         LazyColumn(Modifier.fillMaxWidth().heightIn(max=620.dp),
             contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=24.dp),
             verticalArrangement=Arrangement.spacedBy(10.dp)) {
