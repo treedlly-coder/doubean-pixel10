@@ -15,10 +15,25 @@ internal val Title.releaseYear:Int? get() = year.toIntOrNull() ?: if (section ==
     subtitle.split('/').drop(1).mapNotNull { yearToken.find(it)?.value?.toInt() }.firstOrNull()
     else yearToken.find(subtitle.substringBefore('/'))?.value?.toInt()
 
+// The available annual boards come from Annual. These ranges only filter works.
+internal fun filterPeriods(year:Int, local:Boolean):List<String> = buildList {
+    for (y in year downTo 2020) add(y.toString())
+    for (decade in year / 10 * 10 downTo (if (local) 1930 else 1970) step 10) add("${decade}年代")
+}
+
+internal val voteThresholds = listOf(100,500,1000,5000,10_000,50_000,100_000)
+
 internal data class Facets(val topic:String="", val region:String="", val period:String="",
-    val min:Float=0f,val max:Float=10f,val order:Order=Order.DEFAULT,val rare:Boolean=false) {
+    val min:Float=0f,val max:Float=10f,val order:Order=Order.DEFAULT,val rare:Boolean=false,
+    val minVotes:Int=0) {
+    // Keep the last explicit choice when a threshold conflicts with the rare range.
+    fun withVotes(votes:Int) = copy(minVotes=votes,rare=rare && votes<10_000)
+    fun withRare(enabled:Boolean) = copy(rare=enabled,
+        minVotes=if (enabled && minVotes>=10_000) 0 else minVotes,
+        max=if (enabled) maxOf(8f,max) else max)
     val floor get() = if (rare) maxOf(8f,min) else min
     val label get() = listOfNotNull(topic,region,period,
+        if (minVotes>0) "≥${ratingCountText(minVotes)}评价" else null,
         if (floor>0 || max<10) "$floor–$max 分" else null,if (rare) "冷门佳作" else null,
         if (order!=Order.DEFAULT) order.label else null).filter(String::isNotEmpty).joinToString(" · ")
     fun accepts(t:Title):Boolean {
@@ -26,7 +41,7 @@ internal data class Facets(val topic:String="", val region:String="", val period
             val rating=t.score.toFloatOrNull() ?: return false
             if (rating !in floor..max) return false
         }
-        if (rare && t.votes !in 50..9999) return false
+        if (t.votes < minVotes || (rare && t.votes !in 50..9999)) return false
         if (period.isNotBlank()) {
             val start=period.take(4).toIntOrNull() ?: return false
             val end=if (period.endsWith("年代")) start+9 else start
@@ -83,7 +98,8 @@ internal object Explore {
     // At most three pages per explicit action. Never automatically retry a failed request.
     suspend fun batch(filters:Facets, initial:SearchFeed, fetch:suspend (Int)->SearchBatch):SearchFeed {
         var feed=initial
-        repeat(if (filters.rare) 3 else 1) { step ->
+        // Explicit sample size filtering is local, including when combined with rare.
+        repeat(if (filters.rare && filters.minVotes==0) 3 else 1) { step ->
             val offset=feed.next ?: return feed
             if (step>0) delay(750)
             val result=try { fetch(offset) }

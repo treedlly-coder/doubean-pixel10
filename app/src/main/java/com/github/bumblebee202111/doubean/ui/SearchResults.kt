@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.bumblebee202111.doubean.data.*
+import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import kotlinx.coroutines.*
 
 internal class SearchSession(val query:String, filter:Int) {
@@ -144,7 +145,7 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
     Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
         if (!SubjectSearch.isIsbn(query)) FilterChip(people,{ view.feedback(Feedback.Light);focus.clearFocus();people=!people;state.requestScrollToItem(0) },
             label={Text("人物")},leadingIcon={Icon(Glyph.Person,null,Modifier.size(16.dp))})
-        Text(options.label.ifBlank { "长按条目快速标记" }.let { if (options==Facets()) it else "已加载中 ${rows.size}/${ranked.size} · $it" },Modifier.weight(1f).padding(horizontal=9.dp),
+        Text(options.label.ifBlank { "长按条目快速标记" }.let { if (options==Facets()) it else "已匹配 ${rows.size}/${ranked.size} · $it" },Modifier.weight(1f).padding(horizontal=9.dp),
             style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
         TextButton(onClick={focus.clearFocus();sheet=true}) {
             Icon(Glyph.Tune,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text("筛选")
@@ -199,15 +200,24 @@ internal fun SearchResults(session:SearchSession, pick:(Title)->Unit, overview:O
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         Text(row.title, LocalTransition.current(row.page+"#title",Modifier),
                             style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis)
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            Surface(shape=MaterialTheme.shapes.small,color=MaterialTheme.colorScheme.secondaryContainer) {
+                        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),
+                            verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                            val colors=MaterialTheme.colorScheme
+                            Surface(modifier=Modifier.align(Alignment.CenterVertically),shape=MaterialTheme.shapes.small,
+                                color=colors.secondaryContainer,contentColor=colors.onSecondaryContainer) {
                                 Text(listOfNotNull(row.section.title,year).joinToString(" · "), Modifier.padding(horizontal=7.dp,vertical=3.dp),style=MaterialTheme.typography.labelMedium)
                             }
-                            if (row.score.isNotBlank()) Text("★ "+row.score,color=MaterialTheme.colorScheme.primary,
-                                style=MaterialTheme.typography.titleSmall)
-                            if (row.votes>0) Text("${row.votes} 人",style=MaterialTheme.typography.labelSmall)
+                            if (row.score.isNotBlank()) {
+                                Row(Modifier.align(Alignment.CenterVertically),verticalAlignment=Alignment.CenterVertically) {
+                                    Icon(Glyph.Star,null,Modifier.size(16.dp),tint=DoubeanTheme.extendedColors.ratingStar)
+                                    Text(" "+row.score,style=MaterialTheme.typography.titleSmall)
+                                }
+                                if (row.votes>0) Text(remember(row.votes) { ratingCountText(row.votes) },
+                                    Modifier.align(Alignment.CenterVertically),color=colors.onSurfaceVariant,
+                                    style=MaterialTheme.typography.labelMedium)
+                            }
                         }
-                        val meta = (if (year == null) row.subtitle else row.subtitle.removePrefix("$year / ")).trim()
+                        val meta=remember(row) { row.searchMetadata() }
                         if (meta.isNotBlank()) Text(meta,style=MaterialTheme.typography.bodySmall,
                             color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=3,overflow=TextOverflow.Ellipsis)
                     }

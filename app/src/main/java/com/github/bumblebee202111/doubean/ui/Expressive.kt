@@ -129,5 +129,5 @@ internal fun PosterCaption(title: String, score: String, note: String, votes: In
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
     } else if (note.isNotBlank()) Text(note, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        color = if ('★' in note) DoubeanTheme.extendedColors.starInk else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 }

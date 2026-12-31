@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import com.github.bumblebee202111.doubean.data.*
 import com.github.bumblebee202111.doubean.feature.login.*
 import kotlinx.coroutines.CancellationException
@@ -181,7 +182,7 @@ internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier
                         Column(Modifier.weight(1f),verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(title.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             if (record.stars > 0) Text("我评  " + "★".repeat(record.stars) + "☆".repeat(5-record.stars),
-                                color = MaterialTheme.colorScheme.primary)
+                                color = DoubeanTheme.extendedColors.starInk)
                             if (title.subtitle.isNotEmpty()) Text(title.subtitle, style = MaterialTheme.typography.bodySmall,
                                 maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -199,14 +200,15 @@ internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier
 }
 
 @Composable
-internal fun CompactMark(book:Boolean, mark:PersonalRating?, expand:()->Unit) {
+internal fun CompactMark(book:Boolean, mark:PersonalRating?, awaiting:Boolean=false, expand:()->Unit) {
     Surface(onClick=expand, shape=MaterialTheme.shapes.extraLarge, color=MaterialTheme.colorScheme.surfaceContainer) {
         Row(Modifier.fillMaxWidth().heightIn(min=52.dp).padding(horizontal=16.dp,vertical=8.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             Icon(Glyph.BookmarkBorder,null,tint=MaterialTheme.colorScheme.primary)
             Text("我的标记",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-            Text(mark?.let { label(book,it.status) + if (it.stars>0) " · ★ "+it.stars else "" } ?: "展开",
-                style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
+            Text(if (awaiting) "待核对" else mark?.let { label(book,it.status) + if (it.stars>0) " · ★ "+it.stars else "" } ?: "展开",
+                style=MaterialTheme.typography.labelLarge,color=if (!awaiting && (mark?.stars ?: 0) > 0)
+                    DoubeanTheme.extendedColors.starInk else MaterialTheme.colorScheme.primary)
             Icon(Glyph.ExpandMore,"展开我的标记")
         }
     }
@@ -217,43 +219,60 @@ internal fun rememberRatingPanel(
     subject: Title, active: Boolean, visible: Boolean, open: (Page) -> Unit, verified: () -> Unit,
     saved: (PersonalRating) -> Unit, tint: State<Color?>, overview:Overview, collapse:(()->Unit)?=null, writing:(Boolean)->Unit = {}
 ): @Composable () -> Unit {
+    val session = overview.markSession
     val book = subject.section == Section.BOOK
     val context = LocalContext.current
-    var current by remember(subject) { mutableStateOf<PersonalRating?>(null) }
-    var draft by remember(subject) { mutableStateOf<MarkDraft?>(null) }
-    val scope = rememberCoroutineScope()
-    var attempt by remember(subject) { mutableIntStateOf(0) }
-    var loading by remember(subject) { mutableStateOf(false) }
-    var saving by remember(subject) { mutableStateOf(false) }
-    var confirm by remember(subject) { mutableStateOf(false) }
-    var feedback by remember(subject) { mutableStateOf<String?>(null) }
-    var error by remember(subject) { mutableStateOf<SessionProblem?>(null) }
-    LaunchedEffect(subject,attempt,visible) {
+    var current by remember(subject,session) { mutableStateOf<PersonalRating?>(null) }
+    var draft by remember(subject,session) { mutableStateOf<MarkDraft?>(null) }
+    val scope = key(subject,session) { rememberCoroutineScope() }
+    var attempt by remember(subject,session) { mutableIntStateOf(0) }
+    var loading by remember(subject,session) { mutableStateOf(false) }
+    var saving by remember(subject,session) { mutableStateOf(false) }
+    var confirm by remember(subject,session) { mutableStateOf(false) }
+    var feedback by remember(subject,session) { mutableStateOf<String?>(null) }
+    var error by remember(subject,session) { mutableStateOf<SessionProblem?>(null) }
+    val unresolved = overview.pending[subject.page]
+    LaunchedEffect(subject,session,attempt,visible) {
         if (!visible) {
             current = null
             feedback = null
             confirm = false
             return@LaunchedEffect
         }
-        if (!active && attempt == 0) return@LaunchedEffect
+        if (saving || (!active && attempt == 0 && unresolved == null)) return@LaunchedEffect
         error = null
         feedback = null
         loading = true
         try {
             val fresh = AccountData.read(context,subject)
+            if (!overview.acceptMarkRead(session,subject,unresolved)) return@LaunchedEffect
             current = fresh
-            overview.observed(subject,fresh)
-            val interrupted = overview.pending.remove(subject.page)
-            if (interrupted != null) {
-                feedback = if (interrupted.matches(fresh)) "已核对，豆瓣已有相同记录" else "上次保存被中断，已重新读取豆瓣记录"
+            if (unresolved != null) {
+                // Only a fresh, successful read resolves an interrupted intent.
+                // A mismatch requires a new explicit selection and confirmation.
+                draft = null
+                if (unresolved.matches(fresh)) {
+                    saved(fresh)
+                    feedback = "已核对，豆瓣已有相同记录"
+                } else {
+                    overview.observed(subject,fresh)
+                    feedback = "上次选择「${unresolved.describe(book)}」与豆瓣当前记录不同。如需更改，请重新选择。"
+                }
+            } else {
+                overview.observed(subject,fresh)
+                if (draft?.matches(fresh) == true) {
+                    draft = null
+                    feedback = "豆瓣已有相同记录"
+                }
             }
             verified()
-            if (draft?.matches(fresh) == true) {
-                draft = null
-                feedback = "豆瓣已有相同记录"
-            }
         } catch (cancel: CancellationException) { throw cancel }
-          catch (e: SessionProblem) { error = e; current = null }
+          catch (e: SessionProblem) {
+              if (session != overview.markSession || overview.pending[subject.page] !== unresolved) return@LaunchedEffect
+              if (e.code == "login") overview.pending.clear()
+              error = e
+              current = null
+          }
         finally { loading = false }
     }
     val existing = current
@@ -280,25 +299,26 @@ internal fun rememberRatingPanel(
             confirmButton = {
                 val dialogView = LocalView.current
                 if (!saving) Button(onClick = {
-                    if (!saving && confirm) {
-                        overview.pending[subject.page] = pending
+                    if (!saving && confirm && overview.beginMark(session,subject,pending)) {
                         saving = true
                         writing(true)
                         confirm = false
                         error = null
                         feedback = null
-                        scope.launch {
+                        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
                             try {
-                                current = AccountData.commit(context,subject,existing,pending)
-                                overview.pending.remove(subject.page)
-                                current?.let(saved)
+                                val fresh = AccountData.commit(context,subject,existing,pending)
+                                if (!overview.finishMark(session,subject,pending)) return@launch
+                                current = fresh
+                                saved(fresh)
                                 draft = null
                                 feedback = "已同步到豆瓣"
                                 verified()
                                 dialogView.feedback(Feedback.Confirm)
                             } catch (cancel: CancellationException) { throw cancel }
                               catch (e: SessionProblem) {
-                                  overview.pending.remove(subject.page)
+                                  if (!overview.finishMark(session,subject,pending,e)) return@launch
+                                  draft = null
                                   current = null
                                   error = e
                               }
@@ -312,7 +332,7 @@ internal fun rememberRatingPanel(
     return {
         val view = LocalView.current
         fun select(next: MarkDraft?) {
-            if (saving || confirm) return
+            if (saving || confirm || unresolved != null) return
             if (next != null && next != pending)
                 view.feedback(if (next.stars > 0) Feedback.Light else Feedback.Selection)
             draft = next
@@ -333,6 +353,7 @@ internal fun rememberRatingPanel(
                     Text(when {
                         saving -> "正在保存…"
                         loading -> "正在核对…"
+                        unresolved != null -> "待核对"
                         error != null && pending != null -> "待核对 · ${pending.describe(book)}"
                         pending != null -> "待确认 · ${pending.describe(book)}"
                         existing != null -> label(book,existing.status) + if (existing.stars > 0) " · ${existing.stars} 星" else ""
@@ -340,42 +361,47 @@ internal fun rememberRatingPanel(
                         else -> "请选择"
                     },style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
-                Segments(states.map { label(book,it) }, states.indexOf(chosen)) { index ->
-                    val code = states[index]
-                    select(if (pending?.status == code) null else MarkDraft(code))
-                }
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val compact=maxWidth>=320.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale<=1.1f
-                    val starsRow:@Composable (Modifier)->Unit={ modifier ->
-                        Row(modifier,horizontalArrangement=Arrangement.SpaceEvenly) {
-                            (1..5).forEach { star ->
-                                RatingStar(star, stars, "标记${label(book,"collect")}并评 $star 星") {
-                                    select(MarkDraft("collect", if (pending?.stars==star) 0 else star))
+                if (unresolved != null && !saving) {
+                    Text("上次选择「${unresolved.describe(book)}」。将只核对豆瓣记录，不会重复提交。",
+                        style=MaterialTheme.typography.bodyMedium)
+                } else {
+                    Segments(states.map { label(book,it) }, states.indexOf(chosen)) { index ->
+                        val code = states[index]
+                        select(if (pending?.status == code) null else MarkDraft(code))
+                    }
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val compact=maxWidth>=320.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale<=1.1f
+                        val starsRow:@Composable (Modifier)->Unit={ modifier ->
+                            Row(modifier,horizontalArrangement=Arrangement.SpaceEvenly) {
+                                (1..5).forEach { star ->
+                                    RatingStar(star, stars, "标记${label(book,"collect")}并评 $star 星") {
+                                        select(MarkDraft("collect", if (pending?.stars==star) 0 else star))
+                                    }
                                 }
                             }
                         }
+                        if (compact) Row(verticalAlignment=Alignment.CenterVertically) {
+                            Text("我的评分",style=MaterialTheme.typography.titleMedium)
+                            starsRow(Modifier.weight(1f))
+                        } else Column {
+                            Text("我的评分",style=MaterialTheme.typography.titleMedium)
+                            starsRow(Modifier.fillMaxWidth())
+                        }
                     }
-                    if (compact) Row(verticalAlignment=Alignment.CenterVertically) {
-                        Text("我的评分",style=MaterialTheme.typography.titleMedium)
-                        starsRow(Modifier.weight(1f))
-                    } else Column {
-                        Text("我的评分",style=MaterialTheme.typography.titleMedium)
-                        starsRow(Modifier.fillMaxWidth())
-                    }
-                }
-                if (pending != null) {
-                    val same = existing != null && pending.matches(existing)
-                    Text(when {
-                        same -> "豆瓣已有相同记录，无需再次保存。"
-                        error != null -> "保留了你的选择，重新核对后才能保存。"
-                        else -> "仅更改标记可以不选星。"
-                    },style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp),verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(enabled = !saving, onClick = { select(null) }) { Text("取消") }
-                        if (!same && error == null) {
-                            Button(enabled = !loading && visible && !saving && existing != null,
-                                modifier = Modifier.weight(1f), onClick = { confirm = true }) {
-                                Text(if (pending.stars > 0) "保存评分" else "保存标记")
+                    if (pending != null) {
+                        val same = existing != null && pending.matches(existing)
+                        Text(when {
+                            same -> "豆瓣已有相同记录，无需再次保存。"
+                            error != null -> "保留了你的选择，重新核对后才能保存。"
+                            else -> "仅更改标记可以不选星。"
+                        },style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp),verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(enabled = !saving, onClick = { select(null) }) { Text("取消") }
+                            if (!same && error == null) {
+                                Button(enabled = !loading && visible && !saving && existing != null,
+                                    modifier = Modifier.weight(1f), onClick = { confirm = true }) {
+                                    Text(if (pending.stars > 0) "保存评分" else "保存标记")
+                                }
                             }
                         }
                     }
@@ -398,7 +424,7 @@ internal fun rememberRatingPanel(
                         }
                     }
                 }
-                if (pending == null && existing == null && !loading && error == null) {
+                if (unresolved == null && pending == null && existing == null && !loading && error == null) {
                     TextButton(onClick = { attempt++ }) { Text("读取我的标记") }
                 }
             }

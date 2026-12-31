@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import com.github.bumblebee202111.doubean.data.*
 import com.github.bumblebee202111.doubean.feature.login.Page
 import kotlinx.coroutines.CancellationException
@@ -66,15 +67,20 @@ internal fun DetailsScreen(
     firstPages: PreviewCache<Pair<String,Boolean>,CommentPage>, visible: Boolean,
     active: Boolean, verified: () -> Unit, saved: (com.github.bumblebee202111.doubean.feature.login.PersonalRating) -> Unit,
     related: (Title) -> Unit,
-    open: (Page) -> Unit, back: () -> Unit, cover: @Composable (Title, Modifier) -> Unit, overview:Overview, seek:suspend (Float?)->Unit
+    open: (Page) -> Unit, back: () -> Unit, cover: @Composable (Title, Modifier) -> Unit, overview:Overview, reading:CommentSessions, seek:suspend (Float?)->Unit
 ) {
     val lifecycle = (LocalActivity.current as LifecycleOwner).lifecycle
     val phase by lifecycle.currentStateFlow.collectAsState()
     val foreground = visible && phase == Lifecycle.State.RESUMED
     var zoom by remember(subject) { mutableStateOf(false) }
-    var review by remember(subject) { mutableStateOf<Review?>(null) }
-    var result by remember(subject) { mutableStateOf(details[subject.page]) }
-    var finished by remember(subject) { mutableStateOf(result != null) }
+    val filters = remember(subject) {
+        reading.existing(subject) ?: CommentFilters(subject, details[subject.page], firstPages)
+    }
+    // An outgoing shared-element transition can still compose its old screen.
+    SideEffect { if (visible) reading.retain(filters) }
+    var review by filters::article
+    var result by filters::result
+    var finished by filters::finished
     var supplementQueued by remember(subject) { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
@@ -85,13 +91,13 @@ internal fun DetailsScreen(
     var edge by remember { mutableFloatStateOf(1f) }
     var imageRetry by remember(subject) { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    val pager = rememberPagerState(pageCount = { 2 })
+    val pager = rememberPagerState(initialPage = filters.tab, pageCount = { 2 })
+    SideEffect { if (visible) filters.tab = pager.settledPage }
     val chartGrowth=remember(subject) { Animatable(0f) }
-    val filters=remember(subject) { CommentFilters() }
     var person by remember(subject) { mutableStateOf<PersonRef?>(null) }
     var sheet by remember(subject) { mutableStateOf<Boolean?>(null) }
-    var restriction by remember(subject) { mutableStateOf<String?>(null) }
-    var source by remember(subject) { mutableStateOf("条目资料") }
+    var restriction by filters::restriction
+    var source by filters::source
     fun stop(part: String, reason: String) {
         staged.remove(subject.section to subject.id)
         source = part
@@ -99,7 +105,7 @@ internal fun DetailsScreen(
     }
     val commentsWaiting = !finished && problem==null && (!supplementQueued || filters.order==2)
     val comments = rememberCommentList(subject, firstPages, restriction, { stop("短评",it) },
-        foreground && review==null && pager.settledPage == 1, result, filters, commentsWaiting, { review = it }) {
+        foreground && review==null && pager.settledPage == 1, result, filters, commentsWaiting, filters::open) {
         open(Page("豆瓣短评", subject.page + "comments/"))
     }
     val canExit by rememberUpdatedState(visible && !zoom && person==null && sheet==null)
@@ -278,7 +284,7 @@ internal fun DetailsScreen(
                     }
                     androidx.compose.animation.AnimatedVisibility(compactScore!=null &&
                         (collapsed || pager.currentPage==1 || review!=null)) {
-                        Text(compactScore.orEmpty(), maxLines=1, color=colors.primary, fontWeight=FontWeight.Bold,
+                        Text(compactScore.orEmpty(), maxLines=1, color=DoubeanTheme.extendedColors.starInk, fontWeight=FontWeight.Bold,
                             style=MaterialTheme.typography.labelLarge, modifier=Modifier.padding(horizontal=4.dp))
                     }
                     if (review==null) IconButton(onClick={
@@ -317,7 +323,7 @@ internal fun DetailsScreen(
                         alpha = 1f - progress * .2f
                     }) {
                         Column {
-                            Article(subject,article,toolsVisible,{toolsVisible=it},{stop("长评正文",it)}) {
+                            Article(subject,article,foreground,restriction,toolsVisible,{toolsVisible=it},{stop("长评正文",it)}) {
                                 open(Page("豆瓣长评","https://"+subject.section.site+".douban.com/review/"+article.id+"/"))
                             }
                         }
@@ -363,7 +369,7 @@ internal fun DetailsScreen(
                                 DetailSlot.Mark -> item(key=slot) {
                                     Box(Modifier.windowInsetsPadding(sides).padding(horizontal=16.dp)) {
                                         if (rating!=null) rating()
-                                        else CompactMark(book, overview.marks[subject.page]) { markExpanded=true }
+                                        else CompactMark(book, overview.marks[subject.page], awaiting = overview.pending.containsKey(subject.page)) { markExpanded=true }
                                     }
                                 }
                             }

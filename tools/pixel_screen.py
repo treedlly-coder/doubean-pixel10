@@ -62,8 +62,11 @@ if sys.argv[1]=="prepare":
     }
     if (offset==0) {
         android.util.Log.i("ScreenProbe","pool="+lane.shelf)
-        if (lane.shelf=="book_hot" && java.io.File("/data/user/0/com.github.bumblebee202111.doubean.pixel10.test/cache/poolfail.png").delete())
+        if (lane.shelf=="book_hot" && java.io.File("/data/user/0/com.github.bumblebee202111.doubean.pixel10.test/cache/poolfail.png").delete()) {
+            android.util.Log.i("ScreenProbe","auto extra started")
+            kotlinx.coroutines.delay(3000)
             throw java.net.SocketTimeoutException()
+        }
         if (lane.shelf=="book_hot" && java.io.File("/data/user/0/com.github.bumblebee202111.doubean.pixel10.test/cache/slow-extra.png").delete()) {
             android.util.Log.i("ScreenProbe","manual extra started")
             kotlinx.coroutines.delay(2400)
@@ -222,11 +225,20 @@ def daily_json():
 prepare_photo("weak")
 prepare_photo("poolfail")
 hot=probe().count("pool=book_hot")
+rx,ry,rr,rb=find("刷新","bounds")
+manualBefore=probe().count("book read manual=true")
 restart()
+for _ in range(30):
+    if "auto extra started" in probe(): break
+    time.sleep(.1)
+assert "auto extra started" in probe()
+adb("shell","input","tap",(rx+rr)//2,(ry+rb)//2)
 for _ in range(30):
     if daily_json().get("retryShelf")=="book_hot": break
     time.sleep(.25)
 assert daily_json().get("retryShelf")=="book_hot",probe()[-800:]
+assert probe().count("book read manual=true")==manualBefore,probe()[-800:]
+print("PASS initial automatic supplement survived a refresh tap",flush=True)
 restart()
 resume()
 assert probe().count("pool=book_hot")==hot+1,probe()[-800:]
@@ -290,17 +302,3 @@ assert adb("shell","settings","get","secure","navigation_mode").strip()==b"2"
 adb("shell","input","swipe",1,above-45,530,above-45,460)
 find("Demo图书测试1")
 print("PASS search filter edge drag adjusted rating and system edge swipe dismissed just the sheet",flush=True)
-
-# Full-density portrait, first click after two independent cold starts. No tap replay.
-adb("shell","am","force-stop",package)
-adb("shell","wm","size","1080x2424")
-adb("shell","wm","density","420")
-for index in range(2):
-    adb("shell","am","force-stop",package)
-    adb("shell","am","start","-W","-n",component)
-    find("分类筛选",True)
-    find("探索图书")
-    adb("shell","input","keyevent",4)
-    find("62.5万人")
-    screen("portrait-"+str(index))
-print("PASS first filter tap on two cold launches at 1080x2424 / 420 dpi",flush=True)

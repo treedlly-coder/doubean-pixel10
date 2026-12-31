@@ -15,7 +15,8 @@ import com.github.bumblebee202111.doubean.data.*
 private val subjects=listOf("历史","考古","中国史","世界史","中世纪","文学","小说","科幻","奇幻","哲学","心理学","社会学","人类学","政治","经济","传记","科普","艺术","推理","漫画")
 private val genres=listOf("剧情","科幻","悬疑","历史","战争","动作","喜剧","动画","冒险","纪录片","犯罪","爱情","恐怖","奇幻","传记","家庭","古装")
 private val areas=listOf("中国大陆","中国香港","中国台湾","美国","英国","法国","德国","日本","韩国","意大利","西班牙","印度","俄罗斯")
-private val periods=listOf("2026","2025","2024","2023","2022","2021","2020","2020年代","2010年代","2000年代","1990年代","1980年代","1970年代","1960年代","1950年代","1940年代","1930年代")
+private val voteChoices=voteThresholds.associateBy(::ratingCountText)
+private val voteLabels=voteChoices.keys.toList()
 
 @Composable
 private fun Choices(name:String, all:List<String>, value:String, change:(String)->Unit) {
@@ -23,6 +24,11 @@ private fun Choices(name:String, all:List<String>, value:String, change:(String)
     val view=LocalView.current
     val choices=remember(all) { listOf("")+all }
     val scroll=androidx.compose.foundation.lazy.rememberLazyListState(choices.indexOf(value).coerceAtLeast(0))
+    LaunchedEffect(value, choices) {
+        val selected=choices.indexOf(value)
+        if (selected>=0 && scroll.layoutInfo.visibleItemsInfo.none { it.index==selected })
+            scroll.scrollToItem(selected)
+    }
     LazyRow(state=scroll,modifier=Modifier.motionRate(scroll.isScrollInProgress),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
         items(choices) { tag ->
             FilterChip(tag==value,{ if (tag!=value) { view.feedback(Feedback.Light); change(tag) } },label={ Text(tag.ifEmpty { "不限" }) })
@@ -41,6 +47,9 @@ internal fun rememberFullSheetState(confirmValueChange:(SheetValue)->Boolean = {
 @Composable
 internal fun FilterSheet(section:Section?,before:Facets,close:()->Unit,apply:(Facets)->Unit) {
     val local=section==null
+    // Resolve each time the sheet opens, even if the process survived New Year.
+    val year=java.time.LocalDate.now().year
+    val periods=remember(year,local) { filterPeriods(year,local) }
     var options by remember { mutableStateOf(before) }
     val rating=remember { RangeSliderState(before.floor,before.max,steps=19,trackRange=0f..10f) }
     fun updateRating(next:Facets) {
@@ -73,7 +82,7 @@ internal fun FilterSheet(section:Section?,before:Facets,close:()->Unit,apply:(Fa
                         if (section==Section.BOOK) subjects else genres, options.topic) { options=options.copy(topic=it) }
                     Choices(if (section==Section.BOOK) "地区标签" else "地区",areas,options.region) { options=options.copy(region=it) }
                 }
-                Choices("年份与年代",if (local) periods else periods.takeWhile { it!="1960年代" },options.period) { options=options.copy(period=it) }
+                Choices("年份与年代",periods,options.period) { options=options.copy(period=it) }
                 Text("豆瓣评分    ${options.floor} – ${options.max}",style=MaterialTheme.typography.titleSmall)
                 // Keep drags that start on an end thumb inside this control, even in gesture mode.
                 RangeSlider(state=rating,modifier=Modifier.systemGestureExclusion(),onValueChange={
@@ -91,8 +100,16 @@ internal fun FilterSheet(section:Section?,before:Facets,close:()->Unit,apply:(Fa
                         Text("冷门佳作",style=MaterialTheme.typography.titleMedium)
                         Text("至少 8 分，50 至 9999 人评价",style=MaterialTheme.typography.bodySmall)
                     }
-                    Switch(options.rare,{ updateRating(options.copy(rare=it,max=if (it) maxOf(8f,options.max) else options.max)) })
+                    Switch(options.rare,{ updateRating(options.withRare(it)) })
                 }
+                Choices("最低评价人数",voteLabels,ratingCountText(options.minVotes)) {
+                    updateRating(options.withVotes(voteChoices[it] ?: 0))
+                }
+                Text(when {
+                    options.rare -> "仅筛选已加载的作品。选 1 万人及以上会关闭冷门佳作。"
+                    options.minVotes>=10_000 -> "仅筛选已加载的作品。开启冷门佳作会重置人数门槛。"
+                    else -> "仅筛选已加载的作品，设置门槛后不显示人数未知的作品。"
+                },style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Button(onClick={ view.feedback(Feedback.Confirm);apply(options) },
                 modifier=Modifier.fillMaxWidth().padding(vertical=12.dp).heightIn(min=50.dp)) {

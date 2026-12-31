@@ -15,6 +15,8 @@ internal class ShelfFeed {
     var featured by mutableStateOf(emptyList<Title>())
     var error by mutableStateOf<String?>(null)
     var loading by mutableStateOf(false)
+    var supplementing by mutableStateOf(false)
+        private set
     var paging by mutableStateOf(false)
     var pageError by mutableStateOf(false)
     var offset by mutableIntStateOf(0)
@@ -54,6 +56,19 @@ internal class ShelfFeed {
 
     suspend fun refreshDaily(section: Section, day: Long, manual: Boolean,
                              save: suspend (DailyPicks) -> Unit, read: suspend (Channel) -> List<Title>) {
+        // Protect both the initial pass and a manual repair from the first
+        // suspended save onwards. Do not block navigation or show a full-page spinner.
+        if (supplementing) return
+        supplementing = true
+        try {
+            mixDaily(section,day,manual,save,read)
+        } finally {
+            supplementing = false
+        }
+    }
+
+    private suspend fun mixDaily(section: Section, day: Long, manual: Boolean,
+                                 save: suspend (DailyPicks) -> Unit, read: suspend (Channel) -> List<Title>) {
         val last = daily
         val firstToday = last?.day != day
         val local = pickDaily(section,day,titles,emptyList(),last)
@@ -97,7 +112,7 @@ internal class ShelfFeeds {
 
     suspend fun refresh(context: Context, key: ListKey, manual: Boolean, report: (String) -> Unit) {
         val feed = page(key)
-        if (feed.paging || feed.loading) return
+        if (feed.paging || feed.loading || feed.supplementing) return
         val section = key.section
         val main = key.lane == 0
         val lane = section.channels[key.lane]

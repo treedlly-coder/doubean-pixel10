@@ -32,7 +32,17 @@ internal fun Exception.readMessage() = when (this) {
     else -> "暂时无法读取数据，请稍后重试"
 }
 
+// The year already has its own chip. Preserve more specific publication dates.
+internal fun Title.searchMetadata():String {
+    val tag=releaseYear?.toString()
+    return subtitle.split('/').map(String::trim)
+        .filter { it.isNotEmpty() && it!=tag && it!="${tag}年" }
+        .distinct().joinToString(" · ")
+}
+
 internal object SubjectSearch {
+    private val publicationYear=Regex("""^((?:18|19|20)[0-9]{2})(?![0-9])""")
+    private val seasonTag=Regex("""第\s*[0-9一二三四五六七八九十百零两]+\s*季|\b(?:season|s)\s*[0-9]+\b""",RegexOption.IGNORE_CASE)
     private const val PAGE = 15
     private val uriKind = Regex("^douban://douban[.]com/(book|movie|tv)/([0-9]{1,16})(?:[/?#]|$)")
     private val spaces = Regex("[\\s\\p{Z}]+")
@@ -70,7 +80,7 @@ internal object SubjectSearch {
                 is String -> value.trim()
                 else -> return
             }
-            if (text.isNotEmpty()) add(text.take(120))
+            if (text.isNotEmpty() && !text.equals("null",true)) add(text.take(120))
         }
         for (key in keys) {
             val list=optJSONArray(key)
@@ -102,18 +112,43 @@ internal object SubjectSearch {
             if (row.field("title").isBlank()) continue
             row.put("id",id)
             val title = Catalog.collectionTitle(type,row) ?: continue
-            val info = title.subtitle.ifBlank { row.field("abstract") }
+            val info = title.subtitle.ifBlank { row.field("abstract") }.take(1024)
             val aliases = row.names("original_title","aka","aka_cn","other_title","alt_title")
-            val credits = if (books) row.names("author","authors").take(2) + row.names("publisher").take(1)
-                          else row.names("directors","director").take(2)
-            val desc = buildList {
-                if (title.year.isNotBlank() && title.year !in info) add(title.year)
-                addAll(credits.filterNot { it in info })
-                if (info.isNotBlank()) add(info)
+            val year=title.year.ifBlank {
+                row.names("pubdate","pub_date","release_date").firstNotNullOfOrNull {
+                    publicationYear.find(it)?.groupValues?.get(1)
+                } ?: title.releaseYear?.toString().orEmpty()
+            }
+            val fields=info.split('/').map(String::trim).filter(String::isNotEmpty).take(12)
+            val desc=buildList<String> {
+                if (books) {
+                    val authors=row.names("author","authors").take(2)
+                    val press=row.names("publisher","press").firstOrNull()
+                    if (authors.isNotEmpty()) add(authors.joinToString("、"))
+                    else fields.firstOrNull()?.let { add(it) }
+                    if (press!=null) add(press)
+                } else {
+                    if (year.isNotEmpty()) add(year)
+                    if (type==Section.TV && !seasonTag.containsMatchIn(title.title+" "+info)) {
+                        val season=row.optString("season_number","").toIntOrNull()
+                            ?: row.optString("season","").toIntOrNull()
+                        if (season!=null && season in 1..999) add("第${season}季")
+                    }
+                    addAll(row.names("countries","country").take(2))
+                    val directors=row.names("directors","director").take(2)
+                    if (directors.isNotEmpty()) add("导演："+directors.joinToString("、"))
+                }
+                // Keep server-provided fallback metadata, without repeating structured credits.
+                val known=flatMap { it.removePrefix("导演：").split('、') }.toSet()
+                for (field in fields) {
+                    val values=field.removePrefix("导演：").removePrefix("作者：").split('、')
+                    if (!values.all { it.trim() in known }) add(field)
+                }
+                if (books && year.isNotEmpty() && year !in info) add(year)
             }.distinct().joinToString(" / ")
             val names = (listOf(title.title)+aliases).asSequence().take(10)
                 .map { Hints.normalized(simple(it)) }.filter { it.isNotBlank() }.distinct().toList()
-            parsed.add(title.copy(subtitle = desc, searchNames = names))
+            parsed.add(title.copy(subtitle = desc, year = year, searchNames = names))
         }
         val next = start + items.length()
         val total = page.optInt("total",-1)

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -182,7 +183,7 @@ internal fun CompanionSheet(item:Title,info:Details,versions:Boolean,stop:String
                         Column(Modifier.weight(1f)) {
                             Text(row.title,style=MaterialTheme.typography.titleMedium)
                             Text(row.subtitle,style=MaterialTheme.typography.bodyMedium)
-                            if (row.score.isNotBlank()) Text("★ "+row.score,color=MaterialTheme.colorScheme.primary)
+                            if (row.score.isNotBlank()) Text("★ "+row.score,color=DoubeanTheme.extendedColors.starInk)
                         }
                         Icon(Glyph.ArrowForward,null,Modifier.size(18.dp))
                     }

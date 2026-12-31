@@ -52,6 +52,7 @@ internal class ShelfModel : androidx.lifecycle.ViewModel() {
     val details = PreviewCache<String, Details>(12, 5 * 60_000L)
     var account by mutableStateOf(AccountState.UNKNOWN)
     var accountHintReady by mutableStateOf(false)
+    val reading = CommentSessions()
     val firstPages = PreviewCache<Pair<String,Boolean>,CommentPage>(6,90_000)
     val overview = Overview()
     // Tied to this verified in-memory identity, never to saved state or the startup hint.
@@ -71,13 +72,13 @@ internal val LocalTransition = staticCompositionLocalOf<@Composable (String,Modi
 @Composable
 internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var section by rememberSaveable { mutableStateOf(Section.BOOK) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var searchFilter by rememberSaveable { mutableIntStateOf(0) }
     var focusOnEntry by remember { mutableStateOf(false) }
     val parents = model.parents
     var terms by rememberSaveable { mutableStateOf("") }
     var selected by model::selected
+    SideEffect { model.reading.leaveUnless(model.selected?.page) }
     var library by rememberSaveable { mutableStateOf<Section?>(null) }
     var status by rememberSaveable { mutableStateOf("collect") }
     val details = model.details
@@ -171,7 +172,9 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
     }
     val history = remember { lazy { SearchHistory(context.applicationContext) } }
     val lanes = Section.entries.map { rememberSaveable { mutableIntStateOf(0) } }
-    val sections = rememberPagerState(initialPage = section.ordinal) { Section.entries.size }
+    // Use the restored pager as the only source of truth, even on the first frame.
+    val sections = rememberPagerState { Section.entries.size }
+    val section = Section.entries[sections.currentPage]
     val slides = Section.entries.map { kind ->
         val feed = model.feeds.page(ListKey(kind))
         rememberPagerState { feed.featured.size }
@@ -268,7 +271,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                 // Ignore a delayed callback from an outgoing detail or a covered page.
                                 if (page == null && selected == item)
                                     selected = if (parents.isEmpty()) null else parents.removeAt(parents.lastIndex)
-                            }, cover = cover, overview = overview, seek = { progress ->
+                            }, cover = cover, overview = overview, reading = model.reading, seek = { progress ->
                                 if (progress == null) {
                                     scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
                                         if (selected == item) seek.animateTo(item)
@@ -346,13 +349,9 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                 if (!searching && landing.editing) FilterSheet(landing.kind,
                                     if (landing.mode==Mode.EXPLORE) landing.options else Facets(),
                                     { landing.editing=false }) { landing.editing=false;landing.begin(it) }
-                                if (!searching) LaunchedEffect(sections) {
-                                    sections.scrollToPage(section.ordinal)
-                                    snapshotFlow { sections.currentPage }.collect { section = Section.entries[it] }
-                                }
                                 if (!searching) Segments(Section.entries.map { it.title }, sections.currentPage,
                                     Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { i ->
-                                    if (section.ordinal != i) {
+                                    if (sections.currentPage != i) {
                                         view.feedback(Feedback.Selection)
                                         scope.launch { sections.animateScrollToPage(i) }
                                     }
@@ -475,12 +474,20 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
 
 @Composable
 internal fun Poster(row: Title, modifier: Modifier) {
-    Box(modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    val colors = MaterialTheme.colorScheme
+    Box(modifier.clip(MaterialTheme.shapes.medium).background(colors.surfaceContainer),
         contentAlignment = Alignment.Center) {
         Icon(if (row.section == Section.BOOK) Glyph.MenuBook else Glyph.Movie, null,
-            tint = MaterialTheme.colorScheme.outline)
+            modifier = Modifier.size(24.dp), tint = colors.outlineVariant)
         Artwork(row, contentDescription = null,
-            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+            unavailable = { failed ->
+                Box(Modifier.fillMaxSize().background(colors.surfaceContainer), contentAlignment = Alignment.Center) {
+                    Icon(if (failed) Glyph.Info else if (row.section == Section.BOOK) Glyph.MenuBook else Glyph.Movie,
+                        if (failed) "封面加载失败" else "暂无封面",
+                        modifier = Modifier.size(24.dp), tint = colors.onSurfaceVariant)
+                }
+            })
     }
 }
 
@@ -499,11 +506,8 @@ private fun Browse(
     val visible = active && phase == Lifecycle.State.RESUMED
     var handled by remember(key) { mutableIntStateOf(0) }
     var manualRefresh by remember(key) { mutableStateOf(false) }
-    // Keep the list interactive while an explicit retry of today's extra source is in progress.
-    // A second refresh would cancel the same LaunchedEffect after the retry was consumed.
-    var recovering by remember(key) { mutableStateOf(false) }
     fun reload() {
-        if (!visible || recovering || feed.loading || feed.paging || refresh != handled) return
+        if (!visible || feed.supplementing || feed.loading || feed.paging || refresh != handled) return
         discovery.lastAttempt = null
         refresh++
     }
@@ -522,12 +526,9 @@ private fun Browse(
         val manual = refresh != handled
         handled = refresh
         manualRefresh = manual
-        recovering = manual && feed.daily?.retryShelf != null
-        try {
-            feeds.refresh(context,key,manual) { message ->
-                android.widget.Toast.makeText(context,message,android.widget.Toast.LENGTH_SHORT).show()
-            }
-        } finally { recovering = false }
+        feeds.refresh(context,key,manual) { message ->
+            android.widget.Toast.makeText(context,message,android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
     LaunchedEffect(key,paging,visible) {
         if (!paging) return@LaunchedEffect
@@ -554,7 +555,7 @@ private fun Browse(
     }
     val moving = remember(grid) { derivedStateOf { grid.isScrollInProgress } }
     val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
-    val canPull by rememberUpdatedState(visible && !recovering && !feed.loading && !paging)
+    val canPull by rememberUpdatedState(visible && !feed.supplementing && !feed.loading && !paging)
     val view = LocalView.current
     LaunchedEffect(pull, view) {
         var ticked = false
@@ -594,7 +595,7 @@ private fun Browse(
                             Section.MOVIE -> "热映电影"
                             Section.TV -> "热播剧集"
                         } else heading, Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        IconButton(enabled = !recovering && !feed.loading && !paging, onClick = ::reload) { Icon(Glyph.Refresh, "刷新") }
+                        IconButton(enabled = !feed.supplementing && !feed.loading && !paging, onClick = ::reload) { Icon(Glyph.Refresh, "刷新") }
                         IconButton(onClick = { open(Page(heading, target)) }) {
                             Icon(Glyph.OpenInNew, "栏目原页")
                         }

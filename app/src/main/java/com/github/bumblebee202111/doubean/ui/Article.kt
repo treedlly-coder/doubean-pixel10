@@ -25,7 +25,8 @@ import com.github.bumblebee202111.doubean.data.*
 import kotlinx.coroutines.CancellationException
 
 @Composable
-internal fun Article(subject:Title, review:Review, toolsVisible:Boolean, showTools:(Boolean)->Unit,
+internal fun Article(subject:Title, article:OpenArticle, foreground:Boolean, restriction:String?,
+                     toolsVisible:Boolean, showTools:(Boolean)->Unit,
                      limit:(String)->Unit, original:()->Unit) {
     val context = LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
@@ -37,16 +38,28 @@ internal fun Article(subject:Title, review:Review, toolsVisible:Boolean, showToo
         size=n.coerceIn(0,3)
         prefs.edit().putInt("article_size",size).apply()
     }
-    val list = remember(review.id) { LazyListState() }
-    var paragraphs by remember(review.id) { mutableStateOf<List<ReviewBlock>?>(null) }
-    var failed by remember(review.id) { mutableStateOf<Exception?>(null) }
-    var reload by remember(review.id) { mutableIntStateOf(0) }
-    LaunchedEffect(review.id, reload) {
-        failed = null
-        try { paragraphs = DetailsSource.read(subject, review) }
+    val review = article.review
+    val paragraphs = article.blocks
+    val headers = if (review.author.isBlank()) 1 else 2
+    // Do not mount a restored list against the temporary header/placeholder rows.
+    val list = remember(article, paragraphs) {
+        val (index, offset) = paragraphs?.let { article.spot.restore(it, headers) } ?: (0 to 0)
+        LazyListState(index, offset)
+    }
+    if (paragraphs != null) DisposableEffect(list) {
+        onDispose {
+            if (list.layoutInfo.totalItemsCount > headers)
+                article.spot.save(paragraphs, list.firstVisibleItemIndex - headers, list.firstVisibleItemScrollOffset)
+        }
+    }
+    var reload by remember(article) { mutableIntStateOf(0) }
+    LaunchedEffect(article, foreground, restriction, reload) {
+        if (!foreground || restriction != null || article.blocks != null || article.error != null)
+            return@LaunchedEffect
+        try { article.blocks = DetailsSource.read(subject, review) }
         catch (cancel: CancellationException) { throw cancel }
         catch (e: Exception) {
-            failed = e
+            article.error = e.readMessage()
             if (e.accessLimited()) limit(e.readMessage())
         }
     }
@@ -101,10 +114,10 @@ internal fun Article(subject:Title, review:Review, toolsVisible:Boolean, showToo
                 lineHeight=34.sp)
         }
         if (review.author.isNotBlank()) item { Text(review.author,color=ink.primary,style=MaterialTheme.typography.titleSmall) }
-        val failure = failed
+        val failure = article.error ?: restriction
         if (failure != null) item {
-            Text(failure.readMessage(),color=ink.onSurfaceVariant)
-            if (!failure.accessLimited()) TextButton(onClick={reload++}) { Text("重试") }
+            Text(failure,color=ink.onSurfaceVariant)
+            if (restriction == null) TextButton(onClick={article.error=null; reload++}) { Text("重试") }
         } else if (paragraphs==null) item { ReadingPlaceholder() }
         items(paragraphs.orEmpty(),contentType={it.kind}) { block ->
             val body = (15+size*2).sp

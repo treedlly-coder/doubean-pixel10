@@ -31,6 +31,16 @@ internal object Comments {
     fun newestFirst(rows:List<ShortComment>) = rows.isNotEmpty() && rows.all { it.stamp.length>=10 } &&
         rows.zipWithNext().all { (a,b) -> a.stamp>=b.stamp }
 
+    // Only the active tab's loaded, de-duplicated rows contribute to these counts.
+    fun counts(rows: List<ShortComment>): IntArray {
+        val result = IntArray(POOR + 1)
+        result[0] = rows.size
+        for (row in rows) if (row.stars in 1..5) result[row.stars]++
+        result[GOOD] = result[4] + result[5]
+        result[POOR] = result[1] + result[2]
+        return result
+    }
+
     fun filtered(rows:List<ShortComment>,stars:Int,recent:Boolean):List<ShortComment> {
         val selected=when(stars) {
             0 -> rows

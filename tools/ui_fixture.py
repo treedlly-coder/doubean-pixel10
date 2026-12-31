@@ -74,7 +74,18 @@ patch(base/'data/Comments.kt','        require(title.id.matches', '''        and
             ShortComment("13","读者","差评测试","2026-12-27",2,1)),null)
         return@withContext CommentPage(listOf(ShortComment("1","读者","模拟短评","2026-01-01",4,1),ShortComment("2","影迷","模拟隐藏剧透","2026-01-02",5,1,spoiler=true)),null)
         require(title.id.matches''')
-patch(base/'feature/login/AccountData.kt','        val writing = args.optString("op") == "commit"', '''        check(args.optString("op")=="read")
+patch(base/'feature/login/AccountData.kt','        val writing = args.optString("op") == "commit"', '''        val markResult = context.cacheDir.resolve("verified-test-"+section.name+args.optString("id"))
+        if (args.optString("op")=="commit") {
+            check(args.optString("desired")=="collect" && args.optInt("score")==4)
+            check(markResult.createNewFile())
+            android.util.Log.i("FixtureMark","simulated commit")
+            throw SessionProblem("check-denied")
+        }
+        check(args.optString("op")=="read")
+        if (markResult.isFile) {
+            android.util.Log.i("FixtureMark","verified existing write")
+            return JSONObject().put("status","collect").put("stars",4)
+        }
         android.util.Log.i("FixtureMark","requested")
         return JSONObject().put("status","wish").put("stars",0)
         val writing = args.optString("op") == "commit"''')

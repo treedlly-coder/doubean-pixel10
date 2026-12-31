@@ -1,0 +1,70 @@
+name: Android 17 repeat cold filter checks
+on:
+  push:
+    branches: ["pixel10/0.99.8"]
+    paths: [".github/workflows/cold-filter.yml", "tools/cold_filter.py", "app/src/main/java/**/ui/FilterSheet.kt", "app/src/main/java/**/ui/Search.kt", "app/src/main/java/**/ui/ShelfFeeds.kt", "app/src/main/java/**/data/DailyPicks.kt", "app/src/main/java/**/ui/Shelf.kt"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Prepare Android emulator and debug-only fixtures
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          image="system-images;android-37.0;google_apis;x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" "emulator" "$image" >/dev/null
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name shelf --package "$image" --device pixel_7 --path "$ANDROID_AVD_HOME/shelf.avd"
+          test -f "$ANDROID_AVD_HOME/shelf.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/shelf.avd\ntarget=android-37.0\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/shelf.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          "$ANDROID_HOME/platform-tools/adb" version
+          if [[ ! -w /dev/kvm ]]; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
+          DOUBEAN_UI_FIXTURE=1 python3 tools/pixel_screen.py prepare
+      - name: Verify thirty independent cold starts and first taps without internet permission
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bash gradlew :app:assembleDebug --console=plain
+          bash gradlew --stop
+          "$ANDROID_HOME/emulator/emulator" -avd shelf -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 -memory 2048 > "$RUNNER_TEMP/emu.log" 2>&1 &
+          trap 'adb emu kill >/dev/null || true' EXIT
+          sleep 5
+          kill -0 "$!" || { tail -35 "$RUNNER_TEMP/emu.log"; exit 1; }
+          timeout 120 adb wait-for-device || { tail -30 "$RUNNER_TEMP/emu.log"; exit 1; }
+          timeout 150 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          # Do not resize the launcher during first boot. Warm only the disposable
+          # fixture and then start the real test with clean app data and logs.
+          sleep 28
+          adb shell input keyevent 82
+          adb shell wm dismiss-keyguard
+          adb install -r app/build/outputs/apk/debug/*.apk
+          component=com.github.bumblebee202111.doubean.pixel10.test/com.github.bumblebee202111.doubean.MainActivity
+          adb shell am start -W -n "$component"
+          adb shell wm size 810x1800
+          adb shell wm density 315
+          sleep 6
+          adb shell pm clear com.github.bumblebee202111.doubean.pixel10.test
+          adb logcat -c
+          adb shell am start -W -n com.github.bumblebee202111.doubean.pixel10.test/com.github.bumblebee202111.doubean.MainActivity
+          python3 tools/cold_filter.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: cold-filter-checks
+          path: screens/
+          retention-days: 2

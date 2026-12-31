@@ -27,7 +27,7 @@ import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import com.github.bumblebee202111.doubean.data.*
 import kotlinx.coroutines.CancellationException
 
-private class ThreadPage {
+internal class ThreadPage {
     var rows by mutableStateOf(emptyList<ShortComment>())
     var next by mutableStateOf<Int?>(0)
     var request by mutableIntStateOf(0)
@@ -40,18 +40,6 @@ private class ThreadPage {
     }
 }
 
-internal class CommentFilters {
-    val positions=List(3) { LazyListState() }
-    var order by mutableIntStateOf(0)
-    var stars by mutableIntStateOf(0)
-    var readingShorts by mutableStateOf(false)
-    fun filter(value:Int) {
-        if (order==2) order=0
-        stars=value
-        positions.take(2).forEach { it.requestScrollToItem(0) }
-    }
-}
-
 @Composable
 internal fun rememberCommentList(
     subject: Title, firstPages: PreviewCache<Pair<String,Boolean>,CommentPage>,
@@ -60,18 +48,8 @@ internal fun rememberCommentList(
     onReview: (Review) -> Unit, original: () -> Unit
 ): @Composable () -> Unit {
     val view = androidx.compose.ui.platform.LocalView.current
-    val feeds=remember(subject) {
-        List(2) { index ->
-            ThreadPage().apply {
-                firstPages[subject.page to (index==1)]?.let { cached ->
-                    rows=cached.rows
-                    next=cached.next
-                    chronological=index==0 || Comments.newestFirst(rows)
-                }
-            }
-        }
-    }
-    val revealed=remember(subject) { mutableStateMapOf<String,Boolean>() }
+    val feeds = filters.feeds
+    val revealed = filters.revealed
     var pending by remember(subject) { mutableStateOf<Review?>(null) }
     pending?.let { entry ->
         AlertDialog(onDismissRequest={pending=null},title={Text("这篇长评可能含剧透")},
@@ -100,8 +78,11 @@ internal fun rememberCommentList(
             feed.rows=merged
             feed.chronological=order!=1 || Comments.newestFirst(merged)
             feed.request=0
-        } catch (cancel:CancellationException) { throw cancel }
-          catch (e:Exception) {
+        } catch (cancel:CancellationException) {
+            // Do not let an old next-page request fire on a later tab or rotation.
+            if (offset > 0) feed.request = 0
+            throw cancel
+        } catch (e:Exception) {
             feed.problem=e.readMessage()
             if (e.accessLimited()) limit(e.readMessage())
         } finally {
@@ -117,7 +98,8 @@ internal fun rememberCommentList(
             Comments.filtered(source,stars,order==1 && (localOnly || !feed.chronological))
         }
         val reviews=details?.reviews.orEmpty()
-        val position=filters.positions[order]
+        val spot = remember(filters, order, stars) { filters.position(order, stars) }
+        val counts = remember(source) { Comments.counts(source) }
         val colors=MaterialTheme.colorScheme
         val stop = if (order==2 && details?.limit!=null)
             details.limit.notice(shortUnavailable=restricted!=null, longPage=true)
@@ -137,16 +119,18 @@ internal fun rememberCommentList(
                         5 to "5 星",4 to "4 星",2 to "2 星",1 to "1 星")
                     val index=chips.indexOfFirst { it.first==stars }.coerceAtLeast(0)
                     val strip=rememberLazyListState()
-                    LaunchedEffect(stars) {
-                        if (stars in listOf(0,Comments.GOOD,3,Comments.POOR)) strip.scrollToItem(0) else if (strip.layoutInfo.visibleItemsInfo.none { it.index==index &&
+                    LaunchedEffect(stars, counts) {
+                        if (stars == 0) strip.scrollToItem(0) else if (strip.layoutInfo.visibleItemsInfo.none { it.index==index &&
                                 it.offset>=0 && it.offset+it.size<=strip.layoutInfo.viewportEndOffset })
                             strip.scrollToItem(index.coerceAtLeast(0))
                     }
                     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                         FilterChip(stars==0,{chooseStars(0)},label={Text("全部")})
                         LazyRow(state=strip,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                            items(chips) { (n,label) ->
-                                FilterChip(stars==n,{chooseStars(if (stars==n) 0 else n)},label={Text(label)})
+                            items(chips, key={ it.first }) { (n,label) ->
+                                FilterChip(stars==n,{chooseStars(if (stars==n) 0 else n)},label={
+                                    Text(if (source.isEmpty()) label else "$label ${counts[n]}",maxLines=1)
+                                })
                             }
                         }
                     }
@@ -173,6 +157,22 @@ internal fun rememberCommentList(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // In landscape or with large fonts let all controls scroll out with the list.
             val inline = maxHeight < 360.dp || LocalDensity.current.fontScale > 1.35f
+            val position = remember(spot, inline) {
+                val (index, offset) = spot.restore(inline, reviews, filtered)
+                LazyListState(index, offset)
+            }
+            DisposableEffect(position) {
+                onDispose {
+                    val index = position.firstVisibleItemIndex
+                    val offset = position.firstVisibleItemScrollOffset
+                    val first = position.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+                    if (first != null) {
+                        // At the very top keep filters visible when the layout becomes compact.
+                        spot.key = if (index == 0 && offset == 0) null else first.key as? String
+                        spot.offset = offset
+                    }
+                }
+            }
             val threshold = with(LocalDensity.current) { 16.dp.toPx() }
             var hidden by remember(position, stars, inline) { mutableStateOf(false) }
             val motion = remember(position, stars, threshold, inline) {
@@ -253,32 +253,38 @@ internal fun rememberCommentList(
                                     }
                                 }
                                 feed.next!=null && feed.next!=0 -> {
+                                    if (filtered.isEmpty()) Text("已加载的短评中没有匹配项，还有下一页。",
+                                        style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                                     FilledTonalButton(onClick={feed.more()},modifier=Modifier.fillMaxWidth()) {
-                                        Text(if (filtered.isEmpty()) "本页无匹配，继续筛选" else "加载更多短评")
+                                        Text(if (filtered.isEmpty()) "加载下一页并筛选" else "加载更多短评")
                                     }
                                 }
                                 feed.limited -> Text("豆瓣返回了重复内容，已停止翻页")
-                                feed.next==null && filtered.isEmpty() -> Text(if (stars>0) "已加载的短评中没有匹配项" else "暂无短评")
+                                feed.next==null && filtered.isEmpty() && stars>0 -> {
+                                    Text("已到最后一页，没有匹配的短评。")
+                                    TextButton(onClick={chooseStars(0)}) { Text("查看全部已加载短评") }
+                                }
+                                feed.next==null && filtered.isEmpty() -> Text("暂无短评")
                             }
                         }
                     }
                 }
             }
-        }
-        // Fetch at most once per forward gesture. Never chase a sparse filter or retry an error.
-        LaunchedEffect(position,selected,stars,stop,detailsLoading) {
-            if (order==2 || !selected || stars!=0 || stop!=null || detailsLoading) return@LaunchedEffect
-            var requested=false
-            snapshotFlow {
-                val layout=position.layoutInfo
-                val last=layout.visibleItemsInfo.lastOrNull()?.index ?: -1
-                position.isScrollInProgress to (position.lastScrolledForward && last>=layout.totalItemsCount-4)
-            }.collect { (moving,nearEnd) ->
-                if (!moving) requested=false
-                else if (nearEnd && !requested && feed.rows.size>=8 &&
-                    feed.problem==null && feed.next!=null && !feed.busy) {
-                    requested=true
-                    feed.more()
+            // Fetch at most once per forward gesture. Never chase a sparse filter or retry an error.
+            LaunchedEffect(position,selected,stars,stop,detailsLoading) {
+                if (order==2 || !selected || stars!=0 || stop!=null || detailsLoading) return@LaunchedEffect
+                var requested=false
+                snapshotFlow {
+                    val layout=position.layoutInfo
+                    val last=layout.visibleItemsInfo.lastOrNull()?.index ?: -1
+                    position.isScrollInProgress to (position.lastScrolledForward && last>=layout.totalItemsCount-4)
+                }.collect { (moving,nearEnd) ->
+                    if (!moving) requested=false
+                    else if (nearEnd && !requested && feed.rows.size>=8 &&
+                        feed.problem==null && feed.next!=null && !feed.busy) {
+                        requested=true
+                        feed.more()
+                    }
                 }
             }
         }
@@ -305,7 +311,8 @@ private fun CommentCard(c:ShortComment,shown:Boolean,toggle:()->Unit) {
                 if (c.avatar!=null) AsyncImage(c.avatar,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
             }
             Column(Modifier.weight(1f)) {
-                Text(c.author,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleSmall)
+                Text(c.author,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.titleSmall,
+                    fontWeight=androidx.compose.ui.text.font.FontWeight.SemiBold,color=colors.onSurface)
                 if (c.date.isNotBlank()) Text(c.date,style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
             }
             if (c.stars in 1..5) Text("★".repeat(c.stars)+"☆".repeat(5-c.stars),
@@ -313,9 +320,14 @@ private fun CommentCard(c:ShortComment,shown:Boolean,toggle:()->Unit) {
         }
         if (c.spoiler && !shown) {
             FilledTonalButton(onClick=toggle) { Text("可能含剧透，点击查看") }
-        } else Text(c.body,style=MaterialTheme.typography.bodyLarge,lineHeight=28.sp,
-            color=colors.onSurface, modifier=Modifier.fillMaxWidth())
-        Row(verticalAlignment=Alignment.CenterVertically) {
+        } else {
+            val paragraphs = remember(c.body) { c.body.split("\n\n") }
+            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                for (paragraph in paragraphs) Text(paragraph,style=MaterialTheme.typography.bodyLarge,
+                    lineHeight=27.sp,color=colors.onSurface)
+            }
+        }
+        if (c.votes > 0 || c.spoiler && shown) Row(verticalAlignment=Alignment.CenterVertically) {
             if (c.votes>0) Text("${c.votes} 人觉得有用",style=MaterialTheme.typography.labelMedium,color=colors.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
             if (c.spoiler && shown) TextButton(onClick=toggle) { Text("收起剧透") }

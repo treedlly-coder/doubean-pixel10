@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.bumblebee202111.doubean.data.*
+import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import kotlinx.coroutines.*
 
 internal enum class Mode { HOME, EXPLORE, YEAR }
@@ -44,8 +45,15 @@ internal class Discovery(val kind:Section, val gate:SceneGate=SceneGate()) {
         private set
 
     fun begin(input:Facets) {
-        revision++
         grid.requestScrollToItem(0)
+        // A vote threshold changes no server fields. Keep the loaded pages,
+        // pending request and any denial when the user adjusts just this chip.
+        if (mode==Mode.EXPLORE && options.minVotes!=input.minVotes &&
+            input.copy(minVotes=options.minVotes)==options) {
+            options=input
+            return
+        }
+        revision++
         options=input
         raw=SearchFeed()
         mode=Mode.EXPLORE
@@ -140,7 +148,9 @@ internal fun ExploreGrid(state:Discovery, overview:Overview,select:(Title)->Unit
                 Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(options.label.ifBlank { "全部"+kind.title },style=MaterialTheme.typography.titleMedium)
-                        Text("已匹配 ${rows.size} 部作品 · 点击调整",style=MaterialTheme.typography.labelMedium)
+                        val summary=if (options.minVotes>0) "已加载 ${raw.rows.size} 条，匹配 ${rows.size} 条"
+                            else "已匹配 ${rows.size} 部作品"
+                        Text("$summary · 点击调整",style=MaterialTheme.typography.labelMedium)
                     }
                     Icon(Glyph.Tune,"调整筛选")
                 }
@@ -206,7 +216,7 @@ internal fun YearBoard(state:Discovery,cache:MutableMap<Int,List<AnnualList>>,pi
                             Text(prize.title,style=MaterialTheme.typography.titleMedium)
                             Text(prize.credit,style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
                         }
-                        if (prize.score.isNotBlank()) Text("★ "+prize.score,color=MaterialTheme.colorScheme.primary)
+                        if (prize.score.isNotBlank()) Text("★ "+prize.score,color=DoubeanTheme.extendedColors.starInk)
                         if (prize.item==null) Icon(Glyph.Search,"在应用内搜索",Modifier.size(18.dp))
                         else Icon(Glyph.ChevronRight,"查看详情",Modifier.size(18.dp))
                     }

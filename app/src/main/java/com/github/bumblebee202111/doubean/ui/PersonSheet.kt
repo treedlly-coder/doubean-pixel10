@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
+import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -134,9 +135,10 @@ private fun PersonWork(work:Title,pick:(Title)->Unit) {
             Poster(work,Modifier.width(60.dp).aspectRatio(.68f))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Text(work.title,style=MaterialTheme.typography.titleMedium)
-                Text(listOfNotNull(work.section.title,work.releaseYear?.toString(),
-                    work.score.takeIf { it.isNotBlank() }?.let { "★ $it" }).joinToString("  ·  "),
-                    style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
+                Text(listOfNotNull(work.section.title,work.releaseYear?.toString()).joinToString("  ·  "),
+                    style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                if (work.score.isNotBlank()) Text("★ "+work.score,style=MaterialTheme.typography.labelLarge,
+                    color=DoubeanTheme.extendedColors.starInk)
                 Text(work.subtitle,maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall)
             }
         }

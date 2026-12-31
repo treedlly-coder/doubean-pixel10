@@ -192,7 +192,8 @@ internal val LocalFeedMovement = compositionLocalOf<State<Boolean>?> { null }
 internal val LocalPosterTint = compositionLocalOf<MutableState<Color?>?> { null }
 
 @Composable
-internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifier, contentScale: ContentScale, onLoaded: () -> Unit = {}) {
+internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifier, contentScale: ContentScale,
+                     unavailable: @Composable (Boolean) -> Unit = {}, onLoaded: () -> Unit = {}) {
     val sources = remember(item.image,item.alternatives) { item.posters }
     // Adding an alternative while the detail fills in must not restart a failed primary.
     val refresh = LocalImageRetry.current
@@ -210,7 +211,7 @@ internal fun Artwork(item: Title, contentDescription: String?, modifier: Modifie
                 if (sources.isEmpty()) Text("暂无图片", color=Color.White)
                 else FilledTonalButton(onClick = { index = 0 }) { Text("图片加载失败，点击重试") }
             }
-        }
+        } else unavailable(sources.isNotEmpty())
         return
     }
     key(url) {

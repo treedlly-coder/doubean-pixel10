@@ -23,6 +23,17 @@ import com.github.bumblebee202111.doubean.data.*
 import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import kotlinx.coroutines.*
 
+// Evaluate the actual tinted surface, including user-supplied dynamic colors.
+internal fun readableInk(preferred: Color, surface: Color, minimum: Float = 4.5f): Color {
+    val bg = surface.luminance() + .05f
+    val fg = preferred.luminance() + .05f
+    return when {
+        maxOf(fg, bg) >= minimum * minOf(fg, bg) -> preferred
+        bg * bg >= .0525f -> Color.Black
+        else -> Color.White
+    }
+}
+
 @Composable
 private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->Unit, compact:Boolean=false) {
     val colors=MaterialTheme.colorScheme
@@ -33,13 +44,18 @@ private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->
         1 -> colors.tertiaryContainer
         else -> colors.primaryContainer
     }
+    val ink = when (slot) {
+        0 -> colors.onSecondaryContainer
+        1 -> colors.onTertiaryContainer
+        else -> colors.onPrimaryContainer
+    }
     val count=if (item.score.isNotBlank()) ratingCountText(item.votes) else ""
     val scale=LocalDensity.current.fontScale
     val tint=remember(item.image) { mutableStateOf<Color?>(null) }
-    val paint by animateColorAsState(lerp(base,tint.value ?: base,.08f),label="书封取色")
-    val shape=if (main) RoundedCornerShape(28.dp,52.dp,28.dp,28.dp) else RoundedCornerShape(25.dp)
+    val paint by animateColorAsState(lerp(base,tint.value ?: base,.055f),label="书封取色")
+    val shape=if (main) RoundedCornerShape(28.dp,52.dp,28.dp,28.dp) else MaterialTheme.shapes.extraLargeIncreased
     Surface(onClick={ select(item) },modifier=modifier,shape=shape,color=paint,
-        contentColor=colors.onSurface) {
+        contentColor=readableInk(ink,paint)) {
         CompositionLocalProvider(LocalPosterTint provides tint) {
             if (main && !compact) Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=12.dp),
@@ -82,7 +98,7 @@ private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->
                     Text(item.title,LocalTransition.current(item.page+"#title",Modifier),
                         style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
                     if (item.score.isNotBlank()) Row(verticalAlignment=Alignment.CenterVertically) {
-                        Icon(Glyph.Star,null,Modifier.size(17.dp),tint=brand.ratingStar)
+                        Icon(Glyph.Star,null,Modifier.size(17.dp),tint=readableInk(brand.ratingStar,paint,3f))
                         Text(" "+item.score,style=MaterialTheme.typography.labelLarge,maxLines=1)
                     }
                     // The small card must keep the title and score legible at 200% text.
@@ -170,7 +186,7 @@ internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,read
                         val line=listOfNotNull(item.score.takeIf { it.isNotBlank() }?.let { "★ "+it },item.year.takeIf { it.isNotEmpty() }).joinToString("  ·  ")
                         if (line.isNotEmpty()) Text(line,color=Color(0xFFFFDF91),style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
                         if (item.score.isNotBlank() && item.votes>0 && (!compact || LocalDensity.current.fontScale<=1.3f)) {
-                            Text(ratingCountText(item.votes),color=Color.White,style=MaterialTheme.typography.labelMedium,maxLines=1)
+                            Text(remember(item.votes) { ratingCountText(item.votes) },color=Color.White,style=MaterialTheme.typography.labelMedium,maxLines=1)
                         }
                     }
                     CompositionLocalProvider(LocalPosterTint provides accent) {

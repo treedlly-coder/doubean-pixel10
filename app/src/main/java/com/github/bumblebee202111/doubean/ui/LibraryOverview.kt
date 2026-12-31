@@ -68,7 +68,42 @@ internal class Overview {
     val shelves = mutableStateMapOf<Section, RecordPage>()
     val marks = mutableStateMapOf<String,PersonalRating>()
     val personal = mutableStateMapOf<Pair<Section,String>,PersonalState>()
-    val pending = mutableMapOf<String,MarkDraft>()
+    // One in-memory intent per canonical page. A pending mark can only drive a
+    // subsequent read. Never replay a write on navigation, rotation or retry.
+    val pending = mutableStateMapOf<String,MarkDraft>()
+    var markSession by mutableLongStateOf(0L)
+        private set
+
+    fun beginMark(session: Long, title: Title, draft: MarkDraft): Boolean {
+        if (markSession != session || pending.containsKey(title.page)) return false
+        pending[title.page] = draft
+        return true
+    }
+
+    fun finishMark(session: Long, title: Title, draft: MarkDraft, failure: SessionProblem? = null): Boolean {
+        if (markSession != session || pending[title.page] !== draft) return false
+        // A refused POST differs from a refused read-back. The latter, a
+        // missing acknowledgement or a delayed update needs reconciliation.
+        when (failure?.code) {
+            "check-denied", "unconfirmed", "write-timeout", "unchanged", "limited", "site" -> Unit
+            "login" -> pending.clear()
+            else -> pending.remove(title.page)
+        }
+        return true
+    }
+
+    // Compare by identity so even another equal draft cannot be consumed by an old read.
+    fun acceptMarkRead(session: Long, title: Title, expected: MarkDraft?): Boolean {
+        if (markSession != session || pending[title.page] !== expected) return false
+        if (expected != null) pending.remove(title.page)
+        return true
+    }
+
+    private fun resetMarks() {
+        markSession++
+        pending.clear()
+    }
+
     private fun invalidate(title:Title) {
         val kind = if (title.section == Section.BOOK) Section.BOOK else Section.MOVIE
         personal.filterKeys { it.first == kind }.values.forEach { it.invalidate() }
@@ -93,7 +128,7 @@ internal class Overview {
         shelves.clear()
         marks.clear()
         personal.clear()
-        pending.clear()
+        resetMarks()
         requested = false
     }
 
@@ -101,6 +136,7 @@ internal class Overview {
     // may fill gaps only if the complete owner key is identical.
     fun identify(next: AccountProfile, direct: Boolean = true) {
         if (next.owner.isBlank() || (owner != null && owner != next.owner)) clear()
+        else if (owner == null) resetMarks()
         owner = next.owner
         if (next.owner.isBlank()) return
         val merged = if (direct) next.withFallback(profile) else profile?.withFallback(next) ?: next

@@ -55,8 +55,9 @@ internal class SessionProblem(val code: String) : IOException(code) {
         "form-expired" -> "没有取得有效的豆瓣表单校验信息（R2），未发送。请检查登录。"
         "unsupported" -> "豆瓣没有提供这项标记（R3），未发送。"
         "refused" -> "豆瓣未接受评分。可在条目原页检查原因并完成评分。"
-        "unchanged" -> "豆瓣返回的评分还没更新。请先核对原页。"
-        "unconfirmed" -> "未能确认提交结果。请先刷新查看，避免重复提交。"
+        "unchanged" -> "豆瓣返回的记录还没更新，请稍后核对。"
+        "write-timeout" -> "提交或核对超时，尚未确认保存结果。请稍后核对。"
+        "unconfirmed" -> "未能确认提交结果。请先核对，避免重复提交。"
         "profile" -> "未能从豆瓣个人页定位自己的列表（P1）。"
         "destination" -> "豆瓣跳转到了其他页面，没有读取列表（P2）。"
         "paging" -> "豆瓣未返回请求的页码（P3）。"
@@ -86,7 +87,7 @@ internal object AccountData {
         val response = try {
             withTimeoutOrNull(if (writing) 30000L else 20000L) {
                 accountRequest(context, section.site, js, args.put("site", section.site))
-            } ?: throw SessionProblem(if (writing) "unconfirmed" else "network")
+            } ?: throw SessionProblem(if (writing) "write-timeout" else "timeout")
         } catch (e: CancellationException) { throw e }
           catch (e: SessionProblem) { throw e }
           catch (_: Exception) { throw SessionProblem(if (writing) "unconfirmed" else "network") }
