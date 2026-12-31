@@ -6,6 +6,27 @@
 - 记录版本号、受审提交、实际使用的模型及配置、审核结论和问题处理结果。重点核对登录验证、个人记录隔离、标记与评分、界面回归和覆盖升级。
 - 无法接入 Gemini 或无法确认指定配置时，标记为「未提交」，并准备可交给 Gemini 的审核包。已发送但未收到结论时标记为「待反馈」。自查、构建成功和自动化测试不能替代 Gemini 的审核结论。
 
+## 0.99.5 个人试用验证
+
+[签名提交 d12ee6e](https://github.com/treedlly-coder/doubean-pixel10/commit/d12ee6e79752cda5104554c958ff390dfd38e6b1) 由 [Actions 52920765209](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52920765209) 构建。版本代码 990005，产物 18312510204。APK 共 3,772,644 字节，比 0.99.0 增加 16 KiB。ZIP 内的 APK 与单独交付件逐字节一致。
+
+- **第一轮**　132 项单元测试、94 项离线检查、14 项标记和 7 项会话跳转检查通过。浅色与深色各 36 项对比度检查通过。[浏览器](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52919632965)和 [Android WebView](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52919633054)使用模拟资料复核账号与评分路径。标记和账号脚本与原签名包相同。
+- **第二轮**　[Android 16 界面](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52919633166)通过 205 个检查点，含首页 62.5 万人、分类探索 888 人、横屏与两倍字号。[Android 17 屏幕测试](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52919632980)通过 73 个检查点。手动补试期间重复点击未取消原请求。1080 × 2424、420 dpi 下两次冷启动均在首次点击时打开分类筛选。上版偶发问题的根因尚未确定。[详情与评论](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52919633035)通过 66 个检查点，模拟验证先读短评、长评再补充、前后台恢复、403 与延迟 429。另查验[底栏和加载期间导航](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52919633053)。
+- **第三轮**　[Android 17 采样](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52919633028)从 27,973 条记录中筛出 367 条规则，覆盖 25 类和 342 个方法。与[功能测试提交 f9e9dca 的签名构建](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52919633117)逐项比对，DEX、清单和资源一致，仅 ART 配置、版本控制和签名元数据变化。两版均按原证书核验。[Android 16、17 断网模拟器](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52921623965)从 0.99.0 原签名包升级成功。壁纸取色开关保留，配置安装和 speed-profile 编译通过。
+
+APK SHA-256 为 `c6c9e0a369d7444fa613516e0c789c415646886757dad628b9949de4bc0741f9`。ZIP SHA-256 为 `4b7a96e6e0d0d04e476c0df762d7b28d779a0ad98f145e0e23c470f424c7f71a`。
+
+**外审通过**　沿用 0.99.0 的 Gemini 账号，使用 Neon 高。审核对照五份文本、五张模拟器截图、文件末尾标记、候选提交、版本代码、APK 和 ZIP 摘要，未独立运行 APK。P0、P1 和交付前必改项均为零。同意机主在 Pixel 10、Android 17 上从 0.99.0 原签名覆盖安装试用。未公开发布。
+
+### 四项非阻断观察与验证范围
+
+- 旋转屏幕后可能回到热门短评并重置星级筛选。已验证前后台重进和公开评分资料的短时复用，尚未实测评论子筛选在旋转后的保留。
+- 当天首次自动补充推荐来源时，手动刷新仍可能打断补充，保留主列表。已通过测试的防重复刷新保护范围为手动补试期间。
+- 固定 A 配色通过对比度检查。跟随壁纸取色时，图书卡文字与不同底色的对比度仍需在多种壁纸下确认。
+- 冷启动筛选首次点击两次均通过，样本较少，继续观察偶发漏点。
+
+尚未在 Pixel 10 真机验证高刷、功耗、振感、豆瓣联网评论时延、已登录升级和实际评分写入。
+
 ## 0.99.0 个人试用验证
 
 [签名候选 890064c](https://github.com/treedlly-coder/doubean-pixel10/commit/890064cf116f25b564fa19de2fedbfe82ae94d38) 由 [Actions 52892595151](https://github.com/treedlly-coder/doubean-pixel10/actions/runs/52892595151) 构建。版本代码 990000，产物 18301130043。APK 共 3,756,260 字节，与 ZIP 内的 APK 逐字节一致。
