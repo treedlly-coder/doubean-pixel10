@@ -32,18 +32,20 @@ internal fun Section.dailyChannels(day: Long): List<Channel> {
     }
 }
 
-// Only today's public cards and the IDs shown on the three preceding local dates.
+// Public cards, three days of IDs and at most one pending supplemental source.
 internal data class DailyPicks(
     val day: Long,
     val cards: List<Title>,
     val previous: Map<Long, List<String>>,
-    val secondary: Set<String> = emptySet()
+    val secondary: Set<String> = emptySet(),
+    val retryShelf: String? = null
 ) {
     fun encode(): String {
         val days = JSONObject()
         previous.forEach { (date, ids) -> days.put(date.toString(), JSONArray(ids)) }
         return JSONObject(ShelfCache.encode(cards)).put("day", day)
-            .put("previous", days).put("secondary", JSONArray(secondary)).toString()
+            .put("previous", days).put("secondary", JSONArray(secondary))
+            .put("retryShelf", retryShelf).toString()
     }
 
     companion object {
@@ -55,8 +57,11 @@ internal data class DailyPicks(
             val history = buildMap {
                 for (date in (day-3) until day) days.optJSONArray(date.toString())?.let { put(date,ids(it)) }
             }
+            val retry = json.optString("retryShelf").takeIf { id ->
+                id != section.listId && section.dailyChannels(day).any { it.shelf == id }
+            }
             return DailyPicks(day, Catalog.collection(section,raw).filter { it.image != null }.take(4),
-                history, ids(json.getJSONArray("secondary")).toSet())
+                history, ids(json.getJSONArray("secondary")).toSet(), retry)
         }
     }
 }
@@ -93,19 +98,25 @@ internal fun pickDaily(section: Section, day: Long, primary: List<Title>, extras
         if (picks.size >= count) break
     }
     val cards = picks.values.take(count)
-    return DailyPicks(day,cards,history,cards.map { it.id }.filterNot { it in current }.toSet())
+    return DailyPicks(day,cards,history,cards.map { it.id }.filterNot { it in current }.toSet(),
+        last?.takeIf { it.day == day }?.retryShelf)
 }
 
 // One optional pass after the first paint. A rejected source stops the pass.
 internal suspend fun dailyPools(section: Section, day: Long, primary: List<Title>,
+                               only: String? = null, onNetworkFailure: (Channel) -> Unit = {},
                                read: suspend (Channel) -> List<Title>): List<List<Title>> {
     val result = mutableListOf<List<Title>>()
     for (lane in section.dailyChannels(day)) {
+        if (only != null && lane.shelf != only) continue
         try {
             val rows = if (lane.shelf == section.listId) primary else read(lane)
             result.add(lane.arrange(rows))
         } catch (cancel: CancellationException) { throw cancel }
-        catch (_: Exception) { break }
+        catch (e: Exception) {
+            if (e is java.io.IOException && e !is CatalogHttp && !e.accessLimited()) onNetworkFailure(lane)
+            break
+        }
     }
     return result
 }

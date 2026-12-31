@@ -16,6 +16,7 @@ internal class ShelfFeed {
     var error by mutableStateOf<String?>(null)
     var loading by mutableStateOf(false)
     var paging by mutableStateOf(false)
+    var pageError by mutableStateOf(false)
     var offset by mutableIntStateOf(0)
     var restored = false
     var success: Long? = null
@@ -28,6 +29,58 @@ internal class ShelfFeed {
         success = time
         failed = null
         error = null
+        pageError = false
+    }
+
+    suspend fun readFirstPage(read: suspend () -> List<Title>): List<Title> {
+        var reason = "当前栏目暂无内容"
+        val rows = try { read() }
+        catch (cancel: CancellationException) { throw cancel }
+        catch (e: Exception) {
+            reason = e.readMessage()
+            emptyList()
+        }
+        if (rows.isEmpty()) {
+            failed = System.currentTimeMillis()
+            error = reason
+        }
+        return rows
+    }
+
+    suspend fun refreshDaily(section: Section, day: Long, manual: Boolean,
+                             save: suspend (DailyPicks) -> Unit, read: suspend (Channel) -> List<Title>) {
+        val last = daily
+        val firstToday = last?.day != day
+        val local = pickDaily(section,day,titles,emptyList(),last)
+        featured = local.cards
+        if (error != null) return
+
+        suspend fun store(picks: DailyPicks) {
+            if (daily == picks) return
+            daily = picks
+            featured = picks.cards
+            save(picks)
+        }
+        // Consume the one manual retry before I/O. Navigating away cannot restart a pass.
+        val retry = local.retryShelf.takeIf { manual }
+        val staged = if (retry == null) local else local.copy(retryShelf = null)
+        store(staged)
+        if (!firstToday && retry == null) return
+        var pending: String? = null
+        val extras = dailyPools(section,day,titles,only = retry, onNetworkFailure = {
+            if (firstToday) pending = it.shelf
+        }, read = read)
+        val mixed = when {
+            extras.none { it.isNotEmpty() } -> staged
+            firstToday -> pickDaily(section,day,titles,extras,last)
+            else -> {
+                // A full set of fallback cards would hide the recovered source. Keep
+                // the earlier supplemental picks and the same three-day history.
+                val kept = staged.cards.filter { it.id in staged.secondary }
+                pickDaily(section,day,titles,listOf(kept) + extras,staged.copy(cards = emptyList()))
+            }
+        }
+        store(mixed.copy(retryShelf = pending))
     }
 }
 
@@ -57,14 +110,9 @@ internal class ShelfFeeds {
             }
             if (needsShelfRead(System.currentTimeMillis(),feed.success,feed.failed,manual)) {
                 var next = 0
-                val rows = try {
+                val rows = feed.readFirstPage {
                     if (main) Catalog.landing(section)
                     else Catalog.channel(section,lane,0) { next = it }
-                } catch (cancel: CancellationException) { throw cancel }
-                catch (e: Exception) {
-                    feed.failed = System.currentTimeMillis()
-                    feed.error = e.readMessage()
-                    emptyList()
                 }
                 if (rows.isNotEmpty()) {
                     val unchanged = sameShelf(feed.titles,rows)
@@ -73,10 +121,11 @@ internal class ShelfFeeds {
                         feed.featured = pickDaily(section,day,rows,emptyList(),feed.daily).cards
                         ShelfCache.put(context,section,rows)
                     }
-                    if (manual) report(if (unchanged) "已刷新，内容暂无变化" else "刷新成功")
-                } else if (feed.error == null) {
-                    feed.failed = System.currentTimeMillis()
-                    feed.error = "当前栏目暂无内容"
+                    if (manual) report(when {
+                        !unchanged -> "刷新成功"
+                        feed.daily?.takeIf { it.day == day }?.retryShelf != null -> "主列表已刷新"
+                        else -> "已刷新，内容暂无变化"
+                    })
                 }
             }
         } finally {
@@ -84,19 +133,7 @@ internal class ShelfFeeds {
         }
         if (!main || feed.titles.isEmpty()) return
 
-        val last = feed.daily
-        val firstToday = last?.day != day
-        // Show the local selection immediately. No extra requests on an offline/error path.
-        val local = pickDaily(section,day,feed.titles,emptyList(),last)
-        feed.featured = local.cards
-        if (feed.error != null) return
-        if (!firstToday && last == local) return
-        feed.daily = local
-        ShelfCache.saveDaily(context,section,local)
-        if (!firstToday) return
-        // Limit speculative reads to one daily pass, after successful primary data.
-        // Mark the day first so repeated navigation cannot restart a cancelled pass.
-        val extras = dailyPools(section,day,feed.titles) { channel ->
+        feed.refreshDaily(section,day,manual,{ ShelfCache.saveDaily(context,section,it) }) { channel ->
             val other = page(ListKey(section,section.channels.indexOf(channel)))
             if (needsShelfRead(System.currentTimeMillis(),other.success,other.failed,false)) {
                 delay(550)
@@ -107,13 +144,6 @@ internal class ShelfFeeds {
                 if (rows.isNotEmpty()) other.replace(rows,System.currentTimeMillis(),next)
             }
             other.titles
-        }
-        if (extras.none { it.isNotEmpty() }) return
-        val mixed = pickDaily(section,day,feed.titles,extras,last)
-        if (mixed != local) {
-            feed.daily = mixed
-            feed.featured = mixed.cards
-            ShelfCache.saveDaily(context,section,mixed)
         }
     }
 }

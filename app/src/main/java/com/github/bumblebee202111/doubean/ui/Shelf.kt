@@ -503,14 +503,13 @@ private fun Browse(
     val target = if (key.lane == 0) section.browse else lane.link
     var paging by feed::paging
     val end = feed.offset == 250
-    var pageError by remember(key) { mutableStateOf(false) }
+    var pageError by feed::pageError
     LaunchedEffect(key,visible,refresh) {
         if (!visible) return@LaunchedEffect
         val manual = refresh != handled
         handled = refresh
         manualRefresh = manual
         feeds.refresh(context,key,manual) { message ->
-            pageError = false
             android.widget.Toast.makeText(context,message,android.widget.Toast.LENGTH_SHORT).show()
         }
     }
