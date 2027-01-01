@@ -19,7 +19,7 @@ internal fun sameShelf(a: List<Title>, b: List<Title>) =
         val y = b[i]
         // Only a visible change to the compact count should affect refresh feedback.
         x.page == y.page && x.title == y.title && x.score == y.score &&
-            (x.score.isBlank() || x.votes == y.votes || ratingCountText(x.votes) == ratingCountText(y.votes)) &&
+            (x.votes == y.votes || ratingCountText(x.votes) == ratingCountText(y.votes)) &&
             x.image == y.image && x.subtitle == y.subtitle && x.year == y.year
     }
 

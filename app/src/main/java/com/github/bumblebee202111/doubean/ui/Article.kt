@@ -40,16 +40,21 @@ internal fun Article(subject:Title, article:OpenArticle, foreground:Boolean, res
     }
     val review = article.review
     val paragraphs = article.blocks
-    val headers = if (review.author.isBlank()) 1 else 2
+    val failure = article.error ?: restriction
     // Do not mount a restored list against the temporary header/placeholder rows.
     val list = remember(article, paragraphs) {
-        val (index, offset) = paragraphs?.let { article.spot.restore(it, headers) } ?: (0 to 0)
+        val (index, offset) = paragraphs?.let {
+            article.spot.restore(it, review, notice = failure != null)
+        } ?: (0 to 0)
         LazyListState(index, offset)
     }
     if (paragraphs != null) DisposableEffect(list) {
         onDispose {
-            if (list.layoutInfo.totalItemsCount > headers)
-                article.spot.save(paragraphs, list.firstVisibleItemIndex - headers, list.firstVisibleItemScrollOffset)
+            // Read the actual layout key, not a header count captured before
+            // a late access notice inserted another row above the text.
+            list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == list.firstVisibleItemIndex }?.let {
+                article.spot.save(paragraphs, it.key as? Int ?: -1, list.firstVisibleItemScrollOffset)
+            }
         }
     }
     var reload by remember(article) { mutableIntStateOf(0) }
@@ -98,7 +103,7 @@ internal fun Article(subject:Title, article:OpenArticle, foreground:Boolean, res
             TextButton(onClick=original) { Text("原文") }
         }
     }
-    LazyColumn(state=list, modifier=Modifier.fillMaxSize().motionRate(list.isScrollInProgress).nestedScroll(motion)
+    LazyColumn(state=list, modifier=Modifier.widthIn(max=640.dp).fillMaxSize().motionRate(list.isScrollInProgress).nestedScroll(motion)
         .pointerInput(review.id) {
             // Observe short, unconsumed taps. Text selection and flings keep priority.
             awaitEachGesture {
@@ -109,17 +114,16 @@ internal fun Article(subject:Title, article:OpenArticle, foreground:Boolean, res
             }
         },contentPadding=PaddingValues(horizontal=20.dp,vertical=16.dp),
         verticalArrangement=Arrangement.spacedBy(if (airy) 20.dp else 14.dp)) {
-        item {
+        item(key="heading") {
             Text(review.heading,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,
                 lineHeight=34.sp)
         }
-        if (review.author.isNotBlank()) item { Text(review.author,color=ink.primary,style=MaterialTheme.typography.titleSmall) }
-        val failure = article.error ?: restriction
-        if (failure != null) item {
+        if (review.author.isNotBlank()) item(key="author") { Text(review.author,color=ink.primary,style=MaterialTheme.typography.titleSmall) }
+        if (failure != null) item(key="notice") {
             Text(failure,color=ink.onSurfaceVariant)
-            if (restriction == null) TextButton(onClick={article.error=null; reload++}) { Text("重试") }
+            if (restriction == null && paragraphs == null) TextButton(onClick={article.error=null; reload++}) { Text("重试") }
         } else if (paragraphs==null) item { ReadingPlaceholder() }
-        items(paragraphs.orEmpty(),contentType={it.kind}) { block ->
+        itemsIndexed(paragraphs.orEmpty(), key={ index,_ -> index }, contentType={ _,block -> block.kind }) { _,block ->
             val body = (15+size*2).sp
             val height = (26+size*3+if (airy) 5 else 0).sp
             SelectionContainer {

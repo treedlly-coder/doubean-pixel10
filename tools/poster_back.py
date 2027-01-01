@@ -10,10 +10,10 @@ shell("pm", "art", "clear-app-profiles", PACKAGE)
 print(shell("am", "start", "-W", "-n", PACKAGE + "/com.github.bumblebee202111.doubean.MainActivity"))
 find("图书测试1", True)
 find("5星，占比48.2%")
-for n in range(15):
+for n in range(30):
     find("查看大图", True)
     find("关闭大图")
-    focus = [s.strip() for s in shell("dumpsys", "window", "windows").splitlines() if "mCurrentFocus=" in s]
+    focus = [s.strip() for s in shell("dumpsys", "window").splitlines() if "mCurrentFocus=" in s or "mFocusedApp=" in s]
     print("MEASURE before poster back", n+1, focus, flush=True)
     adb("shell", "input", "keyevent", 4)
     try:
@@ -22,6 +22,6 @@ for n in range(15):
         print(adb("logcat","-d","-s","BackNavigationController:I","InputDispatcher:W",
                   "WindowOnBackDispatcher:W","ActivityTaskManager:W","ActivityManager:W").decode()[-2800:])
         raise
-    if n in (0,14):
+    if n in (0,29):
         screen("poster-return-"+str(n+1))
     print("PASS single poster back", n+1, flush=True)

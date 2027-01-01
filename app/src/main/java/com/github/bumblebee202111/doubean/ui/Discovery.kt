@@ -125,7 +125,8 @@ internal fun PosterTile(row:Title,overview:Overview,select:(Title)->Unit,cover:@
             cover(row,Modifier.fillMaxWidth().aspectRatio(.68f))
             overview.marks[row.page]?.let { MarkBadge(row,it,Modifier.align(Alignment.TopEnd).padding(5.dp)) }
         }
-        PosterCaption(row.title,row.score,row.note,row.votes)
+        PosterCaption(row.title,row.score,row.note,row.votes,
+            Modifier.fillMaxWidth().scoreTap(row).padding(vertical = 4.dp))
     }
 }
 
@@ -216,7 +217,9 @@ internal fun YearBoard(state:Discovery,cache:MutableMap<Int,List<AnnualList>>,pi
                             Text(prize.title,style=MaterialTheme.typography.titleMedium)
                             Text(prize.credit,style=MaterialTheme.typography.bodySmall,maxLines=2,overflow=TextOverflow.Ellipsis)
                         }
-                        if (prize.score.isNotBlank()) Text("★ "+prize.score,color=DoubeanTheme.extendedColors.starInk)
+                        if (prize.score.isNotBlank()) Text("★ "+prize.score,
+                            modifier = prize.item?.let { Modifier.scoreTap(it, prize.score).padding(6.dp) } ?: Modifier,
+                            color=DoubeanTheme.extendedColors.starInk)
                         if (prize.item==null) Icon(Glyph.Search,"在应用内搜索",Modifier.size(18.dp))
                         else Icon(Glyph.ChevronRight,"查看详情",Modifier.size(18.dp))
                     }

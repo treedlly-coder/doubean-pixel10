@@ -38,12 +38,14 @@ async function commitMark(q, before, path, opts, read, check, problem, errorOf) 
         check(reply)
         if (reply.status !== 204) {
             const data = await reply.json()
+            if (Number(data?.code) >= 500) return {error:'unconfirmed'}
             const issue = problem(data)
-            if (issue) return {error:issue}
+            if (issue) return {error:issue==='limited' ? 'unconfirmed' : issue}
         }
     } catch (e) {
         const code = errorOf(e,'unconfirmed')
         if (code === 'denied') return {error:'write-denied'}
+        if (code === 'limited') return {error:'write-limited'}
         if (code !== 'network' && code !== 'unconfirmed') return {error:code}
         return {error:'unconfirmed'}
     }

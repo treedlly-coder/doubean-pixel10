@@ -49,7 +49,7 @@ private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->
         1 -> colors.onTertiaryContainer
         else -> colors.onPrimaryContainer
     }
-    val count=if (item.score.isNotBlank()) ratingCountText(item.votes) else ""
+    val count=ratingCountText(item.votes)
     val scale=LocalDensity.current.fontScale
     val tint=remember(item.image) { mutableStateOf<Color?>(null) }
     val paint by animateColorAsState(lerp(base,tint.value ?: base,.055f),label="书封取色")
@@ -75,15 +75,15 @@ private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->
                             if (author.isNotEmpty()) Text(author,Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,
                                 maxLines=1,overflow=TextOverflow.Ellipsis)
                             if (count.isNotEmpty() && (author.isEmpty() || scale<=1.3f)) {
-                                Text(count,style=MaterialTheme.typography.labelMedium,maxLines=1)
+                                Text(count,modifier=Modifier.scoreTap(item),style=MaterialTheme.typography.labelMedium,maxLines=1)
                             }
                         }
                         if (count.isNotEmpty() && author.isNotEmpty() && scale>1.3f) {
-                            Text(count,style=MaterialTheme.typography.labelMedium,maxLines=1)
+                            Text(count,modifier=Modifier.scoreTap(item),style=MaterialTheme.typography.labelMedium,maxLines=1)
                         }
                     }
                 }
-                if (item.score.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).padding(top=30.dp,end=10.dp)) {
+                if (item.score.isNotBlank()) Box(Modifier.align(Alignment.TopEnd).padding(top=30.dp,end=10.dp).scoreTap(item)) {
                     Rosette(brand.ratingBadge,46.dp) {
                         Text(item.score,color=brand.onRatingBadge,fontWeight=FontWeight.Bold,
                             fontSize=with(LocalDensity.current) { 16.dp.toSp() },maxLines=1)
@@ -97,13 +97,16 @@ private fun BookChoice(item:Title, slot:Int, modifier:Modifier, select:(Title)->
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     Text(item.title,LocalTransition.current(item.page+"#title",Modifier),
                         style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
-                    if (item.score.isNotBlank()) Row(verticalAlignment=Alignment.CenterVertically) {
-                        Icon(Glyph.Star,null,Modifier.size(17.dp),tint=readableInk(brand.ratingStar,paint,3f))
-                        Text(" "+item.score,style=MaterialTheme.typography.labelLarge,maxLines=1)
-                    }
-                    // The small card must keep the title and score legible at 200% text.
-                    if (count.isNotEmpty() && scale<=1.3f) {
-                        Text(count,style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    if (item.score.isNotBlank()) Column(Modifier.scoreTap(item), verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            Icon(Glyph.Star,null,Modifier.size(17.dp),tint=readableInk(brand.ratingStar,paint,3f))
+                            Text(" "+item.score,style=MaterialTheme.typography.labelLarge,maxLines=1)
+                        }
+                        if (count.isNotEmpty() && scale<=1.3f) {
+                            Text(count,style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        }
+                    } else if (count.isNotEmpty()) {
+                        Text(count+"评价",style=MaterialTheme.typography.labelMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -183,10 +186,12 @@ internal fun Featured(rows:List<Title>,state:PagerState,discovery:Discovery,read
                         Text(item.title,LocalTransition.current(item.page+"#title",Modifier),
                             style=if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,
                             maxLines=if (compact) 1 else 2,overflow=TextOverflow.Ellipsis,color=Color.White)
-                        val line=listOfNotNull(item.score.takeIf { it.isNotBlank() }?.let { "★ "+it },item.year.takeIf { it.isNotEmpty() }).joinToString("  ·  ")
-                        if (line.isNotEmpty()) Text(line,color=Color(0xFFFFDF91),style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        if (item.score.isNotBlank() && item.votes>0 && (!compact || LocalDensity.current.fontScale<=1.3f)) {
-                            Text(remember(item.votes) { ratingCountText(item.votes) },color=Color.White,style=MaterialTheme.typography.labelMedium,maxLines=1)
+                        val line=listOfNotNull(item.score.takeIf { it.isNotBlank() }?.let { "★ "+it } ?: "暂无评分".takeIf { item.votes>0 },item.year.takeIf { it.isNotEmpty() }).joinToString("  ·  ")
+                        if (line.isNotEmpty()) Column(Modifier.scoreTap(item), verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                            Text(line,color=Color(0xFFFFDF91),style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
+                            if (item.votes>0 && (!compact || LocalDensity.current.fontScale<=1.3f)) {
+                                Text(remember(item.votes) { ratingCountText(item.votes) },color=Color.White,style=MaterialTheme.typography.labelMedium,maxLines=1)
+                            }
                         }
                     }
                     CompositionLocalProvider(LocalPosterTint provides accent) {

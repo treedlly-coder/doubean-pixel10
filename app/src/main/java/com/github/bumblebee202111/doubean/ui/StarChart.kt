@@ -20,13 +20,18 @@ import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import java.util.Locale
 import java.text.NumberFormat
 
+internal fun unratedLabel(votes: Int) = if (votes > 0)
+    "暂无评分 · ${NumberFormat.getIntegerInstance(Locale.CHINA).format(votes)} 人评价" else "暂无评分"
+
 @Composable
 internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:Animatable<Float,AnimationVector1D>, active:Int, select:(Int)->Unit) {
     val colors=MaterialTheme.colorScheme
     val valid=score.toDoubleOrNull()?.takeIf { it>0 && it<=10 }
+    val comments = Modifier.clickable(onClickLabel="查看热门短评",role=Role.Button) { select(0) }
     if (valid==null || parts.size!=5) {
         Surface(shape=MaterialTheme.shapes.extraLarge,color=colors.surfaceContainerLow) {
-            Box(Modifier.fillMaxWidth().padding(10.dp),contentAlignment=Alignment.Center) { Score(score,votes) }
+            Box(Modifier.fillMaxWidth().then(comments).heightIn(min=48.dp).padding(10.dp),
+                contentAlignment=Alignment.Center) { Score(score,votes) }
         }
         return
     }
@@ -84,14 +89,14 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:A
             }
         }
         if (stacked) Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(left).padding(12.dp),
+            Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(left).then(comments).padding(12.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                 number()
                 Column(Modifier.weight(1f)) { Text("豆瓣评分",style=MaterialTheme.typography.titleSmall); label() }
             }
             bars(Modifier.fillMaxWidth())
         } else Row(Modifier.height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-            Column(Modifier.fillMaxHeight().weight(.36f).clip(RoundedCornerShape(24.dp)).background(left).padding(6.dp),
+            Column(Modifier.fillMaxHeight().weight(.36f).clip(RoundedCornerShape(24.dp)).background(left).then(comments).padding(6.dp),
                 verticalArrangement=Arrangement.spacedBy(18.dp, Alignment.CenterVertically),horizontalAlignment=Alignment.CenterHorizontally) {
                 Text("豆瓣评分",style=MaterialTheme.typography.titleSmall)
                 number()

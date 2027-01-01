@@ -235,13 +235,12 @@ private fun WebSettings.ratingLayout() {
 // Only a preflight navigation may switch entry points. Never replay the rating script.
 @SuppressLint("SetJavaScriptEnabled")
 internal suspend fun accountRequest(
-    context: android.content.Context, site: String, script: String, args: org.json.JSONObject
+    context: android.content.Context, site: String, script: String, args: org.json.JSONObject, gate: MarkGate
 ): org.json.JSONObject = withContext(Dispatchers.Main.immediate) {
     require(site == "movie" || site == "book")
     val host = "$site.douban.com"
     val commit = args.optString("op") == "commit"
     require(commit || args.optString("op") == "read")
-    val allowedWrite = java.util.concurrent.atomic.AtomicBoolean(false)
     val id = args.getString("id")
     require(id.matches(Regex("[0-9]{1,16}")))
     val subjectPath = "/subject/$id"
@@ -279,7 +278,7 @@ internal suspend fun accountRequest(
                     if (!req.isForMainFrame && uri?.host == host && uri.rawPath == path &&
                         (req.method == "GET" || (req.method == "POST" &&
                             uri.rawQuery?.matches(Regex("ck=[A-Za-z0-9_-]{1,128}")) == true &&
-                            allowedWrite.compareAndSet(true,false)))) return null
+                            gate.submitOnce()))) return null
                     return WebResourceResponse("text/plain", "UTF-8", java.io.ByteArrayInputStream(byteArrayOf()))
                 }
                 override fun onReceivedError(v: WebView, req: WebResourceRequest, err: WebResourceError) {
@@ -296,10 +295,10 @@ internal suspend fun accountRequest(
             }
             browser.loadUrl(if (viaMine) "https://$host/mine/" else "https://$host$subjectPath/")
             val page = ready.await() ?: return null
-            allowedWrite.set(commit)
+            if (commit) check(gate.arm())
             return runAccountScript(browser, page, script, args.put("viaMine", viaMine))
         } finally {
-            allowedWrite.set(false)
+            gate.disarm()
             releaseReader(browser)
         }
     }

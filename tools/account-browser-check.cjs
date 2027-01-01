@@ -13,7 +13,8 @@ async function main(){
   const origin='https://'+site+'.douban.com'
   let variant="original"
   let saved=0, stars=0, status='wish', refused=false, stale=false, checkDenied=false, source='missing', wrong=false
-  const out=[]
+  const out=[], methods=[]
+  let offline='', postLimited=false
   await page.route('**/*',async route=>{
    const req=route.request()
    const url = new URL(req.url())
@@ -34,12 +35,18 @@ async function main(){
      <li><span class="rating4-t"></span></li></ul></div></div></div>
      <div class="paginator"><span class="next"><a href="?start=15">下一页</a></span></div>`)
    if (url.pathname==='/j/subject/321/interest') {
+    methods.push(req.method())
+    if (offline==='preflight' || (offline==='after' && methods.length===3)) return route.abort('internetdisconnected')
     if (req.method()==='POST') {
       saved++
       assert.equal(url.search,'?ck=fixture')
       assert.equal(req.headers().origin,origin)
       const form=new URLSearchParams(req.postData())
       out.push(Object.fromEntries(form.entries()))
+      if (offline==='message') return route.fulfill({json:{message:'稍后再试'}})
+      if (offline==='server') return route.fulfill({json:{code:500,error:'服务器异常'}})
+      if (postLimited) return route.fulfill({status:429,body:'limited'})
+      if (offline==='post') return route.abort('internetdisconnected')
       if (refused) return route.fulfill({status:403,body:'denied'})
       if(stale) return route.fulfill({json:{r:0}})
       status=form.get('interest')
@@ -71,7 +78,7 @@ async function main(){
     return await page.evaluate(()=>window.__doubeanReply)
   }
   await page.goto(origin+'/subject/321/')
-  assert.deepEqual(await execute({op:'read'}),{status:'wish',stars:0})
+  assert.deepEqual(await execute({op:'read'}),{markAlias:'reader',status:'wish',stars:0})
   await page.goto(origin+'/people/reader/')
   async function load(status='collect',start=0) {
     const args={op:'list',status,start,stage:'home'}
@@ -86,7 +93,7 @@ async function main(){
   assert.equal(saved,0)
   await page.goto(origin+'/people/reader/')
   assert.equal((await execute({op:'read'})).error,'rating-route')
-  assert.deepEqual(await execute({op:'read',viaMine:true}),{status:'wish',stars:0})
+  assert.deepEqual(await execute({op:'read',viaMine:true}),{markAlias:'reader',status:'wish',stars:0})
   assert.equal((await execute({op:'read',viaMine:true,id:'../123'})).error,'site')
   assert.equal(saved,0)
   if (site==='book') await page.goto(origin+'/mine/')
@@ -111,7 +118,7 @@ async function main(){
   assert.deepEqual(out[0],{interest:'collect',rating:'4',tags:'历史',comment:'保持原样',private:'on'})
   assert.deepEqual(await commit('collect',4),{status:'collect',stars:4})
   assert.equal(saved,1)
-  assert.deepEqual(await execute({op:'read'}),{status:'collect',stars:4})
+  assert.deepEqual(await execute({op:'read'}),{markAlias:'reader',status:'collect',stars:4})
   await page.context().clearCookies()
   source='form'
   assert.deepEqual(await commit('do'),{status:'do',stars:0})
@@ -136,8 +143,50 @@ async function main(){
   assert.equal((await commit('do')).error,'check-denied')
   assert.equal(saved,7)
   checkDenied=false
-  assert.deepEqual(await execute({op:'read'}),{status:'do',stars:0})
+  assert.deepEqual(await execute({op:'read'}),{markAlias:'reader',status:'do',stars:0})
   assert.equal(saved,7)
+  const attempt = {op:'commit',desired:'collect',score:3,from:'do',previous:0,expectedAlias:'reader'}
+  offline='preflight'
+  for (const request of [{op:'read'},attempt]) {
+    methods.length=0
+    assert.equal((await execute(request)).error,'network')
+    assert.deepEqual(methods,['GET'])
+  }
+  offline=''
+  for (const replacement of [
+    '<div class="nav-user-account"><a href="/people/bob/">reader</a></div>',
+    '<div class="comment"><div class="nav-user-account"><a href="/people/reader/">me</a></div></div>',
+    '<div class="nav-user-account"><a href="https://example.org/people/reader/">me</a></div>',
+    '<div class="nav-user-account"><a href="/people/bob/">me</a><a href="/people/reader/">me</a></div>'
+  ]) {
+    await page.setContent('<div id="db-global-nav">'+replacement+'</div>')
+    methods.length=0
+    assert.equal((await execute(attempt)).error,'account-changed')
+    assert.deepEqual(methods,[])
+  }
+  await page.goto(origin+'/subject/321/')
+  methods.length=0
+  postLimited=true
+  assert.equal((await execute(attempt)).error,'write-limited')
+  assert.deepEqual(methods,['GET','POST'])
+  postLimited=false
+  for (offline of ['message','server']) {
+    methods.length=0
+    assert.equal((await execute(attempt)).error,'unconfirmed')
+    assert.deepEqual(methods,['GET','POST'])
+  }
+  for (offline of ['post','after']) {
+    methods.length=0
+    assert.equal((await execute(attempt)).error,'unconfirmed')
+    const pattern = offline==='post'?['GET','POST']:['GET','POST','GET']
+    assert.deepEqual(methods,pattern)
+    // User reopens the panel. Only read, regardless of whether the POST arrived.
+    const reopened=await execute({op:'read'})
+    assert.equal(reopened.status,offline==='post'?'do':'collect')
+    assert.deepEqual(methods,[...pattern,'GET'])
+  }
+  offline=''
+  console.log(site,'account switch, preflight, POST, read-back network failures and read-only recovery passed')
   console.log(site,'wish to rated, status-only, matching records, changed records, missing form protection and two HTTP 403 stages passed')
   await page.goto(origin+'/people/reader/')
   variant='picture'
@@ -173,7 +222,7 @@ async function main(){
   await page.goto(origin+'/mine/')
   await page.setContent('<div class="article"><div class="comment"><a href="/people/unrelated/">another user</a></div></div>')
   assert.equal((await execute({...req,stage:'home'})).error,'profile')
-  assert.equal(saved,7)
+  assert.equal(saved,10)
   let mobileStatus=200, wrongOwner=false, empty=false
   const mobile='https://m.douban.com'
   await page.route(mobile+'/**',async route=>{
@@ -205,6 +254,7 @@ async function main(){
   }
   const summary=await execute({...mobileReq,summary:true})
   assert.equal(summary.profile.name,'读者')
+  assert.equal(summary.verifiedAlias,'reader')
   assert.deepEqual(summary.rows.map(row=>row.status),["collect","do","wish"])
   assert.deepEqual(summary.counts,{collect:2,do:2,wish:2})
   assert.equal(summary.rows[0].updated,'2026-02-02 12:12:12')
@@ -280,6 +330,7 @@ async function main(){
   const alias=await execute(probe)
   assert.equal(alias.owner,'456')
   assert.equal(alias.alias,'reader')
+  assert.equal(alias.verifiedAlias,'reader')
   await page.route(mobile+'/mine/',route=>route.fulfill({contentType:'text/html',body:'<div class="feed"><div class="user-info"><a href="/people/456/">User</a></div></div>'}))
   await page.goto(mobile+'/mine/')
   assert.equal((await execute(probe)).error,'mobile')
@@ -312,7 +363,7 @@ async function main(){
   console.log(site,'profile heading, nested controls and navigation suffix checks passed')
   await page.setContent('<div class="recommendations"><div id="db-usr-profile"><a href="/people/reader/">Other</a></div></div>')
   assert.equal((await execute({...req,stage:'home'})).error,'profile')
-  assert.equal(saved,7)
+  assert.equal(saved,10)
   console.log(site,'separate numeric profile, empty lists, mismatch, split fields, verified headers and limits passed')
   await page.close()
   console.log(site,'Chromium offline integration passed')

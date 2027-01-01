@@ -110,7 +110,8 @@ internal object Companions {
     fun editions(item:Title,html:String):List<Title> {
         val doc=Jsoup.parse(html,"https://book.douban.com/")
         return doc.select("li.subject-item, .subject-list li, tr.item, .article .item").mapNotNull { box ->
-            val link=box.selectFirst("h2 a[href], a.title[href], a[href*=/subject/]") ?: return@mapNotNull null
+            val link=box.selectFirst("h2 a[href], a.title[href]")
+                ?: box.selectFirst("a[href*=/subject/]") ?: return@mapNotNull null
             val id=editionLink.matchEntire(link.absUrl("href"))?.groupValues?.get(1) ?: return@mapNotNull null
             val name=link.text().ifBlank { link.attr("title") }.trim()
             if (id==item.id || name.isBlank()) return@mapNotNull null

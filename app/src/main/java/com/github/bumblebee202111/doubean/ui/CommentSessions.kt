@@ -2,6 +2,7 @@ package com.github.bumblebee202111.doubean.ui
 
 import androidx.compose.runtime.*
 import com.github.bumblebee202111.doubean.data.*
+import kotlinx.coroutines.CancellationException
 
 /** Owned by ShelfModel. Keep only the current work, without retaining a View,
  *  activity, LazyListState or coroutine across configuration changes. */
@@ -16,7 +17,8 @@ internal class CommentSessions {
 }
 
 internal class CommentFilters(
-    subject: Title, cached: Details?, firstPages: PreviewCache<Pair<String,Boolean>,CommentPage>
+    subject: Title, cached: Details?, firstPages: PreviewCache<Pair<String,Boolean>,CommentPage>,
+    directComments: Boolean = false
 ) {
     val page = subject.page
     val section = subject.section
@@ -32,14 +34,27 @@ internal class CommentFilters(
     // A partial result and any denial must stay together, and only on this screen.
     var result by mutableStateOf(cached)
     var finished by mutableStateOf(cached != null)
+    var detailProblem by mutableStateOf<String?>(null)
     var restriction by mutableStateOf<String?>(null)
     var source by mutableStateOf("条目资料")
-    var tab = 0
+    // A score opens an independent short feed. Only after visiting the detail
+    // tab should Back from a star filter land on its chart.
+    private var shortcut = directComments
+    private var metadataRequested = !directComments
+    var tab = if (directComments) 1 else 0
+        set(page) {
+            field = page
+            if (page == 0) shortcut = false
+            if (page == 0 || order == 2) metadataRequested = true
+        }
+    fun needsDetails(page: Int) = metadataRequested || page == 0 || order == 2
+    fun exitsSubject(targetPage: Int) = shortcut || targetPage == 0
+
     var order by mutableIntStateOf(0)
     var stars by mutableIntStateOf(0)
-    var readingShorts by mutableStateOf(false)
+    val readingShorts get() = feeds.any { it.busy }
     var article by mutableStateOf<OpenArticle?>(null)
-    val revealed = mutableStateMapOf<String,Boolean>()
+    private val revealed = mutableStateMapOf<String,String>()
     private val positions = mutableMapOf<Pair<Int,Int>, CommentSpot>()
     private val reading = mutableMapOf<String, ArticleSpot>()
 
@@ -50,9 +65,65 @@ internal class CommentFilters(
         article = OpenArticle(entry, reading.getOrPut(entry.id) { ArticleSpot() })
     }
 
+    fun shown(comment: ShortComment) = comment.spoiler && revealed[comment.id] == comment.body
+
+    fun toggleSpoiler(comment: ShortComment) {
+        if (!comment.spoiler) return
+        if (shown(comment)) revealed.remove(comment.id) else revealed[comment.id] = comment.body
+    }
+
     fun filter(value: Int) {
         if (order == 2) order = 0
         stars = value
+    }
+
+    fun fromChart(star: Int) {
+        if (star == 0) order = 0
+        filter(star)
+    }
+}
+
+internal class ThreadPage {
+    var rows by mutableStateOf(emptyList<ShortComment>())
+    var next by mutableStateOf<Int?>(0)
+    var requested by mutableStateOf(false)
+        private set
+    var problem by mutableStateOf<String?>(null)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var limited by mutableStateOf(false)
+        private set
+    var chronological by mutableStateOf(true)
+
+    fun more() {
+        if (busy || requested || next == null) return
+        problem = null
+        requested = true
+    }
+
+    // First pages run once when selected. Later pages and failed reads must
+    // have a new user request. Never discard previous rows on failure.
+    suspend fun load(latest: Boolean, limit: (String)->Unit, read: suspend (Int)->CommentPage) {
+        val offset = next ?: return
+        if (busy || problem != null || (offset != 0 && !requested)) return
+        busy = true
+        try {
+            val page = read(offset)
+            val merged = (rows + page.rows).distinctBy { it.id }
+            limited = merged.size == rows.size && page.rows.isNotEmpty()
+            next = page.next?.takeIf { it > offset && !limited }
+            rows = merged
+            chronological = !latest || Comments.newestFirst(merged)
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (e: Exception) {
+            problem = e.readMessage()
+            if (e.accessLimited()) limit(e.readMessage())
+        } finally {
+            requested = false
+            busy = false
+        }
     }
 }
 
@@ -97,5 +168,10 @@ internal class ArticleSpot {
         val match = if (blocks.getOrNull(index)?.hashCode() == fingerprint) index
             else blocks.indices.filter { blocks[it].hashCode() == fingerprint }.minByOrNull { kotlin.math.abs(it - index) }
         return if (match == null) 0 to 0 else (match + headers) to offset
+    }
+
+    fun restore(blocks: List<ReviewBlock>, review: Review, notice: Boolean): Pair<Int,Int> {
+        val headers = (if (review.author.isBlank()) 1 else 2) + (if (notice) 1 else 0)
+        return restore(blocks, headers)
     }
 }

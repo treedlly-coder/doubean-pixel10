@@ -124,15 +124,21 @@ internal fun DetailSwitch(pager:PagerState,choose:(Int)->Unit) {
 
 @Composable
 internal fun CompanionSheet(item:Title,info:Details,versions:Boolean,stop:String?,limit:(String)->Unit,
-                            close:()->Unit,pick:(Title)->Unit) {
+                            close:()->Unit,pick:(Title)->Unit,awaitingDetails:Boolean,
+                            cachedDetails:PreviewCache<String,Details>) = key(item.page, versions) {
+    var selected by remember { mutableStateOf<Title?>(null) }
+    val comparisons = remember { PreviewCache<String,Details>(4, 120_000L) }
+    val position = rememberLazyListState()
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var retry by remember { mutableIntStateOf(0) }
     var official by remember { mutableStateOf(false) }
     var matches by remember { mutableStateOf(emptyList<Title>()) }
-    LaunchedEffect(item,versions,retry,stop) {
+    LaunchedEffect(retry,stop,awaitingDetails) {
         if (stop!=null) { loading=false; return@LaunchedEffect }
         loading=true
+        // Wait for the original book's work ID before considering name-based matches.
+        if (awaitingDetails) return@LaunchedEffect
         error=null
         try {
             val result=Companions.load(item,info,versions)
@@ -145,7 +151,13 @@ internal fun CompanionSheet(item:Title,info:Details,versions:Boolean,stop:String
         finally { loading=false }
     }
     ModalBottomSheet(onDismissRequest=close,sheetState=rememberFullSheetState()) {
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max=620.dp),
+        val other = selected
+        if (other != null) {
+            EditionComparison(item,info,other,official,comparisons,cachedDetails,stop,limit,
+                change={ selected=null },open={ close();pick(other) })
+            return@ModalBottomSheet
+        }
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max=620.dp),state=position,
             contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=24.dp),
             verticalArrangement=Arrangement.spacedBy(10.dp)) {
             item {
@@ -158,7 +170,7 @@ internal fun CompanionSheet(item:Title,info:Details,versions:Boolean,stop:String
                         "版本页读取失败，缺少作者信息，无法搜索候选版本"
                     error!=null -> "暂时无法取得列表"
                     official -> "豆瓣同一作品下的其他版本"
-                    versions -> "按书名和作者匹配的候选版本，请核对出版社和译者"
+                    versions -> "按书名和作者匹配，请核对出版社和译者"
                     else -> "按豆瓣返回的署名匹配，可能包含同名作者或导演"
                 },style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -181,11 +193,16 @@ internal fun CompanionSheet(item:Title,info:Details,versions:Boolean,stop:String
                     Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                         Poster(row,Modifier.width(62.dp).aspectRatio(.70f))
                         Column(Modifier.weight(1f)) {
+                            if (versions && !official) Text("可能相关",style=MaterialTheme.typography.labelMedium,
+                                color=MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(row.title,style=MaterialTheme.typography.titleMedium)
-                            Text(row.subtitle,style=MaterialTheme.typography.bodyMedium)
+                            if (row.subtitle.isNotBlank()) Text(row.subtitle,style=MaterialTheme.typography.bodyMedium)
                             if (row.score.isNotBlank()) Text("★ "+row.score,color=DoubeanTheme.extendedColors.starInk)
                         }
-                        Icon(Glyph.ArrowForward,null,Modifier.size(18.dp))
+                        if (versions) FilledTonalButton(onClick={ selected=row },
+                            contentPadding=PaddingValues(horizontal=14.dp,vertical=8.dp)) {
+                            Text("对照")
+                        } else Icon(Glyph.ArrowForward,null,Modifier.size(18.dp))
                     }
                 }
             }

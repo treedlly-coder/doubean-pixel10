@@ -67,14 +67,15 @@ internal fun DetailsScreen(
     firstPages: PreviewCache<Pair<String,Boolean>,CommentPage>, visible: Boolean,
     active: Boolean, verified: () -> Unit, saved: (com.github.bumblebee202111.doubean.feature.login.PersonalRating) -> Unit,
     related: (Title) -> Unit,
-    open: (Page) -> Unit, back: () -> Unit, cover: @Composable (Title, Modifier) -> Unit, overview:Overview, reading:CommentSessions, seek:suspend (Float?)->Unit
+    open: (Page) -> Unit, back: () -> Unit, cover: @Composable (Title, Modifier) -> Unit, overview:Overview,
+    reading:CommentSessions, directComments: Boolean = false, seek:suspend (Float?)->Unit
 ) {
     val lifecycle = (LocalActivity.current as LifecycleOwner).lifecycle
     val phase by lifecycle.currentStateFlow.collectAsState()
     val foreground = visible && phase == Lifecycle.State.RESUMED
     var zoom by remember(subject) { mutableStateOf(false) }
     val filters = remember(subject) {
-        reading.existing(subject) ?: CommentFilters(subject, details[subject.page], firstPages)
+        reading.existing(subject) ?: CommentFilters(subject, details[subject.page], firstPages, directComments)
     }
     // An outgoing shared-element transition can still compose its old screen.
     SideEffect { if (visible) reading.retain(filters) }
@@ -82,8 +83,14 @@ internal fun DetailsScreen(
     var result by filters::result
     var finished by filters::finished
     var supplementQueued by remember(subject) { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<String?>(null) }
+    var problem by filters::detailProblem
     var retry by remember { mutableIntStateOf(0) }
+    fun retryDetails() {
+        if (filters.restriction != null || (!finished && problem == null)) return
+        problem = null
+        finished = false
+        retry++
+    }
     val list = rememberLazyListState()
     val view = LocalView.current
     val scale = remember { Animatable(1f) }
@@ -103,9 +110,11 @@ internal fun DetailsScreen(
         source = part
         restriction = reason
     }
-    val commentsWaiting = !finished && problem==null && (!supplementQueued || filters.order==2)
+    val detailsNeeded = filters.needsDetails(pager.settledPage)
+    val commentsWaiting = detailsNeeded && !finished && problem==null && (!supplementQueued || filters.order==2)
     val comments = rememberCommentList(subject, firstPages, restriction, { stop("短评",it) },
-        foreground && review==null && pager.settledPage == 1, result, filters, commentsWaiting, filters::open) {
+        foreground && review==null && pager.settledPage == 1, result, filters, commentsWaiting,
+        problem, ::retryDetails, filters::open) {
         open(Page("豆瓣短评", subject.page + "comments/"))
     }
     val canExit by rememberUpdatedState(visible && !zoom && person==null && sheet==null)
@@ -114,7 +123,7 @@ internal fun DetailsScreen(
         when {
             review != null -> review = null
             // Start immediately so a second back sees the destination even before the midpoint.
-            pager.targetPage == 1 -> {
+            !filters.exitsSubject(pager.targetPage) -> {
                 scope.launch(start = CoroutineStart.UNDISPATCHED) { pager.animateScrollToPage(0) }
             }
             else -> back()
@@ -122,7 +131,7 @@ internal fun DetailsScreen(
     }
     PredictiveBackHandler(enabled = canExit) { events ->
         val reading = review
-        val leaving = reading == null && pager.targetPage == 0
+        val leaving = reading == null && filters.exitsSubject(pager.targetPage)
         try {
             events.collect { event ->
                 if (leaving) seek(event.progress)
@@ -131,7 +140,7 @@ internal fun DetailsScreen(
                     readingBack.snapTo(event.progress.coerceIn(0f, 1f))
                 } else scale.snapTo(1f - event.progress * .055f)
             }
-            if (!canExit || reading != review || leaving != (review == null && pager.targetPage == 0)) {
+            if (!canExit || reading != review || leaving != (review == null && filters.exitsSubject(pager.targetPage))) {
                 if (leaving) seek(null)
             } else exit()
         } catch (cancel: CancellationException) {
@@ -148,13 +157,12 @@ internal fun DetailsScreen(
             }
         }
     }
-    LaunchedEffect(subject, retry, foreground, restriction) {
-        if (!foreground || finished) return@LaunchedEffect
+    LaunchedEffect(subject, retry, foreground, restriction, detailsNeeded) {
+        if (!foreground || !detailsNeeded || finished || problem != null) return@LaunchedEffect
         if (restriction != null) {
             problem="$source · $restriction"
             return@LaunchedEffect
         }
-        problem = null
         try {
             val detail = DetailsSource.load(subject, staged = staged, beforeSupplement = { primary ->
                 val incomplete = primary.description.isBlank() || primary.facts.isEmpty() ||
@@ -217,7 +225,8 @@ internal fun DetailsScreen(
         publicScore.toDoubleOrNull()?.takeIf { it > 0 && it <= 10 }?.let { "★ %.1f".format(java.util.Locale.ROOT,it) }
     }
     if (visible) person?.let { PersonSheet(it,paused,{stop("人物资料",it)},{person=null}) { row -> person=null;related(row) } }
-    if (sheet!=null && current!=null && visible) CompanionSheet(subject,current,sheet==true,paused,{stop("关联资料",it)},{sheet=null},related)
+    if (sheet!=null && current!=null && visible) CompanionSheet(subject,current,sheet==true,paused,
+        {stop("关联资料",it)},{sheet=null},related, awaitingDetails = !finished && problem == null, cachedDetails = details)
     fun tab(index:Int) {
         if (index!=pager.targetPage) {
             view.feedback(Feedback.Selection)
@@ -322,7 +331,7 @@ internal fun DetailsScreen(
                         scaleY = scaleX
                         alpha = 1f - progress * .2f
                     }) {
-                        Column {
+                        Column(horizontalAlignment=Alignment.CenterHorizontally) {
                             Article(subject,article,foreground,restriction,toolsVisible,{toolsVisible=it},{stop("长评正文",it)}) {
                                 open(Page("豆瓣长评","https://"+subject.section.site+".douban.com/review/"+article.id+"/"))
                             }
@@ -358,7 +367,7 @@ internal fun DetailsScreen(
                                     Column(Modifier.windowInsetsPadding(sides).padding(horizontal=16.dp)) {
                                         RatingSummary(publicScore,
                                             result?.votes?.takeIf { it>0 } ?: subject.votes,result?.distribution.orEmpty(),chartGrowth,filters.stars) { star ->
-                                            filters.filter(star)
+                                            filters.fromChart(star)
                                             tab(1)
                                         }
                                         if (current?.limit?.part == DetailPart.RATING) {
@@ -375,20 +384,13 @@ internal fun DetailsScreen(
                             }
                             val data = result
                             if (data != null && data.retryAfter > 0L && paused==null) panel(key="retryDetails") {
-                                var ready by remember(data.retryAfter) { mutableStateOf(false) }
-                                LaunchedEffect(data.retryAfter) {
-                                    kotlinx.coroutines.delay((data.retryAfter-android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0))
-                                    ready = true
-                                }
-                                TextButton(enabled=ready && (finished || problem!=null),onClick={ finished=false; retry++ }) {
-                                    Text(if (ready) "重新加载缺失资料" else "部分资料暂不可用，请稍后重试")
-                                }
+                                SupplementRetry(data.retryAfter,finished || problem!=null,::retryDetails)
                             }
                             if (data == null) panel(key="loading") {
                                 if (problem != null) {
                                     Text(problem.orEmpty())
                                     Row {
-                                        if (restriction == null) TextButton(onClick = { retry++ }) { Text("重试") }
+                                        if (restriction == null) TextButton(onClick = ::retryDetails) { Text("重试") }
                                         TextButton(onClick = { open(Page(subject.title, subject.page)) }) { Text("打开原页") }
                                     }
                                 } else ReadingPlaceholder()

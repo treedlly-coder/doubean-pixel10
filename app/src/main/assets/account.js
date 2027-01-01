@@ -117,7 +117,7 @@ async function mobileShelf(q) {
     }
     try {
         const numeric=/^[0-9]{1,20}$/.test(name)
-        let id=name
+        let id=name, verifiedAlias
         const profile = {name:'',avatar:''}
         function fill(user) {
             const values = displayFields(user)
@@ -128,6 +128,7 @@ async function mobileShelf(q) {
         // loaded document. No mapping survives a redirect, tab or account change.
         if (q.boundAlias===name && /^[0-9]{1,20}$/.test(q.boundId) && !numeric && !q.profileOnly) {
             id=q.boundId
+            verifiedAlias=name
         } else if (q.profileOnly || !numeric) {
             let user
             try { user=await read(root+encodeURIComponent(name)) }
@@ -138,12 +139,15 @@ async function mobileShelf(q) {
                 if (numeric ? String(user.id)!==name : String(user.uid)!==name) return {error:'destination'}
                 id=String(user.id)
                 if (!/^[0-9]{1,20}$/.test(id)) return {error:'mobile'}
+                // Only the validated profile can bind a mobile id to a desktop uid.
+                if (typeof user.uid==='string' && /^[a-zA-Z0-9_.-]{1,127}$/.test(user.uid) &&
+                    user.uid!=='.' && user.uid!=='..') verifiedAlias=user.uid
                 fill(user)
             }
         }
         if (q.profileOnly) {
             fill(headerFields(name))
-            return {owner:id,alias:name,profile,rows:[],next:0}
+            return {owner:id,alias:name,verifiedAlias,profile,rows:[],next:0}
         }
         const summary = q.summary===true && q.start===0 && q.status==='collect'
         async function pageFor(state, offset, count) {
@@ -184,7 +188,7 @@ async function mobileShelf(q) {
             }
             first.next=0
         }
-        return {...first,counts,profile,owner:id}
+        return {...first,counts,profile,owner:id,verifiedAlias}
     } catch { return {error:q.summary?'summary':'mobile'} }
 }
 
@@ -281,6 +285,21 @@ function shelfPage(q, origin) {
     return {rows, next: Number.isSafeInteger(offset) && offset > q.start ? offset : 0}
 }
 
+// Account-menu links only. A public profile path, nickname or arbitrary profile
+// in a comment cannot bind a pending choice to an owner.
+function markAlias(nav) {
+    const aliases = new Set()
+    for (const a of nav?.querySelectorAll?.('.nav-user-account a[href*="/people/"]') || []) {
+        if (a.closest(foreignArea)) continue
+        let u
+        try { u = new URL(a.getAttribute('href'),location.href) } catch { continue }
+        if (u.username || u.password || ![location.origin,'https://www.douban.com'].includes(u.origin)) continue
+        const alias = u.pathname.match(/^[/]people[/]([A-Za-z0-9_.-]{1,127})[/]?$/)?.[1]
+        if (alias && alias!=='.' && alias!=='..') aliases.add(alias)
+    }
+    return aliases.size===1 ? [...aliases][0] : undefined
+}
+
 // Runs only on an approved first-party document. Return structured rows or a rating, never form HTML.
 async function accountRequest(q) {
     const origin = 'https://' + q.site + '.douban.com'
@@ -308,6 +327,8 @@ async function accountRequest(q) {
         document.querySelector('form[action*="/passport/login"]')) return {error:'login'}
     if (q.viaMine === true && !profile && !nav?.querySelector('.nav-user-account,a[href*="/accounts/logout"],a[href*="/passport/logout"]'))
         return {error:'login'}
+    const alias = markAlias(nav)
+    if (q.expectedAlias && alias !== q.expectedAlias) return {error:'account-changed'}
     const path = '/j' + subject + '/interest'
     const headers = {'X-Requested-With':'XMLHttpRequest', Accept:'application/json, text/javascript, */*; q=0.01'}
     const opts = {mode:'same-origin',credentials:'same-origin',cache:'no-store',redirect:'manual',headers}
@@ -327,9 +348,12 @@ async function accountRequest(q) {
     const known = ['login','site','limited','denied','refused','layout','network']
     const errorOf = (e, fallback) => known.includes(e?.message) ? e.message : fallback
     async function read() {
-        const response = await fetch(path,opts)
+        let response, data
+        try { response = await fetch(path,opts) } catch { fail('network') }
         check(response)
-        const data = await response.json()
+        try { data = await response.json() } catch (e) {
+            fail(e?.name === 'SyntaxError' ? 'layout' : 'network')
+        }
         const issue = problem(data)
         if (issue) fail(issue)
         if (!data?.html) fail('layout')
@@ -352,6 +376,6 @@ async function accountRequest(q) {
     try {
         const before = await read()
         if (q.op === 'commit') return await commitMark(q,before,path,opts,read,check,problem,errorOf)
-        return {stars:before.stars,status:before.status}
+        return {stars:before.stars,status:before.status, ...(alias ? {markAlias:alias} : {})}
     } catch (e) { return {error:errorOf(e,'layout')} }
 }

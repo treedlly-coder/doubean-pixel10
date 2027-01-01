@@ -15,6 +15,9 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.github.bumblebee202111.doubean.data.Title
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -70,7 +73,8 @@ internal fun Score(value: String, count: Int) {
     val palette = DoubeanTheme.extendedColors
     val score = value.toDoubleOrNull()?.takeIf { it > 0 && it <= 10 }
     if (score == null) {
-        Text("暂无评分", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(remember(count) { unratedLabel(count) }, style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -111,15 +115,27 @@ internal fun RatingStar(star: Int, stars: Int, description: String, onClick: () 
     }
 }
 
+// Scope secondary tap targets to discovery, leaving search and personal cards unchanged.
+internal val LocalScoreTap = staticCompositionLocalOf<((Title) -> Unit)?> { null }
+
+@Composable
+internal fun Modifier.scoreTap(row: Title, score: String = row.score): Modifier {
+    val open = LocalScoreTap.current ?: return this
+    if (score.isBlank()) return this
+    return semantics { contentDescription = "${row.title}，$score 分，热门短评" }
+        .clickable(role = Role.Button, onClickLabel = "查看热门短评") { open(row) }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PosterCaption(title: String, score: String, note: String, votes: Int = 0) {
+internal fun PosterCaption(title: String, score: String, note: String, votes: Int = 0,
+                           ratingModifier: Modifier = Modifier) {
     Text(title, Modifier.padding(top = 6.dp), maxLines = 2, style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold, overflow = TextOverflow.Ellipsis)
     if (score.isNotBlank()) {
         // At large font sizes or in narrow windows, move the count below the
         // rating as a unit rather than truncating the number or shrinking text.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(modifier = ratingModifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Glyph.Star, null, Modifier.size(16.dp), tint = DoubeanTheme.extendedColors.ratingStar)
                 Text(" $score", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
@@ -128,6 +144,9 @@ internal fun PosterCaption(title: String, score: String, note: String, votes: In
                 modifier = Modifier.align(Alignment.CenterVertically),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
+    } else if (votes > 0) {
+        Text("暂无评分 · ${ratingCountText(votes)}", color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall)
     } else if (note.isNotBlank()) Text(note, maxLines = 1, overflow = TextOverflow.Ellipsis,
         color = if ('★' in note) DoubeanTheme.extendedColors.starInk else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 }

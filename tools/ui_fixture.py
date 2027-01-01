@@ -54,7 +54,8 @@ patch(base/'data/Catalog.kt', 'object Catalog {', '''object Catalog {
 patch(base/'data/Catalog.kt','suspend fun landing(section: Section) = withContext(Dispatchers.IO) {',
       '''suspend fun landing(section: Section) = samples(section)
     private suspend fun original(section: Section) = withContext(Dispatchers.IO) {''')
-patch(base/'data/Details.kt', '        val type = item.section.name.lowercase()', '''        if (item.id.isNotBlank()) return Details("8.6", "海上的风浪逐渐平息，人们终于看见了家乡的灯火。".repeat(8),
+patch(base/'data/Details.kt', '        val type = item.section.name.lowercase()', '''        android.util.Log.i("FixtureDetail", "page id="+item.id)
+        if (item.id.isNotBlank()) return Details("8.6", "海上的风浪逐渐平息，人们终于看见了家乡的灯火。".repeat(8),
             if (item.section==Section.BOOK) listOf("作者  李明","出版社  测试出版社","ISBN  9780000000002","页数  224","出版时间  2022") else listOf("类型  冒险","导演  张林","地区  中国","集数  12"),
             listOf(Review("123","测试长评","作者")), votes = 625042,
             contents="第一章",authorIntro="介绍",
@@ -133,6 +134,10 @@ patch(base/'data/Hints.kt','        val host=if (book) "book" else "movie"\n    
 patch(base/'data/Companions.kt','        val work=details.work','''        if (item.id=="2") android.util.Log.i("FixtureBlocked","editions")
         if (item.id.isNotBlank()) return@withContext false to listOf(item.copy(id="44",title="候选测试版本"))
         val work=details.work''')
+
+patch(base/'data/BookEditions.kt','        val raw = read(selected.page, "https://book.douban.com/")','''        android.util.Log.i("FixtureEditions","read="+selected.id)
+        check(selected.id=="44")
+        val raw = "<div id='info'>作者: 李明<br>译者: 模拟译者<br>出版社: 对照出版社<br>装帧: 平装<br>出版年: 2025</div>"''')
 
 patch(base/'data/Details.kt','internal object DetailsSource {','''internal object DetailsSource {
     private val attempts=java.util.concurrent.atomic.AtomicInteger()''')

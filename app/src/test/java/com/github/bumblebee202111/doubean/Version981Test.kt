@@ -103,7 +103,7 @@ class Version981Test {
         assertEquals(42L,cache.page(ListKey(Section.BOOK)).success)
         assertNull(cache.page(ListKey(Section.BOOK,1)).success)
         assertNull(cache.page(ListKey(Section.TV)).success)
-        assertTrue(sameShelf(rows,rows.map { it.copy(votes=900) }))
+        assertFalse(sameShelf(rows,rows.map { it.copy(votes=900) }))
         assertFalse(sameShelf(rows,rows.map { it.copy(score="8.0") }))
         assertFalse(sameShelf(rows,rows.reversed()))
     }

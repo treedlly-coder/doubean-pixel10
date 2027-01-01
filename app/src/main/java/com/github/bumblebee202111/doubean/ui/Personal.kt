@@ -245,7 +245,7 @@ internal fun rememberRatingPanel(
         loading = true
         try {
             val fresh = AccountData.read(context,subject)
-            if (!overview.acceptMarkRead(session,subject,unresolved)) return@LaunchedEffect
+            if (!overview.acceptMarkRead(session,subject,unresolved,fresh.alias)) return@LaunchedEffect
             current = fresh
             if (unresolved != null) {
                 // Only a fresh, successful read resolves an interrupted intent.
@@ -269,7 +269,7 @@ internal fun rememberRatingPanel(
         } catch (cancel: CancellationException) { throw cancel }
           catch (e: SessionProblem) {
               if (session != overview.markSession || overview.pending[subject.page] !== unresolved) return@LaunchedEffect
-              if (e.code == "login") overview.pending.clear()
+              if (e.code == "login") overview.lostIdentity()
               error = e
               current = null
           }
@@ -299,15 +299,16 @@ internal fun rememberRatingPanel(
             confirmButton = {
                 val dialogView = LocalView.current
                 if (!saving) Button(onClick = {
-                    if (!saving && confirm && overview.beginMark(session,subject,pending)) {
+                    if (!saving && confirm && overview.beginMark(session,subject,pending,existing.alias)) {
                         saving = true
                         writing(true)
                         confirm = false
                         error = null
                         feedback = null
                         scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                            val gate = MarkGate()
                             try {
-                                val fresh = AccountData.commit(context,subject,existing,pending)
+                                val fresh = AccountData.commit(context,subject,existing,pending,gate)
                                 if (!overview.finishMark(session,subject,pending)) return@launch
                                 current = fresh
                                 saved(fresh)
@@ -315,8 +316,10 @@ internal fun rememberRatingPanel(
                                 feedback = "已同步到豆瓣"
                                 verified()
                                 dialogView.feedback(Feedback.Confirm)
-                            } catch (cancel: CancellationException) { throw cancel }
-                              catch (e: SessionProblem) {
+                            } catch (cancel: CancellationException) {
+                                overview.finishMark(session,subject,pending,gate.problem("cancelled"))
+                                throw cancel
+                            } catch (e: SessionProblem) {
                                   if (!overview.finishMark(session,subject,pending,e)) return@launch
                                   draft = null
                                   current = null
@@ -354,7 +357,7 @@ internal fun rememberRatingPanel(
                         saving -> "正在保存…"
                         loading -> "正在核对…"
                         unresolved != null -> "待核对"
-                        error != null && pending != null -> "待核对 · ${pending.describe(book)}"
+                        error != null && pending != null -> "未发送 · ${pending.describe(book)}"
                         pending != null -> "待确认 · ${pending.describe(book)}"
                         existing != null -> label(book,existing.status) + if (existing.stars > 0) " · ${existing.stars} 星" else ""
                         error != null -> "未能核对"
@@ -410,6 +413,7 @@ internal fun rememberRatingPanel(
                 error?.let { problem ->
                     Text(when (problem.code) {
                         "denied" -> "豆瓣拒绝读取标记（HTTP 403）。请先查看豆瓣原页，勿重复保存。"
+                        "network" -> if (unresolved == null) "网络连接中断，未提交。请检查网络后重新核对。" else problem.hint
                         "site" -> "请在豆瓣条目页完成安全验证后再核对。"
                         else -> problem.hint
                     }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)

@@ -1,7 +1,7 @@
 name: Android 17 image recovery and screen checks
 on:
   push:
-    branches: ["pixel10/0.99.8"]
+    branches: ["pixel10/0.99.9"]
     paths: ["tools/ui_fixture.py", ".github/workflows/pixel-screen.yml", "tools/pixel_screen.py", "app/src/main/java/**/ui/ShelfFeeds.kt", "app/src/main/java/**/data/DailyPicks.kt", "app/src/main/java/**/ui/Shelf.kt"]
   workflow_dispatch:
 permissions:

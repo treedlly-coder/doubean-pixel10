@@ -46,6 +46,18 @@ internal class ShelfModel : androidx.lifecycle.ViewModel() {
     val boards = mutableStateMapOf<Int,List<AnnualList>>()
     val parents = mutableStateListOf<Title>()
     var selected by mutableStateOf<Title?>(null)
+    // Keep the entry intent across rotation. A normal open always starts on details.
+    var commentsEntry by mutableStateOf<String?>(null)
+        private set
+
+    fun openRoot(row: Title, viaScore: Boolean = false) {
+        if (selected != null) return
+        commentsEntry = if (viaScore) row.page else null
+        selected = row
+    }
+
+    fun leaveShortcut() { commentsEntry = null }
+
     var session: SearchSession? = null
     // Briefly hold public metadata across rotation while a reader is on short comments.
     val staged = PreviewCache<Pair<Section,String>,Details>(2,60_000L)
@@ -263,6 +275,8 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                             { overview.saved(item,it); recordState.clear() },
                             { next ->
                                 if (selected == item && item.page != next.page) {
+                                    // Returning from a related edition restores the detail page, not a new shortcut.
+                                    model.leaveShortcut()
                                     if (parents.size >= 12) parents.removeAt(0)
                                     parents.add(item)
                                     selected = next
@@ -271,7 +285,8 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                 // Ignore a delayed callback from an outgoing detail or a covered page.
                                 if (page == null && selected == item)
                                     selected = if (parents.isEmpty()) null else parents.removeAt(parents.lastIndex)
-                            }, cover = cover, overview = overview, reading = model.reading, seek = { progress ->
+                            }, cover = cover, overview = overview, reading = model.reading,
+                                directComments = model.commentsEntry == item.page, seek = { progress ->
                                 if (progress == null) {
                                     scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
                                         if (selected == item) seek.animateTo(item)
@@ -291,14 +306,18 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                             if (tab == 1 && currentShelf != null) {
                                 val recordKey = currentShelf to status
                                 val personal = overview.personal.getOrPut(recordKey) { PersonalState() }
+                                fun currentReader() = page == null && selected == null && tab == 1 &&
+                                    recordKey == (library to status) && overview.personal[recordKey] === personal
                                 PersonalShelf(personal,cover,currentShelf, status, { status = it }, { library = null }, open,
-                                    { selected = it }, page == null && selected == null, identityCheck = {
+                                    { model.openRoot(it) }, page == null && selected == null, identityCheck = verify@{
+                                        if (!currentReader()) return@verify
                                         recordState.clear()
                                         sessionVerified = false
                                         profileIssue = null
                                         overview.clear()
                                         overview.personal[recordKey] = personal
-                                    }) { result, issue ->
+                                    }) checked@{ result, issue ->
+                                    if (!currentReader()) return@checked
                                     result?.let {
                                         beforeIdentity(it.owner)
                                         overview.accept(currentShelf, it)
@@ -320,7 +339,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                     Box(Modifier.fillMaxSize().padding(20.dp)) { ReadingPlaceholder() }
                                 } else AccountPanel(account, sessionVerified, recordState, verifyRecords, open,
                                     { type, code -> status = code; library = type }, overview,
-                                    { selected = it }, cover, dynamic, palette,
+                                    { model.openRoot(it) }, cover, dynamic, palette,
                                     profileIssue, { justProfile ->
                                         if (!justProfile) {
                                             overview.clear()
@@ -359,7 +378,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                 val pick: (Title) -> Unit = { row ->
                                     if (searching) history.value.store(terms)
                                     focus.clearFocus()
-                                    selected = row
+                                    model.openRoot(row)
                                 }
                                 if (searching) {
                                     if (session == null) HistoryList(history.value) {
@@ -384,15 +403,23 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                             }
                                         }
                                         if (discovery.mode!=Mode.HOME) DiscoveryBar(discovery,channels,lane,changeLane)
-                                        when (discovery.mode) {
-                                            Mode.HOME -> Browse(ListKey(type,lane), grids[index], model.feeds, open, pick, cover, overview,
-                                                if (lane == 0) slides[index] else null,discovery,changeLane,page==null && selected==null && !sections.isScrollInProgress && sections.settledPage==index)
-                                            Mode.EXPLORE -> ExploreGrid(discovery,overview,pick,cover)
-                                            Mode.YEAR -> YearBoard(discovery,model.boards,pick) { title ->
-                                                searchFilter=index+1
-                                                searching=true
-                                                focusOnEntry=false
-                                                terms=title
+                                        val openComments: (Title) -> Unit = { row ->
+                                            if (page == null && tab == 0 && !searching && sections.currentPage == index) {
+                                                focus.clearFocus()
+                                                model.openRoot(row, viaScore = true)
+                                            }
+                                        }
+                                        CompositionLocalProvider(LocalScoreTap provides openComments) {
+                                            when (discovery.mode) {
+                                                Mode.HOME -> Browse(ListKey(type,lane), grids[index], model.feeds, open, pick, cover, overview,
+                                                    if (lane == 0) slides[index] else null,discovery,changeLane,page==null && selected==null && !sections.isScrollInProgress && sections.settledPage==index)
+                                                Mode.EXPLORE -> ExploreGrid(discovery,overview,pick,cover)
+                                                Mode.YEAR -> YearBoard(discovery,model.boards,pick) { title ->
+                                                    searchFilter=index+1
+                                                    searching=true
+                                                    focusOnEntry=false
+                                                    terms=title
+                                                }
                                             }
                                         }
                                     }
@@ -460,13 +487,14 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
         }
         page?.let { showing ->
             Surface(Modifier.fillMaxSize()) {
-                AccountPage(showing, { state ->
+                AccountPage(showing, onState@{ state ->
+                    if (page !== showing) return@onState
                     updateAccount(state)
                     if (showing.verify && state == AccountState.ACTIVE && tab == 1 && library == null) {
                         checkType = Section.BOOK
                         verifyRecords = true
                     }
-                }, { page = null })
+                }, { if (page === showing) page = null })
             }
         }
     }

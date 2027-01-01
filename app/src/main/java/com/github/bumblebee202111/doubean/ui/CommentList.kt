@@ -13,43 +13,31 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import com.github.bumblebee202111.doubean.data.*
-import kotlinx.coroutines.CancellationException
-
-internal class ThreadPage {
-    var rows by mutableStateOf(emptyList<ShortComment>())
-    var next by mutableStateOf<Int?>(0)
-    var request by mutableIntStateOf(0)
-    var problem by mutableStateOf<String?>(null)
-    var busy by mutableStateOf(false)
-    var limited by mutableStateOf(false)
-    var chronological by mutableStateOf(true)
-    fun more() {
-        if (!busy && next!=null) { problem=null; request++ }
-    }
-}
 
 @Composable
 internal fun rememberCommentList(
     subject: Title, firstPages: PreviewCache<Pair<String,Boolean>,CommentPage>,
     restricted: String?, limit: (String)->Unit, selected: Boolean, details: Details?,
-    filters:CommentFilters, detailsLoading:Boolean,
+    filters:CommentFilters, detailsLoading:Boolean, detailProblem:String?, retryDetails:()->Unit,
     onReview: (Review) -> Unit, original: () -> Unit
 ): @Composable () -> Unit {
     val view = androidx.compose.ui.platform.LocalView.current
     val feeds = filters.feeds
-    val revealed = filters.revealed
     var pending by remember(subject) { mutableStateOf<Review?>(null) }
     pending?.let { entry ->
         AlertDialog(onDismissRequest={pending=null},title={Text("这篇长评可能含剧透")},
@@ -60,34 +48,14 @@ internal fun rememberCommentList(
     val order=filters.order
     val feed=feeds[if (order==1) 1 else 0]
     val blocked = details?.limit?.blocksShort == true
-    LaunchedEffect(subject,selected,order,feed.request,blocked,restricted,detailsLoading) {
-        if (!selected || order==2 || feed.problem!=null || blocked || restricted!=null || detailsLoading) return@LaunchedEffect
-        if (feed.next!=0 && feed.request==0) return@LaunchedEffect
-        val offset=feed.next ?: return@LaunchedEffect
-        feed.busy=true
-        filters.readingShorts=true
-        try {
-            val key = subject.page to (order==1)
+    LaunchedEffect(subject,selected,order,feed.requested,blocked,restricted,detailsLoading) {
+        if (!selected || order==2 || blocked || restricted!=null || detailsLoading) return@LaunchedEffect
+        feed.load(order==1, limit) { offset ->
             val page = Comments.load(subject,offset,order==1)
             if (offset==0 && page.rows.isNotEmpty() && page.rows.size<=20) {
-                firstPages[key] = page
+                firstPages[subject.page to (order==1)] = page
             }
-            val merged=(feed.rows+page.rows).distinctBy { it.id }
-            feed.limited=merged.size==feed.rows.size && page.rows.isNotEmpty()
-            feed.next=page.next?.takeIf { it>offset && !feed.limited }
-            feed.rows=merged
-            feed.chronological=order!=1 || Comments.newestFirst(merged)
-            feed.request=0
-        } catch (cancel:CancellationException) {
-            // Do not let an old next-page request fire on a later tab or rotation.
-            if (offset > 0) feed.request = 0
-            throw cancel
-        } catch (e:Exception) {
-            feed.problem=e.readMessage()
-            if (e.accessLimited()) limit(e.readMessage())
-        } finally {
-            feed.busy=false
-            filters.readingShorts=false
+            page
         }
     }
     return {
@@ -154,7 +122,7 @@ internal fun rememberCommentList(
                 }
             }
         }
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment=Alignment.TopCenter) {
             // In landscape or with large fonts let all controls scroll out with the list.
             val inline = maxHeight < 360.dp || LocalDensity.current.fontScale > 1.35f
             val position = remember(spot, inline) {
@@ -196,7 +164,7 @@ internal fun rememberCommentList(
                     }
                 }
             }
-            Column(Modifier.fillMaxSize().padding(horizontal=16.dp)) {
+            Column(Modifier.widthIn(max=640.dp).fillMaxSize().padding(horizontal=16.dp)) {
                 if (!inline) AnimatedVisibility(
                     visible = !hidden || !position.canScrollBackward,
                     enter = expandVertically(), exit = shrinkVertically()
@@ -209,6 +177,13 @@ internal fun rememberCommentList(
                         if (reviews.isEmpty()) item {
                             if (stop!=null) Text(stop,color=colors.onSurfaceVariant)
                             else if (detailsLoading) ReadingPlaceholder()
+                            else if (detailProblem!=null) {
+                                Text(detailProblem,color=colors.onSurfaceVariant)
+                                TextButton(onClick=retryDetails) { Text("重试") }
+                            } else if (details!=null && details.retryAfter>0L) {
+                                Text("长评暂时无法加载",color=colors.onSurfaceVariant)
+                                SupplementRetry(details.retryAfter,true,retryDetails)
+                            }
                             else Text("暂未获取到公开长评",style=MaterialTheme.typography.bodyMedium)
                         }
                         if (stop!=null && reviews.isNotEmpty()) item { Text(stop,color=colors.onSurfaceVariant) }
@@ -224,9 +199,10 @@ internal fun rememberCommentList(
                         }
                     } else {
                         items(filtered,key={ "short-"+it.id },contentType={"comment"}) { c ->
-                            CommentCard(c,revealed[c.id]==true) {
+                            val shown = filters.shown(c)
+                            CommentCard(c,shown) {
                                 view.feedback(Feedback.Light)
-                                if (revealed.remove(c.id)==null) revealed[c.id]=true
+                                filters.toggleSpoiler(c)
                             }
                         }
                         // The loading/empty state must not anchor the viewport to the footer
@@ -246,6 +222,8 @@ internal fun rememberCommentList(
                                     TextButton(onClick=original) { Text("查看原页") }
                                 }
                                 feed.problem!=null -> {
+                                    if (source.isNotEmpty()) Text("下一页加载失败，已保留 ${source.size} 条短评",
+                                        style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
                                     Text(feed.problem.orEmpty(),color=colors.onSurfaceVariant)
                                     Row {
                                         TextButton(onClick={feed.more()}) { Text("重试") }
@@ -292,6 +270,18 @@ internal fun rememberCommentList(
 }
 
 @Composable
+internal fun SupplementRetry(retryAfter: Long, enabled: Boolean, retry: ()->Unit) {
+    var ready by remember(retryAfter) { mutableStateOf(false) }
+    LaunchedEffect(retryAfter) {
+        kotlinx.coroutines.delay((retryAfter-android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0))
+        ready = true
+    }
+    TextButton(enabled=ready && enabled,onClick=retry) {
+        Text(if (ready) "重新加载缺失资料" else "部分资料暂不可用，请稍后重试")
+    }
+}
+
+@Composable
 internal fun ReadingPlaceholder() {
     val ink=MaterialTheme.colorScheme.surfaceContainerHighest
     Column(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -315,16 +305,20 @@ private fun CommentCard(c:ShortComment,shown:Boolean,toggle:()->Unit) {
                     fontWeight=androidx.compose.ui.text.font.FontWeight.SemiBold,color=colors.onSurface)
                 if (c.date.isNotBlank()) Text(c.date,style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
             }
-            if (c.stars in 1..5) Text("★".repeat(c.stars)+"☆".repeat(5-c.stars),
+            if (c.stars in 1..5) Text(
+                if (LocalDensity.current.fontScale>1.35f) "★ ${c.stars}" else "★".repeat(c.stars)+"☆".repeat(5-c.stars),
+                modifier=Modifier.clearAndSetSemantics { contentDescription="${c.stars} 星" },
                 style=MaterialTheme.typography.labelLarge,color=DoubeanTheme.extendedColors.starInk)
         }
         if (c.spoiler && !shown) {
             FilledTonalButton(onClick=toggle) { Text("可能含剧透，点击查看") }
         } else {
             val paragraphs = remember(c.body) { c.body.split("\n\n") }
-            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                for (paragraph in paragraphs) Text(paragraph,style=MaterialTheme.typography.bodyLarge,
-                    lineHeight=27.sp,color=colors.onSurface)
+            SelectionContainer {
+                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    for (paragraph in paragraphs) Text(paragraph,style=MaterialTheme.typography.bodyLarge,
+                        lineHeight=27.sp,color=colors.onSurface)
+                }
             }
         }
         if (c.votes > 0 || c.spoiler && shown) Row(verticalAlignment=Alignment.CenterVertically) {

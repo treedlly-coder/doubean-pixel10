@@ -4,10 +4,13 @@ import android.content.Context
 import com.github.bumblebee202111.doubean.data.*
 import org.json.JSONObject
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.*
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-internal data class PersonalRating(val stars: Int, val status: String)
+private fun String.validAlias() = takeIf { it != "." && it != ".." && it.matches(Regex("[a-zA-Z0-9_.-]{1,127}")) }
+
+internal data class PersonalRating(val stars: Int, val status: String, val alias: String? = null)
 data class MarkDraft(val status: String, val stars: Int = 0) {
     init {
         require(status in setOf("wish","do","collect"))
@@ -27,19 +30,45 @@ data class MarkDraft(val status: String, val stars: Int = 0) {
     }
 }
 internal data class Record(val title: Title, val stars: Int, val time: String = "", val status: String = "")
-internal data class AccountProfile(val owner: String, val name: String = "", val avatar: String? = null) {
+internal data class AccountProfile(val owner: String, val name: String = "", val avatar: String? = null,
+    val verifiedAlias: String? = null) {
+    val markAlias get() = if (owner.startsWith("uid:")) displayId.validAlias() else verifiedAlias?.validAlias()
     val displayId get() = owner.removePrefix("uid:")
     fun withFallback(other: AccountProfile?): AccountProfile {
         if (owner.isBlank() || owner != other?.owner) return this
-        return copy(name = name.ifBlank { other.name }, avatar = avatar ?: other.avatar)
+        return copy(name = name.ifBlank { other.name }, avatar = avatar ?: other.avatar,
+            verifiedAlias = verifiedAlias ?: other.verifiedAlias)
     }
 }
 internal data class RecordPage(val rows: List<Record>, val next: Int,
     val counts: Map<String,Int> = emptyMap(), val owner: String = "",
-    val name: String = "", val avatar: String? = null)
-internal class SessionProblem(val code: String) : IOException(code) {
+    val name: String = "", val avatar: String? = null, val verifiedAlias: String? = null)
+// The WebView request interceptor is the last point before a POST can leave the
+// app. A timeout during navigation or preflight is not an uncertain write.
+internal class MarkGate {
+    private enum class Stage { IDLE, ARMED, SENT, CLOSED }
+    private val stage = AtomicReference(Stage.IDLE)
+    fun arm() = stage.compareAndSet(Stage.IDLE, Stage.ARMED)
+    fun submitOnce() = stage.compareAndSet(Stage.ARMED, Stage.SENT)
+    fun disarm() { stage.compareAndSet(Stage.ARMED, Stage.CLOSED) }
+    fun problem(code: String): SessionProblem {
+        if (stage.get() != Stage.SENT) return SessionProblem(code, needsCheck = false)
+        return when (code) {
+            "login", "write-denied", "write-limited", "refused" -> SessionProblem(code, needsCheck = false)
+            "timeout" -> SessionProblem("write-timeout")
+            "network" -> SessionProblem("unconfirmed")
+            else -> SessionProblem(code, needsCheck = true)
+        }
+    }
+}
+internal class SessionProblem(val code: String,
+    val needsCheck: Boolean = code in setOf("check-denied","unconfirmed","write-timeout","unchanged")
+) : IOException(code) {
     val hint get() = when (code) {
         "login" -> "豆瓣要求登录，请在应用内登录后重试。"
+        "account-changed" -> "豆瓣账号发生变化或暂时无法确认，未发送。请重新核对。"
+        "network" -> "网络连接中断，请检查网络后再试。"
+        "write-limited" -> "豆瓣限制了此次保存（HTTP 429），请稍后再试。"
         "changed" -> "豆瓣记录已变化，请刷新后再评分。"
         "site" -> "请在下方完成豆瓣安全验证，完成后会继续读取记录。"
         "resume" -> "已返回豆瓣，请点「继续读取」回到刚才的列表。"
@@ -78,20 +107,20 @@ internal object AccountData {
     }
     fun canAppend(previous:String, current:String) = previous.isNotBlank() && previous == current
 
-    private suspend fun call(context: Context, section: Section, args: JSONObject): JSONObject {
+    private suspend fun call(context: Context, section: Section, args: JSONObject, gate: MarkGate = MarkGate()): JSONObject {
         val writing = args.optString("op") == "commit"
-        val js = withContext(Dispatchers.IO) {
-            fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
-            asset("account.js") + if (writing) "\n" + asset("mark.js") else ""
-        }
         val response = try {
+            val js = withContext(Dispatchers.IO) {
+                fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
+                asset("account.js") + if (writing) "\n" + asset("mark.js") else ""
+            }
             withTimeoutOrNull(if (writing) 30000L else 20000L) {
-                accountRequest(context, section.site, js, args.put("site", section.site))
-            } ?: throw SessionProblem(if (writing) "write-timeout" else "timeout")
+                accountRequest(context, section.site, js, args.put("site", section.site), gate)
+            } ?: throw SessionProblem("timeout")
         } catch (e: CancellationException) { throw e }
-          catch (e: SessionProblem) { throw e }
-          catch (_: Exception) { throw SessionProblem(if (writing) "unconfirmed" else "network") }
-        if (response.has("error")) throw SessionProblem(response.optString("error"))
+          catch (e: SessionProblem) { throw gate.problem(e.code) }
+          catch (_: Exception) { throw gate.problem("network") }
+        if (response.has("error")) throw gate.problem(response.optString("error"))
         return response
     }
 
@@ -106,7 +135,8 @@ internal object AccountData {
         val owner = desktopOwner ?: json.field("owner").takeIf { it.matches(Regex("[0-9]{1,20}")) } ?: return null
         val data = json.optJSONObject("profile")
         val name = data?.field("name").orEmpty().filterNot { it.isISOControl() }.trim().take(60)
-        return AccountProfile(owner, name, trustedImage(data?.field("avatar").orEmpty()))
+        return AccountProfile(owner, name, trustedImage(data?.field("avatar").orEmpty()),
+            json.field("verifiedAlias").validAlias())
     }
 
     internal fun rows(json: JSONObject, section: Section, start: Int): RecordPage {
@@ -135,19 +165,20 @@ internal object AccountData {
             }
         }
         return RecordPage(items, json.optInt("next",0).takeIf { it > start && items.isNotEmpty() } ?: 0,
-            counts, profile?.owner.orEmpty(), profile?.name.orEmpty(), profile?.avatar)
+            counts, profile?.owner.orEmpty(), profile?.name.orEmpty(), profile?.avatar, profile?.verifiedAlias)
     }
 
     suspend fun read(context: Context, item: Title) = decode(call(context, item.section,
         JSONObject().put("op","read").put("id",item.id)))
 
-    suspend fun commit(context: Context, item: Title, before: PersonalRating, next: MarkDraft): PersonalRating {
+    suspend fun commit(context: Context, item: Title, before: PersonalRating, next: MarkDraft,
+                       gate: MarkGate = MarkGate()): PersonalRating {
         val response = call(context, item.section, JSONObject().put("op","commit").put("id",item.id)
-            .put("from",before.status).put("previous",before.stars)
-            .put("desired",next.status).put("score",next.stars))
-        val fresh = decode(response)
+            .put("from",before.status).put("previous",before.stars).put("expectedAlias",before.alias)
+            .put("desired",next.status).put("score",next.stars), gate)
+        val fresh = try { decode(response) } catch (_: SessionProblem) { throw SessionProblem("unconfirmed") }
         if (!next.matches(fresh)) throw SessionProblem("unconfirmed")
-        return fresh
+        return fresh.copy(alias = before.alias)
     }
 
     internal fun decode(json: JSONObject, expected: Int? = null): PersonalRating {
@@ -155,6 +186,6 @@ internal object AccountData {
         val status = json.optString("status","?")
         if (expected != null && (value != expected || status != "collect")) throw SessionProblem("unconfirmed")
         if (value !in 0..5 || status !in setOf("","wish","do","collect")) throw SessionProblem("layout")
-        return PersonalRating(value,status)
+        return PersonalRating(value,status,json.field("markAlias").validAlias())
     }
 }

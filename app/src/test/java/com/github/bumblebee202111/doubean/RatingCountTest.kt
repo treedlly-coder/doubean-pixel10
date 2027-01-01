@@ -18,7 +18,8 @@ class RatingCountTest {
     @Test fun refreshComparesDisplayedCountsOnly() {
         fun card(n: Int, score: String = "8.6") =
             listOf(Title("7", "书", null, "", Section.BOOK, score = score, votes = n))
-        assertTrue(sameShelf(card(0, ""), card(90, "")))
+        assertFalse(sameShelf(card(0, ""), card(90, "")))
+        assertTrue(sameShelf(card(625_042, ""), card(625_241, "")))
         assertFalse(sameShelf(card(0), card(90)))
         assertFalse(sameShelf(card(128), card(129)))
         assertTrue(sameShelf(card(625_042), card(625_241)))

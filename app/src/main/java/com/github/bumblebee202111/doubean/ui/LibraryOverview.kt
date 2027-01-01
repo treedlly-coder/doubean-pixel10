@@ -71,38 +71,59 @@ internal class Overview {
     // One in-memory intent per canonical page. A pending mark can only drive a
     // subsequent read. Never replay a write on navigation, rotation or retry.
     val pending = mutableStateMapOf<String,MarkDraft>()
+    // A menu alias is only evidence for its exact pending attempt. Never infer
+    // it from a display name, a numeric mobile id, or a different page.
+    private val pendingAliases = mutableMapOf<String,String>()
     var markSession by mutableLongStateOf(0L)
         private set
 
-    fun beginMark(session: Long, title: Title, draft: MarkDraft): Boolean {
+    fun beginMark(session: Long, title: Title, draft: MarkDraft, alias: String? = null): Boolean {
         if (markSession != session || pending.containsKey(title.page)) return false
+        if (alias != null) pendingAliases[title.page] = alias
         pending[title.page] = draft
         return true
+    }
+
+    private fun dropPending(page: String) {
+        pendingAliases.remove(page)
+        pending.remove(page)
+    }
+
+    fun lostIdentity() {
+        if (pending.isNotEmpty() || marks.isNotEmpty() || profile != null) clear()
     }
 
     fun finishMark(session: Long, title: Title, draft: MarkDraft, failure: SessionProblem? = null): Boolean {
         if (markSession != session || pending[title.page] !== draft) return false
         // A refused POST differs from a refused read-back. The latter, a
         // missing acknowledgement or a delayed update needs reconciliation.
-        when (failure?.code) {
-            "check-denied", "unconfirmed", "write-timeout", "unchanged", "limited", "site",
-            "redirect", "parse", "layout" -> Unit
-            "login" -> pending.clear()
-            else -> pending.remove(title.page)
+        when {
+            failure?.code == "login" || failure?.code == "account-changed" -> lostIdentity()
+            failure?.needsCheck != true -> dropPending(title.page)
         }
         return true
     }
 
     // Compare by identity so even another equal draft cannot be consumed by an old read.
-    fun acceptMarkRead(session: Long, title: Title, expected: MarkDraft?): Boolean {
+    fun acceptMarkRead(session: Long, title: Title, expected: MarkDraft?, alias: String? = null): Boolean {
         if (markSession != session || pending[title.page] !== expected) return false
-        if (expected != null) pending.remove(title.page)
+        val bound = pendingAliases[title.page]
+        val known = profile?.markAlias
+        if ((bound != null && bound != alias) || (known != null && alias != null && known != alias)) {
+            clear()
+            return false
+        }
+        if (expected != null) dropPending(title.page)
         return true
     }
 
-    private fun resetMarks() {
+    private fun resetMarks(provenAlias: String? = null) {
+        // Invalidate callbacks even when preserving read-only reconciliation.
         markSession++
-        pending.clear()
+        marks.clear()
+        for (page in pending.keys.toList()) {
+            if (provenAlias == null || pendingAliases[page] != provenAlias) dropPending(page)
+        }
     }
 
     private fun invalidate(title:Title) {
@@ -114,7 +135,7 @@ internal class Overview {
     fun observed(title:Title, fresh:PersonalRating) {
         val old = marks[title.page]
         if (fresh.status in states) marks[title.page] = fresh else marks.remove(title.page)
-        if (old != null && old != fresh) invalidate(title)
+        if (old != null && (old.status != fresh.status || old.stars != fresh.stars)) invalidate(title)
     }
     fun saved(title: Title, fresh: PersonalRating) {
         marks[title.page] = fresh
@@ -122,31 +143,42 @@ internal class Overview {
     }
     var requested by mutableStateOf(false)
 
-    fun clear() {
+    fun clear() = clearIdentity(null)
+
+    private fun clearIdentity(provenAlias: String?) {
         owner = null
         profile = null
         retryAvatar()
         shelves.clear()
-        marks.clear()
         personal.clear()
-        resetMarks()
+        resetMarks(provenAlias)
         requested = false
     }
 
     // Fresh profile responses override individual fields. Stale list data
     // may fill gaps only if the complete owner key is identical.
     fun identify(next: AccountProfile, direct: Boolean = true) {
-        if (next.owner.isBlank() || (owner != null && owner != next.owner)) clear()
-        else if (owner == null) resetMarks()
+        if (next.owner.isBlank()) {
+            clear()
+            return
+        }
+        val previous = owner
+        if (previous != null && previous != next.owner) {
+            // One verified mobile UID may also be used by the desktop shelf.
+            // Never carry lists or live callbacks across identity namespaces.
+            val bridged = next.markAlias?.takeIf {
+                previous.startsWith("uid:") != next.owner.startsWith("uid:") && it == profile?.markAlias
+            }
+            clearIdentity(bridged)
+        } else if (previous == null) resetMarks(next.markAlias)
         owner = next.owner
-        if (next.owner.isBlank()) return
         val merged = if (direct) next.withFallback(profile) else profile?.withFallback(next) ?: next
         if (merged.avatar != profile?.avatar) retryAvatar()
         profile = merged
     }
 
     fun accept(section: Section, page: RecordPage) {
-        identify(AccountProfile(page.owner,page.name,page.avatar), direct=false)
+        identify(AccountProfile(page.owner,page.name,page.avatar,page.verifiedAlias), direct=false)
         page.rows.filter { it.status in states }.forEach { record ->
             marks[record.title.page] = PersonalRating(record.stars, record.status)
         }

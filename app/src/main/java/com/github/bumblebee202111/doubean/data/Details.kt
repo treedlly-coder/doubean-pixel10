@@ -205,8 +205,19 @@ internal object DetailsSource {
                 row.optJSONArray("trailers")?.optJSONObject(0)?.field("cover_url")?.let(::stillUrl))
     }
 
-    fun parse(html: String, item: Title): Details {
-        val doc = Jsoup.parse(html, item.page)
+    fun parse(html: String, item: Title): Details = parseDocument(Jsoup.parse(html, item.page), item)
+
+    fun parseDocument(doc: org.jsoup.nodes.Document, item: Title): Details {
+        if (item.section == Section.BOOK) {
+            // A redirect to a different edition must not lend its ISBN or score to this one.
+            for (entry in doc.select("link[rel=canonical][href], meta[property=og:url][content]")) {
+                val key = if (entry.tagName() == "link") "href" else "content"
+                if (entry.attr(key).isBlank()) continue
+                val page = entry.absUrl(key).substringBefore('?').substringBefore('#').trimEnd('/')
+                    .replaceFirst("http://", "https://")
+                if (page != item.page.trimEnd('/')) throw IOException("Different edition")
+            }
+        }
         val info = doc.selectFirst("#info")
         val facts = info?.let { block ->
             block.select("br").forEach { it.before("|||") }
