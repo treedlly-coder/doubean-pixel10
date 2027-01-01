@@ -170,11 +170,13 @@ async function main(){
   assert.equal((await execute(attempt)).error,'write-limited')
   assert.deepEqual(methods,['GET','POST'])
   postLimited=false
+  assert.equal(saved,8)
   for (offline of ['message','server']) {
     methods.length=0
     assert.equal((await execute(attempt)).error,'unconfirmed')
     assert.deepEqual(methods,['GET','POST'])
   }
+  assert.equal(saved,10)
   for (offline of ['post','after']) {
     methods.length=0
     assert.equal((await execute(attempt)).error,'unconfirmed')
@@ -185,6 +187,8 @@ async function main(){
     assert.equal(reopened.status,offline==='post'?'do':'collect')
     assert.deepEqual(methods,[...pattern,'GET'])
   }
+  assert.equal(saved,12)
+  const afterFaults=saved
   offline=''
   console.log(site,'account switch, preflight, POST, read-back network failures and read-only recovery passed')
   console.log(site,'wish to rated, status-only, matching records, changed records, missing form protection and two HTTP 403 stages passed')
@@ -222,7 +226,7 @@ async function main(){
   await page.goto(origin+'/mine/')
   await page.setContent('<div class="article"><div class="comment"><a href="/people/unrelated/">another user</a></div></div>')
   assert.equal((await execute({...req,stage:'home'})).error,'profile')
-  assert.equal(saved,10)
+  assert.equal(saved,afterFaults)
   let mobileStatus=200, wrongOwner=false, empty=false
   const mobile='https://m.douban.com'
   await page.route(mobile+'/**',async route=>{
@@ -363,7 +367,7 @@ async function main(){
   console.log(site,'profile heading, nested controls and navigation suffix checks passed')
   await page.setContent('<div class="recommendations"><div id="db-usr-profile"><a href="/people/reader/">Other</a></div></div>')
   assert.equal((await execute({...req,stage:'home'})).error,'profile')
-  assert.equal(saved,10)
+  assert.equal(saved,afterFaults)
   console.log(site,'separate numeric profile, empty lists, mismatch, split fields, verified headers and limits passed')
   await page.close()
   console.log(site,'Chromium offline integration passed')
