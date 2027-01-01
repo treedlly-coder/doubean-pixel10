@@ -65,7 +65,10 @@ class BookEditions999Test {
             val error = runCatching {
                 BookEditions.load(book, selected) { _, _ -> count++; throw denial }
             }.exceptionOrNull()
-            assertSame(denial, error)
+            // Debug coroutine stack recovery may copy an exception across Dispatchers.IO.
+            assertEquals(denial.javaClass, error?.javaClass)
+            assertEquals(denial.message, error?.message)
+            assertEquals((denial as? CatalogHttp)?.status, (error as? CatalogHttp)?.status)
             assertEquals(1, count)
         }
         val verification = runCatching {
