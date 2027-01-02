@@ -2,7 +2,7 @@ name: Android 17 repeated full-screen poster return
 on:
   push:
     branches: ["pixel10/1.0.0"]
-    paths: [".github/workflows/poster-back.yml", "tools/poster_back.py", "app/src/main/java/**/ui/PosterViewer.kt"]
+    paths: ["app/src/main/java/**/ui/Shelf*.kt", "app/src/main/java/**/data/Catalog.kt", ".github/workflows/poster-back.yml", "tools/poster_back.py", "app/src/main/java/**/ui/PosterViewer.kt"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,7 +35,7 @@ jobs:
           "$ANDROID_HOME/platform-tools/adb" version
           if [[ ! -w /dev/kvm ]]; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
           DOUBEAN_UI_FIXTURE=1 python3 tools/profile_095.py prepare
-      - name: Check fifteen independent poster returns without internet permission
+      - name: Check thirty independent poster returns without internet permission
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
