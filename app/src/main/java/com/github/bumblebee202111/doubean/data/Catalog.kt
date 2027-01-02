@@ -128,6 +128,7 @@ object Catalog {
         } else titles
     }
 
+    private val idFormat = Regex("[0-9]{1,16}")
     private fun validId(id: String) = idFormat.matches(id)
     private fun image(url: String?): String? {
         val raw = url?.trim()?.takeIf { it.isNotBlank() } ?: return null

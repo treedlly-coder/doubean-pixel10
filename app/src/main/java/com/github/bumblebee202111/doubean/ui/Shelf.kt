@@ -572,17 +572,23 @@ private fun Browse(
         }
     }
     val size = stream?.cards?.size ?: first.size
-    val currentCount by rememberUpdatedState(size)
+    val firstCount = remember(feed,lane) {
+        derivedStateOf {
+            if (key.lane != 0) lane.arrange(feed.titles).size
+            else feed.titles.count { row -> feed.featured.none { it.id == row.id } }
+        }
+    }
     // Only near-tail transitions restart the read. Scrolling must never cancel an in-flight page.
     LaunchedEffect(key,visible,grid,refresh) {
         if (!visible) return@LaunchedEffect
         snapshotFlow {
-            val count = feed.stream?.cards?.size ?: currentCount
+            val count = feed.stream?.cards?.size ?: firstCount.value
             val last = grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
             when {
                 feed.loading || feed.supplementing || feed.paging || refresh != handled -> null
                 request != consumed -> Pair(request, true)
-                feed.tail == Tail.READY && feed.error == null && nearTail(last,headers,count) ->
+                feed.tail == Tail.READY && (feed.error == null || feed.resumePaging) &&
+                    grid.layoutInfo.totalItemsCount == headers + count + 1 && nearTail(last,headers,count) ->
                     Pair(feed.offset,false)
                 else -> null
             }
@@ -683,12 +689,24 @@ private fun Browse(
                     when {
                         paging -> LinearProgressIndicator(Modifier.fillMaxWidth())
                         feed.loading -> Unit
-                        feed.tail == Tail.END -> Text("已看完本栏目",style=MaterialTheme.typography.bodyMedium,color=muted)
+                        feed.tail == Tail.END -> {
+                            Text("已看完本栏目",style=MaterialTheme.typography.bodyMedium,color=muted)
+                            // Explicit navigation only. Don't silently merge another source into this list.
+                            val nextLane = when (lane.shelf) {
+                                "book_latest", "movie_soon" -> 1
+                                "tv_japanese", "tv_korean" -> 0
+                                else -> null
+                            }
+                            if (nextLane != null) TextButton(onClick={ changeLane(nextLane) },enabled=visible) {
+                                Text("转到" + section.channels[nextLane].title)
+                            }
+                        }
                         feed.tail == Tail.STALLED -> Text("来源未返回新内容，已暂停加载",color=muted)
                         feed.tail == Tail.RESTORE -> TextButton(onClick=::reload,enabled=visible) {
                             Text("刷新首批内容后继续")
                         }
-                        feed.pageError || feed.tail == Tail.FILTERED || feed.error != null -> {
+                        feed.pageError || feed.tail == Tail.FILTERED || feed.tail == Tail.MANUAL ||
+                            (feed.error != null && !feed.resumePaging) -> {
                             feed.pageMessage?.let { Text(it,color=muted,style=MaterialTheme.typography.bodySmall) }
                             TextButton(onClick={ if (request == consumed) request++ },
                                 enabled=visible && !feed.supplementing && request==consumed) {
@@ -704,6 +722,7 @@ private fun Browse(
                     }
                 }
             }
+        }
         }
     }
 }

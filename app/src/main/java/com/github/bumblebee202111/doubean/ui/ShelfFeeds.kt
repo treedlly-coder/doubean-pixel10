@@ -28,6 +28,8 @@ internal class ShelfFeed {
     var pageMessage by mutableStateOf<String?>(null)
     var stream by mutableStateOf<ShelfStream?>(null)
     var updatePending by mutableStateOf(false)
+    var resumePaging by mutableStateOf(false)
+        private set
     private var generation = 0L
     var pageError: Boolean
         get() = tail == Tail.RETRY || tail == Tail.LIMITED
@@ -44,6 +46,7 @@ internal class ShelfFeed {
         ++generation
         stream = null
         updatePending = false
+        resumePaging = false
         titles = rows
         offset = cursor.next
         success = time
@@ -58,7 +61,7 @@ internal class ShelfFeed {
     suspend fun loadMore(lane: Channel, manual: Boolean,
                          read: suspend (Int, (ShelfCursor) -> Unit) -> List<Title>) {
         if (loading || supplementing || paging || titles.isEmpty() || offset <= 0) return
-        if (tail != Tail.READY && !(manual && tail in setOf(Tail.RETRY,Tail.LIMITED,Tail.FILTERED))) return
+        if (tail != Tail.READY && !(manual && tail in setOf(Tail.RETRY,Tail.LIMITED,Tail.FILTERED,Tail.MANUAL))) return
         paging = true
         val batch = generation
         val hidden = featured.mapTo(hashSetOf()) { it.id }
@@ -80,7 +83,7 @@ internal class ShelfFeed {
                     base to base.append(rows,lane,hidden)
                 }
                 if (batch != generation) return
-                if (rows.isNotEmpty() && merged.seen.size == base.seen.size) {
+                if (rows.isNotEmpty() && rows.all { it.id in base.seen }) {
                     tail = Tail.STALLED
                     return
                 }
@@ -88,7 +91,16 @@ internal class ShelfFeed {
                 offset = cursor.next
                 pageMessage = null
                 tail = cursor.tail()
-                if (tail != Tail.READY || merged.cards !== base.cards) return
+                if (manual && error != null) resumePaging = true
+                if (tail != Tail.READY) return
+                if (merged.cards !== base.cards) {
+                    // Re-sorting can place a whole batch above the reader, leaving the
+                    // viewport at the bottom. Don't drain a source without another gesture.
+                    if (base.cards.lastOrNull()?.id == merged.cards.lastOrNull()?.id ||
+                        (merged.cards.size - base.cards.size in 1..6 && !merged.trimmed))
+                        tail = Tail.MANUAL
+                    return
+                }
                 // All rows were filtered. Never scan arbitrarily many pages from one gesture.
             }
             tail = Tail.FILTERED
@@ -114,6 +126,7 @@ internal class ShelfFeed {
         }
         if (rows.isEmpty()) {
             failed = System.currentTimeMillis()
+            resumePaging = false
             error = reason
         }
         return rows
@@ -194,18 +207,20 @@ internal class ShelfFeeds {
         val lane = section.channels[key.lane]
         val day = LocalDate.now().toEpochDay()
         feed.loading = true
+        var legacyCursor = false
         try {
             if (main && !feed.restored) {
                 val disk = ShelfCache.read(context,section)
                 feed.daily = ShelfCache.daily(context,section)
                 feed.restored = true
                 if (disk != null) {
+                    legacyCursor = disk.cursor.next == 0
                     feed.replace(disk.rows,disk.time,disk.cursor)
                     feed.featured = pickDaily(section,day,disk.rows,emptyList(),feed.daily).cards
                 }
             }
-            val due = needsShelfRead(System.currentTimeMillis(),feed.success,feed.failed,manual)
-            if (!manual && feed.titles.isNotEmpty() && deep()) {
+            val due = legacyCursor || needsShelfRead(System.currentTimeMillis(),feed.success,feed.failed,manual)
+            if (!manual && !legacyCursor && feed.titles.isNotEmpty() && deep()) {
                 if (due || (main && feed.daily?.day != day)) feed.updatePending = true
                 return
             }
@@ -217,7 +232,10 @@ internal class ShelfFeeds {
                 }
                 if (rows.isNotEmpty()) {
                     if (!manual && feed.titles.isNotEmpty() && deep()) {
-                        feed.updatePending = true
+                        if (legacyCursor && sameShelf(feed.titles,rows)) {
+                            feed.replace(rows,System.currentTimeMillis(),next)
+                            if (main) ShelfCache.put(context,section,rows,next)
+                        } else feed.updatePending = true
                         return
                     }
                     val unchanged = sameShelf(feed.titles,rows)

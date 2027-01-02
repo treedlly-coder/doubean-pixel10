@@ -59,10 +59,18 @@ internal class ShelfStream(
 ) {
     // Sorting and compression take place off the main thread. Default-order pages only append.
     fun append(rows: List<Title>, lane: Channel, hidden: Set<String> = emptySet()): ShelfStream {
+        if (rows.isEmpty()) return this
         val ids = seen.toMutableSet()
         val fresh = rows.filter { ids.add(it.id) && it.id !in hidden }
         val additions = lane.arrange(fresh)
-        if (additions.isEmpty()) return ShelfStream(cards,ids,blocks,trimmed)
+        // Always retain visible keys. Limit older IDs even if every row was filtered out.
+        fun recent(kept: List<ShelfSlot>): Set<String> {
+            if (ids.size <= 6144) return ids
+            val compact = ids.drop(ids.size - 3072).toCollection(linkedSetOf())
+            kept.forEach { compact.add(it.id) }
+            return compact
+        }
+        if (additions.isEmpty()) return ShelfStream(cards,recent(cards),blocks,trimmed)
         val batch = ShelfBlock.of(additions)
         val slots = additions.mapIndexed { i, row ->
             val rank = when(lane.sort) {
@@ -85,7 +93,7 @@ internal class ShelfStream(
             (cards.filter { it.block in keep } + slots)
         } else cards + slots
         val ordered = if (lane.sort == SortOrder.DEFAULT) merged else merged.sortedByDescending { it.rank }
-        return ShelfStream(ordered,ids,active,trimmed || shortened)
+        return ShelfStream(ordered,recent(ordered),active,trimmed || shortened)
     }
 
     suspend fun keepNear(start: Int, stop: Int) {
@@ -101,7 +109,7 @@ internal class ShelfStream(
     }
 }
 
-internal enum class Tail { READY, END, RETRY, LIMITED, STALLED, FILTERED, RESTORE }
+internal enum class Tail { READY, END, RETRY, LIMITED, STALLED, FILTERED, MANUAL, RESTORE }
 
 internal fun ShelfCursor.tail() = when {
     stalled -> Tail.STALLED

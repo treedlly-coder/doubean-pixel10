@@ -136,4 +136,41 @@ class Shelf100Test {
         assertTrue(nearTail(1,1,3))
         assertFalse(nearTail(-1,1,0))
     }
+
+    @Test fun resumeAfterRefreshErrorAndPauseWhenSortedAhead() = runBlocking {
+        val feed=feed()
+        val high=book.channels.first { it.sort == SortOrder.HIGH }
+        feed.readFirstPage { throw SocketTimeoutException() }
+        feed.loadMore(high,true) { at, advance ->
+            advance(ShelfCursor(at+12))
+            (37..48).map { row(it,"9.2") }
+        }
+        assertEquals(Tail.MANUAL,feed.tail)
+        assertTrue(feed.resumePaging)
+        assertEquals("36",feed.stream!!.cards.last().id)
+        feed.loadMore(high,true) { at, advance ->
+            advance(ShelfCursor(at+12))
+            (49..60).map { row(it,"8.0") }
+        }
+        assertEquals(Tail.READY,feed.tail)
+        assertEquals("60",feed.stream!!.cards.last().id)
+        feed.replace(listOf(row(1)),1L,1)
+        assertFalse(feed.resumePaging)
+    }
+
+    @Test fun boundedHistoryAcrossFilteredAndNormalBatches() {
+        var run=ShelfStream()
+        repeat(200) { batch ->
+            run=run.append((1..36).map { row(batch*36+it) },lane)
+        }
+        assertTrue(run.trimmed)
+        assertTrue(run.blocks.size <= 160)
+        assertTrue(run.seen.size <= 6144)
+        assertTrue(run.cards.all { it.id in run.seen })
+        assertEquals("7200",run.cards.last().id)
+        val high=book.channels.first { it.sort==SortOrder.HIGH }
+        val empty=ShelfStream().append((1..6500).map { row(it,"4.2") },high)
+        assertTrue(empty.cards.isEmpty())
+        assertTrue(empty.seen.size <= 6144)
+    }
 }
