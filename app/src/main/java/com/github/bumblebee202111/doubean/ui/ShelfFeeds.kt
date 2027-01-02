@@ -36,14 +36,22 @@ internal class ShelfFeed {
         set(value) { tail = if (value) Tail.RETRY else Tail.READY }
     var offset by mutableIntStateOf(0)
     var restored = false
+    var repairCursor = false
+        private set
     var success: Long? = null
     var failed: Long? = null
     var daily: DailyPicks? = null
 
     fun replace(rows: List<Title>, time: Long, next: Int) = replace(rows,time,ShelfCursor(next))
 
+    fun restore(snapshot: ShelfSnapshot) {
+        replace(snapshot.rows,snapshot.time,snapshot.cursor)
+        repairCursor = snapshot.cursor.next == 0
+    }
+
     fun replace(rows: List<Title>, time: Long, cursor: ShelfCursor) {
         ++generation
+        repairCursor = false
         stream = null
         updatePending = false
         resumePaging = false
@@ -116,7 +124,7 @@ internal class ShelfFeed {
         }
     }
 
-    suspend fun readFirstPage(read: suspend () -> List<Title>): List<Title> {
+    suspend fun readFirstPage(cursor: (() -> ShelfCursor)? = null, read: suspend () -> List<Title>): List<Title> {
         var reason = "当前栏目暂无内容"
         val rows = try { read() }
         catch (cancel: CancellationException) { throw cancel }
@@ -124,10 +132,16 @@ internal class ShelfFeed {
             reason = e.readMessage()
             emptyList()
         }
-        if (rows.isEmpty()) {
+        // A cancellation must not consume the one automatic repair of a pre-1.0 cache.
+        currentCoroutineContext().ensureActive()
+        repairCursor = false
+        // The HTML backup is useful on an empty shelf, but cannot replace a working cursor.
+        val fallback = rows.isNotEmpty() && offset > 0 && cursor?.invoke()?.next == 0
+        if (rows.isEmpty() || fallback) {
             failed = System.currentTimeMillis()
             resumePaging = false
-            error = reason
+            error = if (fallback) "暂时无法更新，已保留原列表和翻页位置" else reason
+            return emptyList()
         }
         return rows
     }
@@ -139,6 +153,12 @@ internal class ShelfFeed {
 
     suspend fun refreshDaily(section: Section, day: Long, manual: Boolean,
                              save: suspend (DailyPicks) -> Unit, read: suspend (Channel) -> List<Title>) {
+        // The grid already excludes the current hero IDs. Change both together, never
+        // replace only the cards after midnight or after a failed primary refresh.
+        if (stream != null) {
+            if (daily?.day != day) updatePending = true
+            return
+        }
         // Protect both the initial pass and a manual repair from the first
         // suspended save onwards. Do not block navigation or show a full-page spinner.
         if (supplementing) return
@@ -207,18 +227,17 @@ internal class ShelfFeeds {
         val lane = section.channels[key.lane]
         val day = LocalDate.now().toEpochDay()
         feed.loading = true
-        var legacyCursor = false
         try {
             if (main && !feed.restored) {
                 val disk = ShelfCache.read(context,section)
                 feed.daily = ShelfCache.daily(context,section)
                 feed.restored = true
                 if (disk != null) {
-                    legacyCursor = disk.cursor.next == 0
-                    feed.replace(disk.rows,disk.time,disk.cursor)
+                    feed.restore(disk)
                     feed.featured = pickDaily(section,day,disk.rows,emptyList(),feed.daily).cards
                 }
             }
+            val legacyCursor = feed.repairCursor
             val due = legacyCursor || needsShelfRead(System.currentTimeMillis(),feed.success,feed.failed,manual)
             if (!manual && !legacyCursor && feed.titles.isNotEmpty() && deep()) {
                 if (due || (main && feed.daily?.day != day)) feed.updatePending = true
@@ -226,7 +245,7 @@ internal class ShelfFeeds {
             }
             if (due) {
                 var next = ShelfCursor(0)
-                val rows = feed.readFirstPage {
+                val rows = feed.readFirstPage({ next }) {
                     if (main) Catalog.landing(section) { next = it }
                     else Catalog.channel(section,lane,0) { next = it }
                 }

@@ -137,6 +137,46 @@ class Shelf100Test {
         assertFalse(nearTail(-1,1,0))
     }
 
+    @Test fun crossDayDoesNotMixNewPicksWithAnExistingGrid() = runBlocking {
+        val feed=feed()
+        feed.featured=listOf(row(1))
+        feed.daily=DailyPicks(1,feed.featured,emptyMap())
+        feed.loadMore(lane,false) { _, advance -> advance(ShelfCursor(72)); (37..72).map { row(it) } }
+        val before=requireNotNull(feed.stream)
+        feed.refreshDaily(book,2,false,{ error("no separate write") }) { error("no background mix") }
+        assertEquals(listOf(row(1)),feed.featured)
+        assertSame(before,feed.stream)
+        assertTrue(feed.updatePending)
+        feed.replace(feed.titles,2,36)
+        assertFalse(feed.updatePending)
+        assertNull(feed.stream)
+    }
+
+    @Test fun interruptedLegacyRepairResumesButDoesNotLoopOnFailure() = runBlocking {
+        val feed=feed()
+        feed.restore(ShelfSnapshot(feed.titles,1000L))
+        assertTrue(feed.repairCursor)
+        val job=launch(start=CoroutineStart.UNDISPATCHED) { feed.readFirstPage { awaitCancellation() } }
+        job.cancelAndJoin()
+        assertTrue(feed.repairCursor)
+        feed.readFirstPage { throw SocketTimeoutException() }
+        assertFalse(feed.repairCursor)
+        assertEquals(Tail.RESTORE,feed.tail)
+        assertNotNull(feed.error)
+    }
+
+    @Test fun htmlBackupCannotEraseLivePages() = runBlocking {
+        val feed=feed()
+        feed.loadMore(lane,false) { _, advance -> advance(ShelfCursor(72)); (37..72).map { row(it) } }
+        val before=requireNotNull(feed.stream)
+        val html=listOf(row(200))
+        assertTrue(feed.readFirstPage({ ShelfCursor(0) }) { html }.isEmpty())
+        assertNotNull(feed.error)
+        assertSame(before,feed.stream)
+        assertEquals(72,feed.offset)
+        assertEquals(html,ShelfFeed().readFirstPage({ ShelfCursor(0) }) { html })
+    }
+
     @Test fun resumeAfterRefreshErrorAndPauseWhenSortedAhead() = runBlocking {
         val feed=feed()
         val high=book.channels.first { it.sort == SortOrder.HIGH }

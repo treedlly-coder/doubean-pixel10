@@ -379,7 +379,7 @@ SPLcom/github/bumblebee202111/doubean/ui/ShelfFeed;->getRestored()Z
 SPLcom/github/bumblebee202111/doubean/ui/ShelfFeed;->getSuccess()Ljava/lang/Long;
 SPLcom/github/bumblebee202111/doubean/ui/ShelfFeed;->getSupplementing()Z
 SPLcom/github/bumblebee202111/doubean/ui/ShelfFeed;->getTitles()Ljava/util/List;
-SPLcom/github/bumblebee202111/doubean/ui/ShelfFeed;->readFirstPage(Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+SPLcom/github/bumblebee202111/doubean/ui/ShelfFeed;->readFirstPage(Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLcom/github/bumblebee202111/doubean/ui/ShelfFeed;->replace(Ljava/util/List;JI)V
 SPLcom/github/bumblebee202111/doubean/ui/ShelfFeed;->setDaily(Lcom/github/bumblebee202111/doubean/data/DailyPicks;)V
 SPLcom/github/bumblebee202111/doubean/ui/ShelfFeed;->setError(Ljava/lang/String;)V
