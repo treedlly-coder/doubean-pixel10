@@ -23,7 +23,11 @@ def prepare():
         path.write_text(source.replace(needle, replacement))
 
     main = Path("app/src/main")
-    patch(main / "AndroidManifest.xml", '<uses-permission android:name="android.permission.INTERNET" />', '')
+    # Dependencies can merge this permission back into the disposable collect manifest.
+    manifest = main / "AndroidManifest.xml"
+    patch(manifest, '<manifest xmlns:android=', '<manifest xmlns:tools="http://schemas.android.com/tools" xmlns:android=')
+    patch(manifest, '<uses-permission android:name="android.permission.INTERNET" />',
+          '<uses-permission android:name="android.permission.INTERNET" tools:node="remove" />')
     patch(Path("app/build.gradle.kts"), 'listOf("arm64-v8a")', 'listOf("x86_64")')
     drawables = Path("app/src/collect/res/drawable-nodpi")
     drawables.mkdir(parents=True, exist_ok=True)
