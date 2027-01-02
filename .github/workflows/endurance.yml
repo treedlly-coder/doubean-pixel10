@@ -1,0 +1,72 @@
+name: Android 17 ten-minute shelf endurance
+on:
+  push:
+    branches: ["pixel10/1.0.0"]
+    paths: ["tools/endurance.py", ".github/workflows/endurance.yml"]
+permissions:
+  contents: read
+jobs:
+  long-shelf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        round: [1, 2, 3]
+    env:
+      SOAK_ROUND: ${{ matrix.round }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build offline disposable collect variant with synthetic catalog transport
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME" results
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          image="system-images;android-37.0;google_apis;x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" "emulator" "$image" >/dev/null
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name shelf --package "$image" --device pixel_7 --path "$ANDROID_AVD_HOME/shelf.avd"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/shelf.avd\ntarget=android-37.0\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/shelf.ini"
+          if [[ ! -w /dev/kvm ]]; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
+          python3 -m pip install -q --target="$RUNNER_TEMP/img" Pillow
+          export PYTHONPATH="$RUNNER_TEMP/img"
+          echo "PYTHONPATH=$PYTHONPATH" >> "$GITHUB_ENV"
+          DOUBEAN_UI_FIXTURE=1 python3 tools/shelf_100.py prepare
+          bash gradlew :app:assembleCollect --console=plain
+          bash gradlew --stop
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging app/build/outputs/apk/collect/*.apk > "$RUNNER_TEMP/permissions.txt"
+          grep -F 'com.github.bumblebee202111.doubean.pixel10.collect' "$RUNNER_TEMP/permissions.txt"
+          if grep -q 'android.permission.INTERNET' "$RUNNER_TEMP/permissions.txt"; then exit 1; fi
+      - name: Measure ten minutes of repeated scroll and reverse on API 37
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -avd shelf -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 -memory 3072 > "$RUNNER_TEMP/emu.log" 2>&1 &
+          trap 'adb emu kill >/dev/null || true' EXIT
+          sleep 5
+          kill -0 "$!" || { tail -30 "$RUNNER_TEMP/emu.log"; exit 1; }
+          timeout 120 adb wait-for-device
+          timeout 150 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          sleep 24
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 37
+          adb shell input keyevent 82
+          adb shell wm dismiss-keyguard
+          adb shell wm size 1080x2424
+          adb shell wm density 420
+          adb shell settings put system screen_off_timeout 1200000
+          adb install app/build/outputs/apk/collect/*.apk
+          timeout 900 python3 -u tools/endurance.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Android17-100-endurance-${{ matrix.round }}
+          path: results/
+          retention-days: 5
