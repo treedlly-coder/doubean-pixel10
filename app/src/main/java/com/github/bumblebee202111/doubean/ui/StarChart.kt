@@ -18,10 +18,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import java.util.Locale
-import java.text.NumberFormat
+import com.github.bumblebee202111.doubean.data.exactRatingCount
 
 internal fun unratedLabel(votes: Int) = if (votes > 0)
-    "暂无评分 · ${NumberFormat.getIntegerInstance(Locale.CHINA).format(votes)} 人评价" else "暂无评分"
+    "暂无评分 · ${exactRatingCount(votes)}评价" else "暂无评分"
 
 @Composable
 internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:Animatable<Float,AnimationVector1D>, active:Int, select:(Int)->Unit) {
@@ -48,7 +48,7 @@ internal fun RatingSummary(score:String, votes:Int, parts:List<Double>, growth:A
                 fontSize=with(LocalDensity.current) { (if (valid>=9.95) 24.dp else 30.dp).toSp() })
         }
     }
-    val countLabel=remember(votes) { NumberFormat.getIntegerInstance(Locale.CHINA).format(votes)+" 人评价" }
+    val countLabel=remember(votes) { exactRatingCount(votes)+"评价" }
     val label:@Composable ()->Unit = {
         if (votes>0) Text(countLabel,
             style=MaterialTheme.typography.labelMedium,textAlign=TextAlign.Center)

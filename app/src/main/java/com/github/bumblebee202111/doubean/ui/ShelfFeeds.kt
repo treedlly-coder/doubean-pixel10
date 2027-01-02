@@ -7,6 +7,12 @@ import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 internal data class ListKey(val section: Section, val lane: Int = 0)
 
@@ -18,20 +24,84 @@ internal class ShelfFeed {
     var supplementing by mutableStateOf(false)
         private set
     var paging by mutableStateOf(false)
-    var pageError by mutableStateOf(false)
+    var tail by mutableStateOf(Tail.RESTORE)
+    var pageMessage by mutableStateOf<String?>(null)
+    var stream by mutableStateOf<ShelfStream?>(null)
+    var updatePending by mutableStateOf(false)
+    private var generation = 0L
+    var pageError: Boolean
+        get() = tail == Tail.RETRY || tail == Tail.LIMITED
+        set(value) { tail = if (value) Tail.RETRY else Tail.READY }
     var offset by mutableIntStateOf(0)
     var restored = false
     var success: Long? = null
     var failed: Long? = null
     var daily: DailyPicks? = null
 
-    fun replace(rows: List<Title>, time: Long, next: Int) {
+    fun replace(rows: List<Title>, time: Long, next: Int) = replace(rows,time,ShelfCursor(next))
+
+    fun replace(rows: List<Title>, time: Long, cursor: ShelfCursor) {
+        ++generation
+        stream = null
+        updatePending = false
         titles = rows
-        offset = next
+        offset = cursor.next
         success = time
         failed = null
         error = null
-        pageError = false
+        tail = cursor.tail()
+        pageMessage = null
+    }
+
+    // Single owner on the UI dispatcher. Cancellation, new refresh or account navigation
+    // may invalidate a transfer while either I/O or the off-thread merge is suspended.
+    suspend fun loadMore(lane: Channel, manual: Boolean,
+                         read: suspend (Int, (ShelfCursor) -> Unit) -> List<Title>) {
+        if (loading || supplementing || paging || titles.isEmpty() || offset <= 0) return
+        if (tail != Tail.READY && !(manual && tail in setOf(Tail.RETRY,Tail.LIMITED,Tail.FILTERED))) return
+        paging = true
+        val batch = generation
+        val hidden = featured.mapTo(hashSetOf()) { it.id }
+        try {
+            repeat(2) {
+                val start = offset
+                var cursor = ShelfCursor(start,stalled=true)
+                val rows = read(start) { cursor = it }
+                currentCoroutineContext().ensureActive()
+                if (batch != generation) return
+                if (cursor.stalled || (cursor.next <= start && !cursor.end)) {
+                    tail = Tail.STALLED
+                    return
+                }
+                val previous = stream
+                val first = titles
+                val (base,merged) = withContext(Dispatchers.Default) {
+                    val base = previous ?: ShelfStream().append(first,lane,hidden)
+                    base to base.append(rows,lane,hidden)
+                }
+                if (batch != generation) return
+                if (rows.isNotEmpty() && merged.seen.size == base.seen.size) {
+                    tail = Tail.STALLED
+                    return
+                }
+                stream = merged
+                offset = cursor.next
+                pageMessage = null
+                tail = cursor.tail()
+                if (tail != Tail.READY || merged.cards !== base.cards) return
+                // All rows were filtered. Never scan arbitrarily many pages from one gesture.
+            }
+            tail = Tail.FILTERED
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (e: Exception) {
+            if (batch == generation) {
+                tail = if (e.accessLimited()) Tail.LIMITED else Tail.RETRY
+                pageMessage = e.readMessage()
+            }
+        } finally {
+            paging = false
+        }
     }
 
     suspend fun readFirstPage(read: suspend () -> List<Title>): List<Title> {
@@ -107,10 +177,16 @@ internal class ShelfFeed {
 // The ViewModel owns data, never an Activity or a background polling job.
 // The visible panel owns the coroutine. Losing foreground cancels its reads.
 internal class ShelfFeeds {
+    private val continuation = Mutex()
+    suspend fun append(key: ListKey, manual: Boolean) = continuation.withLock {
+        val lane = key.section.channels[key.lane]
+        page(key).loadMore(lane,manual) { at, advance -> Catalog.channel(key.section,lane,at,advance) }
+    }
+
     private val pages = mutableMapOf<ListKey,ShelfFeed>()
     fun page(key: ListKey) = pages.getOrPut(key) { ShelfFeed() }
 
-    suspend fun refresh(context: Context, key: ListKey, manual: Boolean, report: (String) -> Unit) {
+    suspend fun refresh(context: Context, key: ListKey, manual: Boolean, deep: () -> Boolean, report: (String) -> Unit) {
         val feed = page(key)
         if (feed.paging || feed.loading || feed.supplementing) return
         val section = key.section
@@ -124,22 +200,31 @@ internal class ShelfFeeds {
                 feed.daily = ShelfCache.daily(context,section)
                 feed.restored = true
                 if (disk != null) {
-                    feed.replace(disk.rows,disk.time,0)
+                    feed.replace(disk.rows,disk.time,disk.cursor)
                     feed.featured = pickDaily(section,day,disk.rows,emptyList(),feed.daily).cards
                 }
             }
-            if (needsShelfRead(System.currentTimeMillis(),feed.success,feed.failed,manual)) {
-                var next = 0
+            val due = needsShelfRead(System.currentTimeMillis(),feed.success,feed.failed,manual)
+            if (!manual && feed.titles.isNotEmpty() && deep()) {
+                if (due || (main && feed.daily?.day != day)) feed.updatePending = true
+                return
+            }
+            if (due) {
+                var next = ShelfCursor(0)
                 val rows = feed.readFirstPage {
-                    if (main) Catalog.landing(section)
+                    if (main) Catalog.landing(section) { next = it }
                     else Catalog.channel(section,lane,0) { next = it }
                 }
                 if (rows.isNotEmpty()) {
+                    if (!manual && feed.titles.isNotEmpty() && deep()) {
+                        feed.updatePending = true
+                        return
+                    }
                     val unchanged = sameShelf(feed.titles,rows)
                     feed.replace(rows,System.currentTimeMillis(),next)
                     if (main) {
                         feed.featured = pickDaily(section,day,rows,emptyList(),feed.daily).cards
-                        ShelfCache.put(context,section,rows)
+                        ShelfCache.put(context,section,rows,next)
                     }
                     if (manual) report(when {
                         !unchanged -> "刷新成功"
@@ -158,11 +243,16 @@ internal class ShelfFeeds {
             val other = page(ListKey(section,section.channels.indexOf(channel)))
             if (other.needsSupplement(System.currentTimeMillis(),retry == channel.shelf)) {
                 delay(550)
-                var next = 0
+                var next = ShelfCursor(0)
                 val rows = withTimeoutOrNull(3500) {
                     Catalog.channel(section,channel,0) { next = it }
                 } ?: throw java.net.SocketTimeoutException()
-                if (rows.isNotEmpty()) other.replace(rows,System.currentTimeMillis(),next)
+                // Never overwrite a populated lane (including its paging cursor) for a hero refresh.
+                if (rows.isNotEmpty()) {
+                    if (other.titles.isEmpty() && !other.loading && !other.paging)
+                        other.replace(rows,System.currentTimeMillis(),next)
+                    return@refreshDaily rows
+                }
             }
             other.titles
         }

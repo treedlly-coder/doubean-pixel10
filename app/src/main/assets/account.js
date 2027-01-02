@@ -129,7 +129,9 @@ async function mobileShelf(q) {
         if (q.boundAlias===name && /^[0-9]{1,20}$/.test(q.boundId) && !numeric && !q.profileOnly) {
             id=q.boundId
             verifiedAlias=name
-        } else if (q.profileOnly || !numeric) {
+        } else if (q.profileOnly || !numeric || (q.verifyAlias===true && q.start===0 && !q.summary)) {
+            // A direct shelf can be the first identity seen after an interrupted save.
+            // Compare only a UID from a profile whose numeric owner was verified here.
             let user
             try { user=await read(root+encodeURIComponent(name)) }
             catch { user={error:'mobile'} }

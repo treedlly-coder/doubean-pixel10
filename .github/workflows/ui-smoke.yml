@@ -1,7 +1,7 @@
 name: Compose UI smoke
 on:
   push:
-    branches: ["pixel10/0.99.9"]
+    branches: ["pixel10/1.0.0"]
     paths: ["app/src/main/java/**/data/*.kt", "tools/ui_fixture.py", ".github/workflows/ui-smoke.yml", "tools/ui_smoke.py", "app/src/main/java/**/ui/*.kt"]
   workflow_dispatch:
 permissions:
@@ -26,11 +26,11 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          image="system-images;android-36;google_apis;x86_64"
+          image="system-images;android-37.0;google_apis;x86_64"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" "emulator" "$image" >/dev/null
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name shelf --package "$image" --device pixel_7 --path "$ANDROID_AVD_HOME/shelf.avd"
           test -f "$ANDROID_AVD_HOME/shelf.avd/config.ini"
-          printf 'avd.ini.encoding=UTF-8\npath=%s/shelf.avd\ntarget=android-36\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/shelf.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/shelf.avd\ntarget=android-37.0\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/shelf.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds
           "$ANDROID_HOME/platform-tools/adb" version
           if [[ ! -w /dev/kvm ]]; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
@@ -50,6 +50,7 @@ jobs:
           sleep 8
           adb shell wm size 810x1800
           adb shell wm density 315
+          test "$(adb shell getprop ro.build.version.sdk | tr -d "\r")" = 37
           adb shell input keyevent 82
           adb install -r app/build/outputs/apk/debug/*.apk
           adb logcat -c

@@ -24,10 +24,14 @@ private fun Choices(name:String, all:List<String>, value:String, change:(String)
     val view=LocalView.current
     val choices=remember(all) { listOf("")+all }
     val scroll=androidx.compose.foundation.lazy.rememberLazyListState(choices.indexOf(value).coerceAtLeast(0))
-    LaunchedEffect(value, choices) {
-        val selected=choices.indexOf(value)
-        if (selected>=0 && scroll.layoutInfo.visibleItemsInfo.none { it.index==selected })
-            scroll.scrollToItem(selected)
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    LaunchedEffect(value, choices, scale) {
+        val selected = choices.indexOf(value)
+        val layout = scroll.layoutInfo
+        if (selected >= 0 && layout.visibleItemsInfo.none {
+                it.index == selected && it.offset >= layout.viewportStartOffset &&
+                    it.offset + it.size <= layout.viewportEndOffset
+            }) scroll.scrollToItem(selected)
     }
     LazyRow(state=scroll,modifier=Modifier.motionRate(scroll.isScrollInProgress),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
         items(choices) { tag ->
@@ -98,7 +102,7 @@ internal fun FilterSheet(section:Section?,before:Facets,close:()->Unit,apply:(Fa
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("冷门佳作",style=MaterialTheme.typography.titleMedium)
-                        Text("至少 8 分，50 至 9999 人评价",style=MaterialTheme.typography.bodySmall)
+                        Text("至少 8 分，50 至 9,999 人评价",style=MaterialTheme.typography.bodySmall)
                     }
                     Switch(options.rare,{ updateRating(options.withRare(it)) })
                 }

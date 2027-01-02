@@ -347,6 +347,24 @@ async function main(){
   assert.equal((await execute(probe)).owner,'456')
   assert.equal(profileReads,before+1)
   assert.equal(recordReads,6)
+  const direct = {...mobileReq,verifyAlias:true}
+  const directReads = profileReads
+  profileBody={id:'456',uid:'reader'}
+  assert.equal((await execute(direct)).verifiedAlias,'reader')
+  assert.equal(profileReads,directReads+1)
+  assert.equal(recordReads,7)
+  profileBody={id:'456',name:'reader'}
+  assert.equal((await execute(direct)).verifiedAlias,undefined)
+  assert.equal(recordReads,8)
+  profileBody={id:'999',uid:'reader'}
+  assert.equal((await execute(direct)).error,'destination')
+  profileCode=429
+  assert.equal((await execute(direct)).error,'limited')
+  profileCode=200
+  assert.equal(recordReads,8)
+  assert.equal(profileReads,directReads+4)
+  assert.equal(saved,afterFaults)
+  console.log(site,'direct numeric shelf verifies aliases without posting and stops on refusal')
   await page.goto(origin+'/mine/')
   await page.setContent('<div id="db-usr-profile"><a href="/people/reader/"><img alt="站内用户" src="'+avatar+'"></a></div>')
   const home=await execute({...req,stage:'home'})

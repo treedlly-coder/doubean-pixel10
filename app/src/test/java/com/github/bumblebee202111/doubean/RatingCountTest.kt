@@ -7,12 +7,34 @@ import org.junit.Test
 class RatingCountTest {
     @Test fun exactSmallSamplesAndCompactLargeSamples() {
         for ((count, display) in listOf(
-            -1 to "", 0 to "", 1 to "1人", 128 to "128人", 9_999 to "9999人",
+            -1 to "", 0 to "", 1 to "1人", 128 to "128人", 1_000 to "1,000人", 9_999 to "9,999人",
             10_000 to "1万人", 10_499 to "1万人", 10_500 to "1.1万人",
             625_042 to "62.5万人", 999_500 to "100万人", 1_000_000 to "100万人",
-            1_235_001 to "124万人", 99_994_999 to "9999万人", 99_995_000 to "1亿人",
+            1_235_001 to "124万人", 99_994_999 to "9,999万人", 99_995_000 to "1亿人",
             Int.MAX_VALUE to "21.5亿人"
         )) assertEquals(count.toString(), display, ratingCountText(count))
+    }
+
+    @Test fun exactCountsAreConsistentAcrossDetailsAndComparison() {
+        assertEquals("", exactRatingCount(0))
+        assertEquals("", exactRatingCount(-1))
+        assertEquals("123 人", exactRatingCount(123))
+        assertEquals("1,000 人", exactRatingCount(1000))
+        assertEquals("100,009 人", exactRatingCount(100009))
+        assertEquals("2,147,483,647 人", exactRatingCount(Int.MAX_VALUE))
+    }
+
+    @Test fun cachedUnratedTitlesKeepKnownCountsWithoutInventingAScore() {
+        for (kind in Section.entries) {
+            val card = Title("7", "未出分", "https://img1.doubanio.com/7.jpg", "", kind, votes = 1008)
+            val restored = Catalog.collection(kind, ShelfCache.encode(listOf(card))).single()
+            assertEquals(1008, restored.votes)
+            assertTrue(restored.score.isBlank())
+            val picks = pickDaily(kind, 20, listOf(card), emptyList(), null)
+            val daily = DailyPicks.decode(kind, picks.encode()).cards.single()
+            assertEquals("1,008人", ratingCountText(daily.votes))
+            assertTrue(daily.score.isBlank())
+        }
     }
 
     @Test fun refreshComparesDisplayedCountsOnly() {

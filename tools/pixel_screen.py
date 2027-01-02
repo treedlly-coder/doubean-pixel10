@@ -54,13 +54,15 @@ if sys.argv[1]=="prepare":
                     }
                     if (main && context.cacheDir.resolve("empty.png").delete()) emptyList()
                     else if (main) Catalog.landing(section)''')
-    patch(base/"data/Channels.kt",'    if (offset==0) return samples(section)', '''
+    patch(base/"data/Channels.kt",'    if (offset==0) return samples(section).also { advance(ShelfCursor(it.size,true)) }', '''
     if (lane.ranked) {
         if (offset>0) throw java.net.SocketTimeoutException()
-        advance(3)
+        val renewed = java.io.File("/data/user/0/com.github.bumblebee202111.doubean.pixel10.test/cache/renewed.png").exists()
+        advance(ShelfCursor(3,renewed))
         return samples(section).take(3)
     }
     if (offset==0) {
+        advance(ShelfCursor(18,true))
         android.util.Log.i("ScreenProbe","pool="+lane.shelf)
         if (lane.shelf=="book_hot" && java.io.File("/data/user/0/com.github.bumblebee202111.doubean.pixel10.test/cache/poolfail.png").delete()) {
             android.util.Log.i("ScreenProbe","auto extra started")
@@ -270,18 +272,18 @@ find("重试",True)
 find("正在使用缓存 · 当前栏目暂无内容")
 find("重试",True)
 find("高分",True)
-find("加载更多",True)
-find("加载失败，重试")
+find("下一页加载失败，重试")
+prepare_photo("renewed")
 prepare_photo("stale")
 adb("shell","input","keyevent",3)
 time.sleep(1.8)
 adb("shell","am","start","-W","--activity-single-top","-n",component)
-find("加载更多")
+find("已看完本栏目")
 screen("rank-refresh")
 print("PASS empty retry replaced timeout and automatic ranked refresh cleared page error",flush=True)
 
 # Reproduce the edge drag on the shorter search sheet as well as the discovery
-# sheet covered by the API 36 suite. Leave normal back navigation enabled.
+# sheet covered by the full UI suite. Leave normal back navigation enabled.
 find("搜索",True)
 find("搜索历史")
 adb("shell","input","text","Demo")

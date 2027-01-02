@@ -20,6 +20,13 @@ import coil3.compose.AsyncImage
 import com.github.bumblebee202111.doubean.data.*
 import com.github.bumblebee202111.doubean.feature.login.*
 
+// In-memory only. No identity, title or attempted choice can be recovered from a notice.
+internal enum class MarkNotice(val message: String) {
+    LOGIN("登录状态已失效。请重新登录后核对豆瓣记录。"),
+    CHANGED("豆瓣账号已变更或无法确认。请核对当前账号的记录后再操作。"),
+    CHECK("无法核实是否为同一账号。请先查看豆瓣现有记录，避免重复提交。")
+}
+
 internal class Overview {
     private var owner: String? = null
     var profile by mutableStateOf<AccountProfile?>(null)
@@ -76,6 +83,16 @@ internal class Overview {
     private val pendingAliases = mutableMapOf<String,String>()
     var markSession by mutableLongStateOf(0L)
         private set
+    var markNotice by mutableStateOf<MarkNotice?>(null)
+        private set
+
+    fun dismissNotice(session: Long) {
+        if (session == markSession) markNotice = null
+    }
+
+    // The rating panel is recreated when a session ends. Don't start a second
+    // implicit WebView read until the user acknowledges the notice.
+    fun mayReadMark(session: Long) = session == markSession && markNotice == null
 
     fun beginMark(session: Long, title: Title, draft: MarkDraft, alias: String? = null): Boolean {
         if (markSession != session || pending.containsKey(title.page)) return false
@@ -89,8 +106,10 @@ internal class Overview {
         pending.remove(page)
     }
 
-    fun lostIdentity() {
-        if (pending.isNotEmpty() || marks.isNotEmpty() || profile != null) clear()
+    fun lostIdentity(session: Long, code: String) {
+        if (session != markSession) return
+        clearIdentity(null)
+        markNotice = if (code == "login") MarkNotice.LOGIN else MarkNotice.CHANGED
     }
 
     fun finishMark(session: Long, title: Title, draft: MarkDraft, failure: SessionProblem? = null): Boolean {
@@ -98,7 +117,8 @@ internal class Overview {
         // A refused POST differs from a refused read-back. The latter, a
         // missing acknowledgement or a delayed update needs reconciliation.
         when {
-            failure?.code == "login" || failure?.code == "account-changed" -> lostIdentity()
+            failure != null && (failure.code == "login" || failure.code == "account-changed") ->
+                lostIdentity(session,failure.code)
             failure?.needsCheck != true -> dropPending(title.page)
         }
         return true
@@ -110,7 +130,7 @@ internal class Overview {
         val bound = pendingAliases[title.page]
         val known = profile?.markAlias
         if ((bound != null && bound != alias) || (known != null && alias != null && known != alias)) {
-            clear()
+            lostIdentity(session,"account-changed")
             return false
         }
         if (expected != null) dropPending(title.page)
@@ -143,7 +163,10 @@ internal class Overview {
     }
     var requested by mutableStateOf(false)
 
-    fun clear() = clearIdentity(null)
+    fun clear() {
+        clearIdentity(null)
+        markNotice = null
+    }
 
     private fun clearIdentity(provenAlias: String?) {
         owner = null
@@ -159,18 +182,30 @@ internal class Overview {
     // may fill gaps only if the complete owner key is identical.
     fun identify(next: AccountProfile, direct: Boolean = true) {
         if (next.owner.isBlank()) {
-            clear()
+            val discarded = pending.isNotEmpty()
+            clearIdentity(null)
+            if (discarded) markNotice = MarkNotice.CHECK
             return
         }
         val previous = owner
-        if (previous != null && previous != next.owner) {
+        val previousAlias = profile?.markAlias
+        val nextAlias = next.markAlias
+        val changedAlias = previousAlias != null && nextAlias != null && previousAlias != nextAlias
+        val attempts = pending.size
+        if (previous != null && (previous != next.owner || changedAlias)) {
             // One verified mobile UID may also be used by the desktop shelf.
             // Never carry lists or live callbacks across identity namespaces.
-            val bridged = next.markAlias?.takeIf {
-                previous.startsWith("uid:") != next.owner.startsWith("uid:") && it == profile?.markAlias
-            }
+            val switchedFormat = previous.startsWith("uid:") != next.owner.startsWith("uid:")
+            val bridged = nextAlias?.takeIf { switchedFormat && it == previousAlias }
             clearIdentity(bridged)
-        } else if (previous == null) resetMarks(next.markAlias)
+            if (!switchedFormat || changedAlias) markNotice = MarkNotice.CHANGED
+            else if (pending.size < attempts) markNotice = MarkNotice.CHECK
+        } else if (previous == null || (previousAlias == null && nextAlias != null && attempts > 0)) {
+            // A mobile list can first identify the numeric owner and only later
+            // supply the verified alias. Recheck interrupted choices at that point.
+            resetMarks(nextAlias)
+            if (pending.size < attempts) markNotice = MarkNotice.CHECK
+        }
         owner = next.owner
         val merged = if (direct) next.withFallback(profile) else profile?.withFallback(next) ?: next
         if (merged.avatar != profile?.avatar) retryAvatar()
@@ -179,6 +214,7 @@ internal class Overview {
 
     fun accept(section: Section, page: RecordPage) {
         identify(AccountProfile(page.owner,page.name,page.avatar,page.verifiedAlias), direct=false)
+        if (page.owner.isBlank()) return
         page.rows.filter { it.status in states }.forEach { record ->
             marks[record.title.page] = PersonalRating(record.stars, record.status)
         }
@@ -234,10 +270,21 @@ internal fun ProfileIcon(profile: AccountProfile?, overview: Overview) {
 }
 
 @Composable
+internal fun MarkNoticeBanner(overview: Overview) {
+    val notice = overview.markNotice ?: return
+    val session = overview.markSession
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(notice.message, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = { overview.dismissNotice(session) }) { Text("知道了") }
+    }
+}
+
+@Composable
 internal fun LibraryCards(overview: Overview, statuses: Map<Section,String>, enabled: Boolean,
     show: (Section,String) -> Unit, select: (Title) -> Unit, cover: @Composable (Title,Modifier) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        MarkNoticeBanner(overview)
         for (type in listOf(Section.BOOK, Section.MOVIE)) {
             val book = type == Section.BOOK
             val counts = overview.shelves[type]?.counts.orEmpty()

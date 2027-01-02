@@ -1,7 +1,7 @@
 name: Android 17 repeated full-screen poster return
 on:
   push:
-    branches: ["pixel10/0.99.9"]
+    branches: ["pixel10/1.0.0"]
     paths: [".github/workflows/poster-back.yml", "tools/poster_back.py", "app/src/main/java/**/ui/PosterViewer.kt"]
   workflow_dispatch:
 permissions:

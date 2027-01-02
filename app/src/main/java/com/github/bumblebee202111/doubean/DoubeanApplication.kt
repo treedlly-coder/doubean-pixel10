@@ -9,6 +9,7 @@ import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.github.bumblebee202111.doubean.data.Catalog
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
 
 class DoubeanApplication : Application(), SingletonImageLoader.Factory {
     @Volatile private var artworkCache: MemoryCache? = null
@@ -49,6 +50,8 @@ class DoubeanApplication : Application(), SingletonImageLoader.Factory {
                 MemoryCache.Builder().maxSizeBytes(minOf(48L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 7)).build()
                     .also { artworkCache = it }
             }
+            // Bound decoder work independently of the network queue on fast flings.
+            .decoderCoroutineContext(Dispatchers.Default.limitedParallelism(3))
             .crossfade(130)
             .components { add(OkHttpNetworkFetcherFactory(callFactory = { mediaClient })) }
             .build()

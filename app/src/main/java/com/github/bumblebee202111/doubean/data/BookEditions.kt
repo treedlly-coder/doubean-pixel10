@@ -31,7 +31,7 @@ internal object BookEditions {
     fun rows(current: Title, info: Details, selected: Title, other: Details?): List<EditionRow> {
         fun value(label: String, item: Title, data: Details?): String = when (label) {
             "评分" -> data?.score?.takeIf(String::isNotBlank) ?: item.score
-            "评价人数" -> (data?.votes?.takeIf { it > 0 } ?: item.votes).takeIf { it > 0 }?.let { "${it} 人" }.orEmpty()
+            "评价人数" -> exactRatingCount(data?.votes?.takeIf { it > 0 } ?: item.votes)
             else -> data?.fact(label).orEmpty()
         }
         return labels.map { EditionRow(it, value(it, current, info), value(it, selected, other)) }

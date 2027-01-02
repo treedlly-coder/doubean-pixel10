@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -47,8 +48,11 @@ internal fun EditionComparison(
     val pending = other == null && reason == null
     val relation = BookEditions.relation(official, info, other)
     val rows = remember(current, info, selected, other) { BookEditions.rows(current, info, selected, other) }
+    val stacked = LocalDensity.current.fontScale > 1.3f
+    val position = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyColumn(
-        Modifier.fillMaxWidth().heightIn(max = 680.dp),
+        Modifier.fillMaxWidth().heightIn(max = 680.dp).motionRate(position.isScrollInProgress),
+        state = position,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
     ) {
         item {
@@ -70,13 +74,13 @@ internal fun EditionComparison(
                 }
             }
         }
-        stickyHeader {
+        if (!stacked) stickyHeader {
             Surface(shape = MaterialTheme.shapes.medium, color = colors.secondaryContainer) {
                 ComparisonLine("版本", "当前版本", "对照版本", emphasize = true)
             }
         }
         item { ComparisonLine("书名", current.title, selected.title, emphasize = true) }
-        items(rows, key = { it.label }) { row ->
+        items(rows, key = { it.label }, contentType = { "edition" }) { row ->
             HorizontalDivider(color = colors.outlineVariant)
             val right = row.other.ifBlank {
                 when {
@@ -98,6 +102,16 @@ internal fun EditionComparison(
 @Composable
 private fun ComparisonLine(label: String, left: String, right: String, emphasize: Boolean = false) {
     val colors = MaterialTheme.colorScheme
+    if (LocalDensity.current.fontScale > 1.3f) {
+        // Side-by-side ISBNs and translated titles become illegible at 200%.
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = colors.primary)
+            Text("当前版本 · $left", style = MaterialTheme.typography.bodyMedium)
+            Text("对照版本 · $right", style = MaterialTheme.typography.bodyMedium)
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(label, Modifier.width(60.dp), color = colors.onSurfaceVariant,

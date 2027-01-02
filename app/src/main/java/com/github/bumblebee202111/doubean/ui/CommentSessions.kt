@@ -3,6 +3,8 @@ package com.github.bumblebee202111.doubean.ui
 import androidx.compose.runtime.*
 import com.github.bumblebee202111.doubean.data.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Owned by ShelfModel. Keep only the current work, without retaining a View,
  *  activity, LazyListState or coroutine across configuration changes. */
@@ -110,11 +112,19 @@ internal class ThreadPage {
         busy = true
         try {
             val page = read(offset)
-            val merged = (rows + page.rows).distinctBy { it.id }
-            limited = merged.size == rows.size && page.rows.isNotEmpty()
+            val before = rows
+            // The parser already de-duplicates the first page on the IO dispatcher.
+            // Move larger merges and ordering checks off the UI thread.
+            val (merged, ordered) = if (before.isEmpty()) {
+                page.rows to (!latest || Comments.newestFirst(page.rows))
+            } else withContext(Dispatchers.Default) {
+                val combined = Comments.merge(before, page.rows)
+                combined to (!latest || Comments.newestFirst(combined))
+            }
+            limited = merged.size == before.size && page.rows.isNotEmpty()
             next = page.next?.takeIf { it > offset && !limited }
             rows = merged
-            chronological = !latest || Comments.newestFirst(merged)
+            chronological = ordered
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (e: Exception) {

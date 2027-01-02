@@ -1,7 +1,7 @@
 name: Android 17 repeat cold filter checks
 on:
   push:
-    branches: ["pixel10/0.99.9"]
+    branches: ["pixel10/1.0.0"]
     paths: ["tools/ui_fixture.py", ".github/workflows/cold-filter.yml", "tools/cold_filter.py", "app/src/main/java/**/ui/FilterSheet.kt", "app/src/main/java/**/ui/Search.kt", "app/src/main/java/**/ui/ShelfFeeds.kt", "app/src/main/java/**/data/DailyPicks.kt", "app/src/main/java/**/ui/Shelf.kt"]
   workflow_dispatch:
 permissions:

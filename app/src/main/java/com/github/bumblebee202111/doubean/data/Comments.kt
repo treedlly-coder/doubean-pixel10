@@ -24,12 +24,29 @@ internal object Comments {
     internal fun paragraphs(text: String): String =
         text.replace("\r\n","\n").replace('\r','\n').replace(blankLines,"\n\n").trim()
 
-    fun spoiler(body:String)=listOf("剧透","剧洩","剧泄","泄底","劇透","剧 透","涉及结局","结局是","透露关键情节","spoiler")
-        .any { body.contains(it,ignoreCase=true) }
+    private val warnings = listOf("剧透","剧洩","剧泄","泄底","劇透","剧 透","涉及结局","结局是","透露关键情节","spoiler")
+    fun spoiler(body: String) = warnings.any { body.contains(it, ignoreCase = true) }
 
     private val ShortComment.stamp get()=time.ifBlank { date }.replace('T',' ')
-    fun newestFirst(rows:List<ShortComment>) = rows.isNotEmpty() && rows.all { it.stamp.length>=10 } &&
-        rows.zipWithNext().all { (a,b) -> a.stamp>=b.stamp }
+    fun newestFirst(rows: List<ShortComment>): Boolean {
+        var previous: String? = null
+        for (row in rows) {
+            val stamp = row.stamp
+            if (stamp.length < 10 || (previous != null && previous < stamp)) return false
+            previous = stamp
+        }
+        return previous != null
+    }
+
+    // A moving page boundary may repeat an edited comment. Preserve its position
+    // but replace its text and spoiler flag rather than reusing stale consent.
+    fun merge(existing: List<ShortComment>, incoming: List<ShortComment>): List<ShortComment> {
+        if (incoming.isEmpty()) return existing
+        val rows = LinkedHashMap<String, ShortComment>(existing.size + incoming.size)
+        for (row in existing) rows[row.id] = row
+        for (row in incoming) rows[row.id] = row
+        return rows.values.toList()
+    }
 
     // Only the active tab's loaded, de-duplicated rows contribute to these counts.
     fun counts(rows: List<ShortComment>): IntArray {
@@ -52,6 +69,7 @@ internal object Comments {
     }
 
     fun parse(raw: String, start: Int): CommentPage {
+        require(start >= 0)
         val data = JSONObject(raw)
         data.checkCatalogAccess()
         if (data.optInt("code",0)!=0) throw CatalogHttp(data.optInt("code"))
@@ -80,6 +98,7 @@ internal object Comments {
                     }))
             }
         }.distinctBy { it.id }
+        if (source.length() > Int.MAX_VALUE - start) throw IOException("Invalid comment offset")
         val end = start + source.length()
         val total = data.optInt("total", -1)
         val more = if (total >= 0) end < total else source.length() >= 20

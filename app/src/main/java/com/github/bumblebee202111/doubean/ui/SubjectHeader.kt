@@ -151,12 +151,6 @@ internal fun CompanionSheet(item:Title,info:Details,versions:Boolean,stop:String
         finally { loading=false }
     }
     ModalBottomSheet(onDismissRequest=close,sheetState=rememberFullSheetState()) {
-        val other = selected
-        if (other != null) {
-            EditionComparison(item,info,other,official,comparisons,cachedDetails,stop,limit,
-                change={ selected=null },open={ close();pick(other) })
-            return@ModalBottomSheet
-        }
         LazyColumn(Modifier.fillMaxWidth().heightIn(max=620.dp),state=position,
             contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=24.dp),
             verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -206,6 +200,15 @@ internal fun CompanionSheet(item:Title,info:Details,versions:Boolean,stop:String
                     }
                 }
             }
+        }
+    }
+    // Give the comparison its own back destination. The list stays mounted,
+    // preserving scroll and fetched data during predictive back and cancellation.
+    selected?.let { other ->
+        val showList: () -> Unit = { selected = null }
+        ModalBottomSheet(onDismissRequest = showList, sheetState = rememberFullSheetState()) {
+            EditionComparison(item, info, other, official, comparisons, cachedDetails, stop, limit,
+                change = showList, open = { close(); pick(other) })
         }
     }
 }

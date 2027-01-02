@@ -25,7 +25,7 @@ class BookEditions999Test {
         val rows = BookEditions.rows(book, current, selected, data)
         assertEquals(listOf("作者", "译者", "出版社", "出版时间", "页数", "装帧", "定价", "ISBN", "评分", "评价人数"),
             rows.map { it.label })
-        assertEquals(listOf("甲", "丙", "新版社", "2025-05", "250", "精装", "36 元", "9780000000002", "9.1", "1203 人"),
+        assertEquals(listOf("甲", "丙", "新版社", "2025-05", "250", "精装", "36 元", "9780000000002", "9.1", "1,203 人"),
             rows.map { it.other })
         assertEquals("乙", rows[1].current)
         assertEquals("8.1", rows[8].current)

@@ -62,8 +62,31 @@ async function run(options = {}) {
   const reply=await request({op:'read',site,id:'123',start:0,...options})
   return {...reply,posts,reads}
 }
+async function directShelf(site,profile,opts={}) {
+  const calls=[]
+  const request=vm.runInNewContext(code+'; accountRequest',{
+    location:{origin:'https://m.douban.com',pathname:'/people/456/'},
+    document:{querySelector:()=>null},
+    fetch:async (url,config)=>{
+      calls.push(config.method||'GET')
+      assert.equal(config.credentials,'same-origin')
+      assert.equal(config.redirect,'manual')
+      const data=url.endsWith('/456')?profile:{interests:[],total:0}
+      return {ok:true,text:async()=>JSON.stringify(data)}
+    }
+  })
+  const response=await request({op:'list',stage:'mobile',start:0,status:'collect',site,verifyAlias:true,...opts})
+  return {alias:response.verifiedAlias,error:response.error,calls}
+}
 ;(async()=>{
   for(const site of ['movie','book']){
+    const bound={id:'456',uid:'reader'}
+    assert.deepEqual(await directShelf(site,bound),{alias:'reader',error:undefined,calls:['GET','GET']})
+    assert.deepEqual(await directShelf(site,{id:'456',name:'reader'}),{alias:undefined,error:undefined,calls:['GET','GET']})
+    for(const opts of [{verifyAlias:false},{start:30}])
+      assert.deepEqual(await directShelf(site,bound,opts),{alias:undefined,error:undefined,calls:['GET']})
+    for(const [profile,error] of [[{...bound,id:'999'},'destination'],[{code:401},'login'],[{code:403},'denied'],[{code:429},'limited']])
+      assert.deepEqual(await directShelf(site,profile),{alias:undefined,error,calls:['GET']})
     for(const [state,status] of [['wish','wish'],['mark','wish'],['doing','do'],['do','do'],['collect','collect'],['done','collect'],['','']]){
       assert.deepEqual(await run({state,site}),{stars:state?2:0,status,posts:0,reads:1})
     }
@@ -87,5 +110,5 @@ async function run(options = {}) {
   assert.equal(list.route,'/people/reader/collect')
   assert.equal(list.reads,0)
   assert.equal(list.posts,0)
-  console.log('Read-only marks, login, HTTP failures, pre/post-write faults, alias changes and disabled legacy writes passed')
+  console.log('Read-only marks, login, HTTP failures, pre/post-write faults, alias changes, 16 numeric shelf cases and disabled legacy writes passed')
 })().catch(e=>{console.error(e);process.exitCode=1})

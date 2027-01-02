@@ -133,4 +133,58 @@ class Comment999Test {
         assertEquals("暂无评分",unratedLabel(0))
         assertEquals("暂无评分",unratedLabel(-1))
     }
+
+    @Test fun overlappingPageUpdatesEditsWithoutMovingTheAnchorOrRevealingSpoilers() = runBlocking {
+        val filters = CommentFilters(title, null, pages)
+        val feed = filters.feeds[0]
+        val original = comment(2).copy(spoiler = true)
+        val changed = original.copy(body = "正文改动后含剧透")
+        val spot = filters.position(0, 0).apply { key = "short-2"; offset = 17 }
+        feed.load(false, { fail(it) }) { CommentPage(listOf(comment(1), original), 2) }
+        filters.toggleSpoiler(original)
+        assertTrue(filters.shown(original))
+        feed.more()
+        feed.load(false, { fail(it) }) { start ->
+            assertEquals(2, start)
+            CommentPage(listOf(changed, comment(3)), 4)
+        }
+        assertEquals(listOf(comment(1), changed, comment(3)), feed.rows)
+        assertFalse(filters.shown(feed.rows[1]))
+        assertEquals(1 to 17, spot.restore(false, emptyList(), feed.rows))
+        assertEquals(4, feed.next)
+        feed.more()
+        feed.load(false, { fail(it) }) { CommentPage(listOf(comment(3)), 5) }
+        assertTrue(feed.limited)
+        assertNull(feed.next)
+    }
+
+    @Test fun latestHandlesMixedTimestampFormatsAndStableTies() {
+        val early = comment(1).copy(time = "2026-10-01T08:35:00")
+        val later = comment(2).copy(time = "2026-10-01 08:36:00")
+        val tie = later.copy(id = "3")
+        assertTrue(Comments.newestFirst(listOf(later, tie, early)))
+        assertFalse(Comments.newestFirst(listOf(early, later)))
+        assertFalse(Comments.newestFirst(listOf(comment(3))))
+        assertEquals(listOf(later, tie, early), Comments.filtered(listOf(early, later, tie), 0, true))
+    }
+
+    @Test fun firstPageFailureNeedsAnExplicitSingleRetry() = runBlocking {
+        val feed = ThreadPage()
+        var calls = 0
+        feed.load(false, { fail(it) }) { calls++; throw SocketTimeoutException() }
+        assertEquals(0, feed.next)
+        assertNotNull(feed.problem)
+        feed.load(false, { fail(it) }) { error("must wait for user retry") }
+        feed.more()
+        feed.more()
+        feed.load(false, { fail(it) }) { offset ->
+            assertEquals(0, offset)
+            calls++
+            CommentPage(listOf(comment(1)), null)
+        }
+        assertEquals(2, calls)
+        assertEquals(listOf(comment(1)), feed.rows)
+        assertNull(feed.problem)
+        assertNull(feed.next)
+    }
 }

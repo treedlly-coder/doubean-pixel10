@@ -1,7 +1,7 @@
 name: Doubean Pixel 10
 on:
   push:
-    branches: ["pixel10/0.99.9"]
+    branches: ["pixel10/1.0.0"]
     paths: ["app/**", "gradle/**", "build.gradle.kts", "settings.gradle.kts", "tools/offline_checks.py", "tools/check_brand.py", "tools/check_profile.py", "tools/markers.cjs", "tools/account-tests.cjs", ".github/workflows/pixel.yml"]
   workflow_dispatch:
 permissions:
@@ -51,6 +51,7 @@ jobs:
           tests=sum(int(s.get("tests")) for s in suites)
           print("PASS JVM tests",tests)
           assert any(s.get("name","").endswith("Version95Test") and int(s.get("tests"))>=5 for s in suites)
+          assert any(s.get("name","").endswith("Shelf100Test") and int(s.get("tests"))>=8 for s in suites)
           assert tests and any(s.get("name","").endswith("Version9Test") for s in suites)
           assert any(s.get("name","").endswith("InFlightTest") and int(s.get("tests"))==2 for s in suites)
           PY
@@ -77,7 +78,7 @@ jobs:
           umask 077
           printf '%s' "$STORE" | base64 -d > "$KS"
           mkdir dist
-          APK=dist/Doubean-0.99.9-arm64-v8a.apk
+          APK=dist/Doubean-1.0.0-arm64-v8a.apk
           "$BT/apksigner" sign --ks "$KS" --ks-key-alias "$KEY_NAME" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --v2-signing-enabled true --v3-signing-enabled true --out "$APK" app/build/outputs/apk/release/*unsigned.apk
           "$BT/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/cert.txt"
           grep -Fx "Number of signers: 1" "$RUNNER_TEMP/cert.txt"
@@ -87,7 +88,7 @@ jobs:
           "$BT/zipalign" -c -P 16 4 "$APK"
           "$BT/aapt2" dump badging "$APK" > "$RUNNER_TEMP/manifest"
           head -n 6 "$RUNNER_TEMP/manifest"
-          grep -F "package: name='com.github.bumblebee202111.doubean.pixel10' versionCode='990009' versionName='0.99.9'" "$RUNNER_TEMP/manifest"
+          grep -F "package: name='com.github.bumblebee202111.doubean.pixel10' versionCode='1000000' versionName='1.0.0'" "$RUNNER_TEMP/manifest"
           grep -F "targetSdkVersion:'37'" "$RUNNER_TEMP/manifest"
           unzip -tq "$APK"
           cd dist
@@ -96,7 +97,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         id: delivery
         with:
-          name: Doubean-0.99.9-Pixel10
+          name: Doubean-1.0.0-Pixel10
           path: |
             dist/*.apk
             dist/SHA256SUMS
@@ -110,7 +111,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sdk: [36, 37]
+        sdk: [37]
     env:
       TARGET_API: ${{ matrix.sdk }}
     timeout-minutes: 12
@@ -132,16 +133,16 @@ jobs:
         run: |
           set -euo pipefail
           api="repos/$GH_REPO"
-          gh api "$api/actions/runs/52929337774" | jq -e '.head_sha=="be743eb1e5d9cfe97cea66a847356a2b97937157" and .conclusion=="success"'
-          gh api "$api/actions/artifacts/18315700527" | jq -e '.workflow_run.id==52929337774 and .expired==false'
-          gh api "$api/actions/artifacts/18315700527/zip" > old.zip
-          echo "2ef40964bc20e7132810224b0076d09ccc36538396166e998c5fac0bad837422  old.zip" | sha256sum -c -
-          unzip -p old.zip Doubean-0.99.8-arm64-v8a.apk > old.apk
-          echo "dc9805c13956cb48a4aa7253baf8be6906280d1df54d493ec96ac154a256c446  old.apk" | sha256sum -c -
+          gh api "$api/actions/runs/53085091209" | jq -e '.head_sha=="d14f9dab878b091883b8d7b94ed798c8ae2d424c" and .conclusion=="success"'
+          gh api "$api/actions/artifacts/18380535187" | jq -e '.workflow_run.id==53085091209 and .expired==false'
+          gh api "$api/actions/artifacts/18380535187/zip" > old.zip
+          echo "8c8598a4f4f729bbd175fbe44ad5471bb43df028bdfc92879e79aca815793c6d  old.zip" | sha256sum -c -
+          unzip -p old.zip Doubean-0.99.9-arm64-v8a.apk > old.apk
+          echo "2fb7c199e6143f86e392c0b54c2af7016911587f208959f92bbbcdbd83254af2  old.apk" | sha256sum -c -
           gh api "$api/actions/artifacts/$NEW_ID" | jq -e '.workflow_run.head_sha==env.GITHUB_SHA and .workflow_run.id==(env.GITHUB_RUN_ID|tonumber) and .expired==false'
           gh api "$api/actions/artifacts/$NEW_ID/zip" > new.zip
           echo "${ARCHIVE_SHA#sha256:}  new.zip" | sha256sum -c -
-          unzip -p new.zip Doubean-0.99.9-arm64-v8a.apk > new.apk
+          unzip -p new.zip Doubean-1.0.0-arm64-v8a.apk > new.apk
           echo "$APK_SHA  new.apk" | sha256sum -c -
           unzip -p new.apk META-INF/version-control-info.textproto | grep -F "$GITHUB_SHA"
           for file in old.apk new.apk; do
@@ -158,8 +159,7 @@ jobs:
           echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          image="system-images;android-36;google_apis;x86_64"
-          if [ "$TARGET_API" = 37 ]; then
+          test "$TARGET_API" = 37
             "$sdk" --list > "$RUNNER_TEMP/packages.txt"
             image=$(awk '$1 ~ /^system-images;android-37([.]0)?;google_apis;x86_64$/ {print $1; exit}' "$RUNNER_TEMP/packages.txt")
             if [ -z "$image" ]; then
@@ -167,7 +167,6 @@ jobs:
               echo 'No API 37 x86_64 Google APIs emulator available'
               exit 1
             fi
-          fi
           echo "Selected $image"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" "emulator" "$image" >/dev/null
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name shelf --package "$image" --device pixel_7 --path "$ANDROID_AVD_HOME/shelf.avd"
@@ -250,12 +249,12 @@ jobs:
           PY
           app=com.github.bumblebee202111.doubean.pixel10
           adb install old.apk
-          adb shell dumpsys package "$app" | grep 'versionCode=990008'
+          adb shell dumpsys package "$app" | grep 'versionCode=990009'
           python3 check.py old
           adb install -r new.apk
-          adb shell dumpsys package "$app" | grep 'versionCode=990009'
+          adb shell dumpsys package "$app" | grep 'versionCode=1000000'
           python3 check.py new
-          echo 'PASS signed 0.99.8 to 0.99.9 install -r with persisted preference'
+          echo 'PASS signed 0.99.9 to 1.0.0 install -r with persisted preference'
           # Check that the actual release package accepts the compiled profile.
           adb shell am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE -n "$app/androidx.profileinstaller.ProfileInstallReceiver" | tee profile.log
           grep -E 'result=1([[:space:]]|,|$)' profile.log

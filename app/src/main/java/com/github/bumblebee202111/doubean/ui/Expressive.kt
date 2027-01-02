@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import com.github.bumblebee202111.doubean.data.ratingCountText
+import com.github.bumblebee202111.doubean.data.exactRatingCount
 import kotlin.math.*
 
 internal val states = listOf("wish", "do", "collect")
@@ -87,7 +88,7 @@ internal fun Score(value: String, count: Int) {
         }
         Column {
             Text("豆瓣评分", style = MaterialTheme.typography.titleSmall)
-            if (count > 0) Text(remember(count) { java.text.NumberFormat.getIntegerInstance(java.util.Locale.CHINA).format(count)+" 人评价" }, style = MaterialTheme.typography.bodySmall,
+            if (count > 0) Text(remember(count) { exactRatingCount(count)+"评价" }, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

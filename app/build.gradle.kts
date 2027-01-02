@@ -10,8 +10,8 @@ android {
     }
     defaultConfig {
         applicationId = "com.github.bumblebee202111.doubean.pixel10"
-        versionName = "0.99.9"
-        versionCode = 990009
+        versionName = "1.0.0"
+        versionCode = 1000000
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         ndk { abiFilters += listOf("arm64-v8a") }

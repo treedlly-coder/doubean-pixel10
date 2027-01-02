@@ -65,7 +65,7 @@ internal class PersonalState {
 }
 
 @Composable
-internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier)->Unit,
+internal fun PersonalShelf(state:PersonalState,overview:Overview,cover:@Composable (Title,Modifier)->Unit,
     section: Section, status: String, change: (String) -> Unit, back: () -> Unit,
     open: (Page) -> Unit, select: (Title) -> Unit, visible: Boolean, identityCheck: () -> Unit, checked: (RecordPage?, SessionProblem?) -> Unit
 ) {
@@ -105,6 +105,7 @@ internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier
             }
             IconButton(enabled = !busy, onClick = { reload() }) { Icon(Glyph.Refresh,"刷新记录") }
         }
+        MarkNoticeBanner(overview)
         val shelfView = LocalView.current
         Segments(states.map { label(book,it) }, states.indexOf(status), Modifier.padding(vertical = 6.dp)) {
             if (status != states[it]) shelfView.feedback(Feedback.Selection)
@@ -115,7 +116,10 @@ internal fun PersonalShelf(state:PersonalState,cover:@Composable (Title,Modifier
         if (busy && visible) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             key(section,status,start,refresh) {
-                ShelfReader(section,status,start,true,desktop,verificationInset=capsuleClearance(),identityCheck={
+                ShelfReader(section,status,start,true,desktop,verificationInset=capsuleClearance(),
+                    verifyAlias = overview.pending.isNotEmpty() &&
+                        (overview.profile?.markAlias == null || overview.profile?.owner?.startsWith("uid:") == true),
+                    identityCheck={
                     records = emptyList()
                     owner = ""
                     next = 0
@@ -214,6 +218,17 @@ internal fun CompactMark(book:Boolean, mark:PersonalRating?, awaiting:Boolean=fa
     }
 }
 
+internal fun SessionProblem.markHint(saveAttempt: Boolean, awaiting: Boolean): String = when (code) {
+    "denied" -> "豆瓣拒绝读取标记（HTTP 403）。请先查看豆瓣原页，勿重复保存。"
+    "network" -> when {
+        awaiting -> "网络异常，暂时无法核对保存结果。请稍后重新核对。"
+        saveAttempt -> "保存前网络中断，未提交。请检查网络后重新核对。"
+        else -> "网络异常，暂时无法读取标记。"
+    }
+    "site" -> "请在豆瓣条目页完成安全验证后再核对。"
+    else -> hint
+}
+
 @Composable
 internal fun rememberRatingPanel(
     subject: Title, active: Boolean, visible: Boolean, open: (Page) -> Unit, verified: () -> Unit,
@@ -231,6 +246,7 @@ internal fun rememberRatingPanel(
     var confirm by remember(subject,session) { mutableStateOf(false) }
     var feedback by remember(subject,session) { mutableStateOf<String?>(null) }
     var error by remember(subject,session) { mutableStateOf<SessionProblem?>(null) }
+    var saveAttempt by remember(subject,session) { mutableStateOf(false) }
     val unresolved = overview.pending[subject.page]
     LaunchedEffect(subject,session,attempt,visible) {
         if (!visible) {
@@ -239,7 +255,8 @@ internal fun rememberRatingPanel(
             confirm = false
             return@LaunchedEffect
         }
-        if (saving || (!active && attempt == 0 && unresolved == null)) return@LaunchedEffect
+        if (!overview.mayReadMark(session) || saving || (!active && attempt == 0 && unresolved == null)) return@LaunchedEffect
+        saveAttempt = false
         error = null
         feedback = null
         loading = true
@@ -269,7 +286,10 @@ internal fun rememberRatingPanel(
         } catch (cancel: CancellationException) { throw cancel }
           catch (e: SessionProblem) {
               if (session != overview.markSession || overview.pending[subject.page] !== unresolved) return@LaunchedEffect
-              if (e.code == "login") overview.lostIdentity()
+              if (e.code == "login" || e.code == "account-changed") {
+                  overview.lostIdentity(session,e.code)
+                  return@LaunchedEffect
+              }
               error = e
               current = null
           }
@@ -301,6 +321,7 @@ internal fun rememberRatingPanel(
                 if (!saving) Button(onClick = {
                     if (!saving && confirm && overview.beginMark(session,subject,pending,existing.alias)) {
                         saving = true
+                        saveAttempt = true
                         writing(true)
                         confirm = false
                         error = null
@@ -348,6 +369,19 @@ internal fun rememberRatingPanel(
             label = "海报色")
         Surface(shape = MaterialTheme.shapes.extraLarge, color = panel, contentColor = colors.onSurface) {
             Column(Modifier.fillMaxWidth().padding(horizontal=14.dp, vertical=10.dp),verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                val notice = overview.markNotice
+                if (notice != null) {
+                    Text("我的标记", style = MaterialTheme.typography.titleMedium)
+                    Text(notice.message, style = MaterialTheme.typography.bodyMedium, color = colors.error)
+                    if (notice == MarkNotice.LOGIN) {
+                        TextButton(onClick = { open(Page("登录豆瓣",WebPolicy.LOGIN,true)) }) { Text("登录豆瓣") }
+                    }
+                    Row {
+                        TextButton(onClick = { overview.dismissNotice(session); attempt++ }) { Text("重新核对") }
+                        TextButton(onClick = { overview.dismissNotice(session) }) { Text("知道了") }
+                    }
+                    return@Column
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("我的标记", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     if (collapse!=null && pending==null && !saving) {
@@ -411,17 +445,11 @@ internal fun rememberRatingPanel(
                 }
                 feedback?.let { Text(it,style = MaterialTheme.typography.bodySmall,color = MaterialTheme.colorScheme.primary) }
                 error?.let { problem ->
-                    Text(when (problem.code) {
-                        "denied" -> "豆瓣拒绝读取标记（HTTP 403）。请先查看豆瓣原页，勿重复保存。"
-                        "network" -> if (unresolved == null) "网络连接中断，未提交。请检查网络后重新核对。" else problem.hint
-                        "site" -> "请在豆瓣条目页完成安全验证后再核对。"
-                        else -> problem.hint
-                    }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    Text(problem.markHint(saveAttempt, unresolved != null),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                     Row {
                         TextButton(onClick = { attempt++ }) { Text("重新核对") }
-                        if (problem.code == "login") {
-                            TextButton(onClick = { open(Page("登录豆瓣",WebPolicy.LOGIN,true)) }) { Text("登录豆瓣") }
-                        } else if (problem.code == "site") {
+                        if (problem.code == "site") {
                             TextButton(onClick = { open(Page("豆瓣安全验证",subject.page)) }) { Text("前往验证") }
                         } else if (problem.code == "form-expired") {
                             TextButton(onClick = { open(Page("检查登录",WebPolicy.HOME,true)) }) { Text("检查登录") }

@@ -39,6 +39,7 @@ import com.github.bumblebee202111.doubean.data.*
 import com.github.bumblebee202111.doubean.feature.login.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 internal class ShelfModel : androidx.lifecycle.ViewModel() {
     private val sceneGate = SceneGate()
@@ -192,7 +193,11 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
         rememberPagerState { feed.featured.size }
     }
     val scope = rememberCoroutineScope()
-    val grids = Section.entries.map { rememberLazyGridState() }
+    // Keep a separate saveable position for every subchannel as well as the main tabs.
+    val positions = Section.entries.map { kind ->
+        remember(kind) { kind.channels }.map { rememberLazyGridState() }
+    }
+    val grids = positions.mapIndexed { i, states -> states[lanes[i].intValue] }
     val landing = model.discovery[sections.currentPage]
     val homeGrid = grids[sections.currentPage]
     val hideBar by remember(landing,homeGrid) {
@@ -308,7 +313,7 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                 val personal = overview.personal.getOrPut(recordKey) { PersonalState() }
                                 fun currentReader() = page == null && selected == null && tab == 1 &&
                                     recordKey == (library to status) && overview.personal[recordKey] === personal
-                                PersonalShelf(personal,cover,currentShelf, status, { status = it }, { library = null }, open,
+                                PersonalShelf(personal,overview,cover,currentShelf, status, { status = it }, { library = null }, open,
                                     { model.openRoot(it) }, page == null && selected == null, identityCheck = verify@{
                                         if (!currentReader()) return@verify
                                         recordState.clear()
@@ -398,7 +403,6 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                         val discovery=model.discovery[index]
                                         val changeLane:(Int)->Unit = { n ->
                                             if (n != lane) {
-                                                grids[index].requestScrollToItem(0)
                                                 lanes[index].intValue=n
                                             }
                                         }
@@ -546,39 +550,60 @@ private fun Browse(
         else -> lane.title
     }
     val target = if (key.lane == 0) section.browse else lane.link
-    var paging by feed::paging
-    val end = feed.offset == 250
-    var pageError by feed::pageError
+    val paging = feed.paging
+    val headers = if (slides == null) 1 else 2
+    var request by remember(key) { mutableIntStateOf(0) }
+    var consumed by remember(key) { mutableIntStateOf(0) }
     LaunchedEffect(key,visible,refresh) {
         if (!visible) return@LaunchedEffect
         val manual = refresh != handled
         handled = refresh
         manualRefresh = manual
-        feeds.refresh(context,key,manual) { message ->
+        feeds.refresh(context,key,manual,{ grid.firstVisibleItemIndex >= headers }) { message ->
             android.widget.Toast.makeText(context,message,android.widget.Toast.LENGTH_SHORT).show()
         }
     }
-    LaunchedEffect(key,paging,visible) {
-        if (!paging) return@LaunchedEffect
-        try {
-            if (!visible) return@LaunchedEffect
-            val before = feed.titles
-            val offset = feed.offset.takeIf { it > 0 } ?: before.size
-            var next = offset
-            val page = Catalog.channel(section,lane,offset) { next = it }
-            val combined = (before + page).distinctBy { it.id }.take(250)
-            feed.offset = if (combined.size == before.size) 250 else next
-            feed.titles = combined
-            pageError = false
-        } catch (cancel: CancellationException) { throw cancel }
-          catch (_: Exception) { pageError = true }
-        finally { paging = false }
-    }
     val featured = feed.featured
-    val entries = remember(feed.titles, featured, key) {
+    val stream = feed.stream
+    val first = remember(feed.titles, featured, key) {
         if (key.lane != 0) lane.arrange(feed.titles) else {
-            val shown = featured.mapTo(hashSetOf()) { it.page }
-            feed.titles.filterNot { it.page in shown }
+            val shown = featured.mapTo(hashSetOf()) { it.id }
+            feed.titles.filterNot { it.id in shown }
+        }
+    }
+    val size = stream?.cards?.size ?: first.size
+    val currentCount by rememberUpdatedState(size)
+    // Only near-tail transitions restart the read. Scrolling must never cancel an in-flight page.
+    LaunchedEffect(key,visible,grid,refresh) {
+        if (!visible) return@LaunchedEffect
+        snapshotFlow {
+            val count = feed.stream?.cards?.size ?: currentCount
+            val last = grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            when {
+                feed.loading || feed.supplementing || feed.paging || refresh != handled -> null
+                request != consumed -> Pair(request, true)
+                feed.tail == Tail.READY && feed.error == null && nearTail(last,headers,count) ->
+                    Pair(feed.offset,false)
+                else -> null
+            }
+        }.collect { trigger ->
+            if (trigger != null) {
+                if (trigger.second) consumed = trigger.first
+                feeds.append(key,trigger.second)
+            }
+        }
+    }
+    LaunchedEffect(stream,visible,grid) {
+        if (stream == null) return@LaunchedEffect
+        if (!visible) {
+            // Keep only the local return window when leaving a long shelf.
+            val at = (grid.firstVisibleItemIndex-headers).coerceAtLeast(0)
+            stream.keepNear(at,at+12)
+            return@LaunchedEffect
+        }
+        snapshotFlow { grid.firstVisibleItemIndex / 9 }.collectLatest { band ->
+            val start = (band*9-headers).coerceAtLeast(0)
+            stream.keepNear(start,start+30)
         }
     }
     val moving = remember(grid) { derivedStateOf { grid.isScrollInProgress } }
@@ -628,27 +653,57 @@ private fun Browse(
                             Icon(Glyph.OpenInNew, "栏目原页")
                         }
                     }
+                    if (feed.updatePending) Text("当前列表已保留，下拉刷新查看更新",
+                        style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
+                    if (stream?.trimmed == true) Text("较早的内容已释放，下拉刷新可从头查看",
+                        style=MaterialTheme.typography.bodySmall)
                     feed.error?.let { message ->
                         Text(if (feed.titles.isEmpty()) message else "正在使用缓存 · $message")
                         TextButton(onClick = ::reload) { Text("重试") }
                     }
                 }
             }
-            items(entries, key = { it.id },contentType = { "poster" }) { row ->
-                PosterTile(row,overview,select,cover)
+            items(count=size, key={ i -> stream?.cards?.get(i)?.id ?: first[i].id },
+                contentType={ "poster" }) { i ->
+                val row = if (stream != null) stream.cards[i].row else first[i]
+                if (row != null) PosterTile(row,overview,select,cover)
+                else Column {
+                    Spacer(Modifier.fillMaxWidth().aspectRatio(.68f)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh,RoundedCornerShape(12.dp)))
+                    Spacer(Modifier.height(48.dp))
+                }
             }
-            if (key.lane != 0 && entries.isEmpty() && feed.titles.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                Text("当前没有符合条件的条目")
-            }
-            if (lane.ranked && !end && !feed.loading && feed.error == null && feed.titles.size < 250) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    if (paging) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    else TextButton(onClick = { pageError = false; paging = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (pageError) "加载失败，重试" else "加载更多")
+            if (feed.titles.isNotEmpty()) item(key="翻页状态",span={ GridItemSpan(maxLineSpan) }) {
+                Column(Modifier.fillMaxWidth().padding(vertical=8.dp),
+                    horizontalAlignment=Alignment.CenterHorizontally,
+                    verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+                    if (size == 0 && feed.tail != Tail.READY)
+                        Text("当前没有符合条件的条目",color=muted)
+                    when {
+                        paging -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                        feed.loading -> Unit
+                        feed.tail == Tail.END -> Text("已看完本栏目",style=MaterialTheme.typography.bodyMedium,color=muted)
+                        feed.tail == Tail.STALLED -> Text("来源未返回新内容，已暂停加载",color=muted)
+                        feed.tail == Tail.RESTORE -> TextButton(onClick=::reload,enabled=visible) {
+                            Text("刷新首批内容后继续")
+                        }
+                        feed.pageError || feed.tail == Tail.FILTERED || feed.error != null -> {
+                            feed.pageMessage?.let { Text(it,color=muted,style=MaterialTheme.typography.bodySmall) }
+                            TextButton(onClick={ if (request == consumed) request++ },
+                                enabled=visible && !feed.supplementing && request==consumed) {
+                                Text(when (feed.tail) {
+                                    Tail.LIMITED -> "稍后重试"
+                                    Tail.RETRY -> "下一页加载失败，重试"
+                                    Tail.FILTERED -> "继续查找"
+                                    else -> "继续浏览"
+                                })
+                            }
+                        }
+                        else -> Unit
                     }
                 }
             }
-        }
         }
     }
 }
@@ -761,6 +816,7 @@ private fun AccountPanel(account: AccountState, sessionVerified: Boolean, record
             }) { Text(if (clearingImages) "正在清理…" else "清除图片缓存") }
             if (cacheMessage.isNotBlank()) Text(cacheMessage, style = MaterialTheme.typography.bodySmall)
             DisplayInfo()
+            AboutLicenses()
             Text("$appName  ${com.github.bumblebee202111.doubean.BuildConfig.VERSION_NAME}", Modifier.padding(bottom = 24.dp), style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceVariant)
         }

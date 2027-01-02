@@ -29,6 +29,9 @@ import coil3.compose.AsyncImage
 import com.github.bumblebee202111.doubean.core.theme.DoubeanTheme
 import com.github.bumblebee202111.doubean.data.*
 
+private val chips = listOf(Comments.GOOD to "好评", 3 to "中评", Comments.POOR to "差评",
+    5 to "5 星", 4 to "4 星", 2 to "2 星", 1 to "1 星")
+
 @Composable
 internal fun rememberCommentList(
     subject: Title, firstPages: PreviewCache<Pair<String,Boolean>,CommentPage>,
@@ -62,9 +65,10 @@ internal fun rememberCommentList(
         val stars=filters.stars
         val localOnly=(restricted!=null || blocked) && feeds[1].rows.isEmpty() && feeds[0].rows.isNotEmpty()
         val source=if (order==1 && localOnly) feeds[0].rows else feed.rows
-        val filtered=remember(source,order,stars,localOnly,feed.chronological) {
-            Comments.filtered(source,stars,order==1 && (localOnly || !feed.chronological))
+        val sorted = remember(source, order, localOnly, feed.chronological) {
+            Comments.filtered(source, 0, order == 1 && (localOnly || !feed.chronological))
         }
+        val filtered = remember(sorted, stars) { Comments.filtered(sorted, stars, false) }
         val reviews=details?.reviews.orEmpty()
         val spot = remember(filters, order, stars) { filters.position(order, stars) }
         val counts = remember(source) { Comments.counts(source) }
@@ -83,18 +87,16 @@ internal fun rememberCommentList(
                     filters.order=it
                 }
                 if (order!=2) {
-                    val chips=listOf(Comments.GOOD to "好评",3 to "中评",Comments.POOR to "差评",
-                        5 to "5 星",4 to "4 星",2 to "2 星",1 to "1 星")
                     val index=chips.indexOfFirst { it.first==stars }.coerceAtLeast(0)
                     val strip=rememberLazyListState()
-                    LaunchedEffect(stars, counts) {
+                    LaunchedEffect(stars, counts, LocalDensity.current.fontScale) {
                         if (stars == 0) strip.scrollToItem(0) else if (strip.layoutInfo.visibleItemsInfo.none { it.index==index &&
                                 it.offset>=0 && it.offset+it.size<=strip.layoutInfo.viewportEndOffset })
                             strip.scrollToItem(index.coerceAtLeast(0))
                     }
                     Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                         FilterChip(stars==0,{chooseStars(0)},label={Text("全部")})
-                        LazyRow(state=strip,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                        LazyRow(state=strip,modifier=Modifier.motionRate(strip.isScrollInProgress),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                             items(chips, key={ it.first }) { (n,label) ->
                                 FilterChip(stars==n,{chooseStars(if (stars==n) 0 else n)},label={
                                     Text(if (source.isEmpty()) label else "$label ${counts[n]}",maxLines=1)
@@ -104,8 +106,8 @@ internal fun rememberCommentList(
                     }
                     val mode=when {
                         stop!=null && source.isEmpty() -> "暂停加载"
-                        order==0 -> "热门"
                         feed.problem!=null && !localOnly -> "加载未完成"
+                        order==0 -> "热门"
                         localOnly -> "最新受限，仅按已加载时间排序"
                         feed.chronological -> "最新"
                         else -> "仅按已加载时间排序"
@@ -187,7 +189,7 @@ internal fun rememberCommentList(
                             else Text("暂未获取到公开长评",style=MaterialTheme.typography.bodyMedium)
                         }
                         if (stop!=null && reviews.isNotEmpty()) item { Text(stop,color=colors.onSurfaceVariant) }
-                        items(reviews,key={ "long-"+it.id }) { review ->
+                        items(reviews,key={ "long-"+it.id },contentType={"review"}) { review ->
                             Surface(enabled=stop==null,onClick={if (review.spoiler) pending=review else onReview(review)},
                                 color=colors.surfaceContainerLow,shape=MaterialTheme.shapes.large) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -209,7 +211,8 @@ internal fun rememberCommentList(
                         // when comments replace it. Only real comments keep a stable ID.
                         item {
                             when {
-                                (feed.busy || detailsLoading && stop==null) && source.isEmpty() -> ReadingPlaceholder()
+                                stop == null && source.isEmpty() && (feed.busy || detailsLoading ||
+                                    feed.problem == null && feed.next == 0) -> ReadingPlaceholder()
                                 feed.busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
                                 stop!=null -> {
                                     if (source.isEmpty()) {
@@ -222,12 +225,19 @@ internal fun rememberCommentList(
                                     TextButton(onClick=original) { Text("查看原页") }
                                 }
                                 feed.problem!=null -> {
-                                    if (source.isNotEmpty()) Text("下一页加载失败，已保留 ${source.size} 条短评",
-                                        style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
-                                    Text(feed.problem.orEmpty(),color=colors.onSurfaceVariant)
-                                    Row {
-                                        TextButton(onClick={feed.more()}) { Text("重试") }
-                                        TextButton(onClick=original) { Text("查看原页") }
+                                    Surface(modifier = Modifier.fillMaxWidth(), color = colors.surfaceContainerLow,
+                                        shape = MaterialTheme.shapes.large) {
+                                        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            if (source.isNotEmpty()) Text("下一页加载失败，已保留 ${source.size} 条短评",
+                                                style = MaterialTheme.typography.titleSmall)
+                                            Text(feed.problem.orEmpty(), style = MaterialTheme.typography.bodyMedium,
+                                                color = colors.onSurfaceVariant)
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                FilledTonalButton(onClick = { feed.more() }) { Text("重试") }
+                                                TextButton(onClick = original) { Text("查看原页") }
+                                            }
+                                        }
                                     }
                                 }
                                 feed.next!=null && feed.next!=0 -> {
@@ -284,7 +294,8 @@ internal fun SupplementRetry(retryAfter: Long, enabled: Boolean, retry: ()->Unit
 @Composable
 internal fun ReadingPlaceholder() {
     val ink=MaterialTheme.colorScheme.surfaceContainerHighest
-    Column(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "正在加载内容" }
+        .padding(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         repeat(3) { row ->
             Spacer(Modifier.fillMaxWidth(if (row==2) .62f else 1f).height(12.dp).background(ink,CircleShape))
         }
@@ -294,7 +305,8 @@ internal fun ReadingPlaceholder() {
 @Composable
 private fun CommentCard(c:ShortComment,shown:Boolean,toggle:()->Unit) {
     val colors=MaterialTheme.colorScheme
-    Column(Modifier.animateContentSize(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    Column(if (c.spoiler) Modifier.animateContentSize() else Modifier,
+        verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(32.dp).clip(CircleShape).background(colors.secondaryContainer),contentAlignment=Alignment.Center) {
                 Text(c.author.take(1),style=MaterialTheme.typography.titleSmall,color=colors.onSecondaryContainer)
@@ -322,7 +334,7 @@ private fun CommentCard(c:ShortComment,shown:Boolean,toggle:()->Unit) {
             }
         }
         if (c.votes > 0 || c.spoiler && shown) Row(verticalAlignment=Alignment.CenterVertically) {
-            if (c.votes>0) Text("${c.votes} 人觉得有用",style=MaterialTheme.typography.labelMedium,color=colors.onSurfaceVariant)
+            if (c.votes>0) Text(remember(c.votes) { "${groupedCount(c.votes)} 人觉得有用" },style=MaterialTheme.typography.labelMedium,color=colors.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
             if (c.spoiler && shown) TextButton(onClick=toggle) { Text("收起剧透") }
         }

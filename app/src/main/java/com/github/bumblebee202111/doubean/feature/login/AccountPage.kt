@@ -359,7 +359,7 @@ private data class Loaded(val url: String, val status: Int = 200, val generation
 internal fun ShelfReader(
     section: Section, status: String, start: Int, interactive: Boolean, desktopFirst: Boolean = false, summary: Boolean = false,
     verificationInset: Dp = 0.dp, identityCheck: () -> Unit = {},
-    profileOnly: Boolean = false, onProfile: (AccountProfile) -> Unit = {},
+    profileOnly: Boolean = false, onProfile: (AccountProfile) -> Unit = {}, verifyAlias: Boolean = false,
     result: (RecordPage?, SessionProblem?) -> Unit
 ) {
     val context = LocalContext.current
@@ -431,6 +431,7 @@ internal fun ShelfReader(
         val site = section.site
         val desktop = "https://$site.douban.com/mine/"
         val args = org.json.JSONObject().put("op","list").put("site",site).put("status",status).put("start",start).put("summary",summary)
+        if (verifyAlias && interactive && !summary && start == 0) args.put("verifyAlias",true)
         val js = withContext(Dispatchers.IO) {
             context.assets.open("account.js").bufferedReader().use { it.readText() }
         }

@@ -11,7 +11,7 @@ if [ ! -f "$api" ]; then api="$ANDROID_HOME/platforms/android-37/android.jar"; f
 test -f "$api"
 cat > AndroidManifest.xml <<'XML'
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.doubean.iconcheck">
-    <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36" />
+    <uses-sdk android:minSdkVersion="37" android:targetSdkVersion="37" />
     <queries><package android:name="com.github.bumblebee202111.doubean.pixel10" /></queries>
     <application android:debuggable="true">
         <activity android:name=".Probe" android:exported="true"/>
@@ -74,7 +74,7 @@ public final class Probe extends android.app.Activity {
 JAVA
 mkdir -p classes dex
 javac --release 17 -cp "$api" -d classes Probe.java
-"$bt/d8" --min-api 36 --lib "$api" --output dex classes/dev/doubean/iconcheck/Probe.class
+"$bt/d8" --min-api 37 --lib "$api" --output dex classes/dev/doubean/iconcheck/Probe.class
 "$bt/aapt2" link -I "$api" --manifest AndroidManifest.xml -o unsigned.apk
 zip -qj unsigned.apk dex/classes.dex
 "$bt/zipalign" -f 4 unsigned.apk aligned.apk

@@ -51,9 +51,9 @@ patch(base/'data/Catalog.kt', 'object Catalog {', '''object Catalog {
             if(section==Section.BOOK) "李明 / 2026 / 测试出版社" else "2026 / 美国 / 动作 历史 奇幻 冒险 / 克里斯托弗",score = "8.6", votes = 625042)
     }
 ''')
-patch(base/'data/Catalog.kt','suspend fun landing(section: Section) = withContext(Dispatchers.IO) {',
-      '''suspend fun landing(section: Section) = samples(section)
-    private suspend fun original(section: Section) = withContext(Dispatchers.IO) {''')
+patch(base/'data/Catalog.kt','internal suspend fun landing(section: Section, advance: (ShelfCursor) -> Unit = {}) = withContext(Dispatchers.IO) {',
+      '''internal suspend fun landing(section: Section, advance: (ShelfCursor) -> Unit = {}) = samples(section).also { advance(ShelfCursor(it.size,true)) }
+    private suspend fun original(section: Section, advance: (ShelfCursor) -> Unit) = withContext(Dispatchers.IO) {''')
 patch(base/'data/Details.kt', '        val type = item.section.name.lowercase()', '''        android.util.Log.i("FixtureDetail", "page id="+item.id)
         if (item.id.isNotBlank()) return Details("8.6", "海上的风浪逐渐平息，人们终于看见了家乡的灯火。".repeat(8),
             if (item.section==Section.BOOK) listOf("作者  李明","出版社  测试出版社","ISBN  9780000000002","页数  224","出版时间  2022") else listOf("类型  冒险","导演  张林","地区  中国","集数  12"),
@@ -163,9 +163,9 @@ patch(base/'ui/Feedback.kt','performHapticFeedback(kind.pattern)',
     'android.util.Log.i("FixtureFeedback",kind.name)\n        performHapticFeedback(kind.pattern)')
 
 # No live supplemental channels, including in the WebView comparison fixture.
-patch(base/'data/Channels.kt','    require(lane in section.channels && offset in 0..249)', '''
-    if (offset==0) return samples(section)
-    require(lane in section.channels && offset in 0..249)''')
+patch(base/'data/Channels.kt','    require(lane in section.channels && offset >= 0 && (!lane.ranked || offset < 250))', '''
+    if (offset==0) return samples(section).also { advance(ShelfCursor(it.size,true)) }
+    require(lane in section.channels && offset >= 0 && (!lane.ranked || offset < 250))''')
 
 # A process restart now reuses a fresh disk snapshot. Reconstruct only the local
 # cover scheme in these disposable fixtures, leaving production HTTPS checks intact.

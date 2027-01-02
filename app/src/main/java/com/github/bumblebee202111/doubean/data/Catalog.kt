@@ -114,21 +114,20 @@ object Catalog {
             })
         }
 
-    suspend fun landing(section: Section) = withContext(Dispatchers.IO) {
-        val path = section.name.lowercase()
-        val url = "https://m.douban.com/rexxar/api/v2/subject_collection/${section.listId}/items?start=0&count=36"
+    internal suspend fun landing(section: Section, advance: (ShelfCursor) -> Unit = {}) = withContext(Dispatchers.IO) {
         val titles = try {
-            collection(section, get(url, "https://m.douban.com/$path/"))
+            channel(section,section.channels.first(),0,advance)
         } catch (e: Exception) {
-            if (section != Section.BOOK || e is kotlinx.coroutines.CancellationException ||
-                e is SiteCheck || (e is CatalogHttp && e.status in setOf(403,429))) throw e
+            if (section != Section.BOOK || e is kotlinx.coroutines.CancellationException || e.accessLimited()) throw e
             emptyList()
         }
-        (if (section == Section.BOOK && titles.isEmpty()) books(get(section.browse, "https://book.douban.com/"))
-            else titles).distinctBy { it.id }
+        if (section == Section.BOOK && titles.isEmpty()) {
+            // The fallback HTML has no trustworthy collection cursor.
+            advance(ShelfCursor(0))
+            books(get(section.browse, "https://book.douban.com/latest")).distinctBy { it.id }
+        } else titles
     }
 
-    private val idFormat = Regex("[0-9]{1,16}")
     private fun validId(id: String) = idFormat.matches(id)
     private fun image(url: String?): String? {
         val raw = url?.trim()?.takeIf { it.isNotBlank() } ?: return null
