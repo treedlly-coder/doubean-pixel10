@@ -1,0 +1,118 @@
+name: 1.0.0 signed home memory and scroll measurements
+on:
+  workflow_dispatch:
+  push:
+    branches: ["pixel10/1.0.0-memory"]
+    paths: [".github/workflows/benchmark-100.yml", "tools/bench100*.py"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [public, cache1, cache2, cache3]
+    env:
+      CASE: ${{ matrix.scenario }}
+      APP: com.github.bumblebee202111.doubean.pixel10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Retrieve unmodified signed 1.0.0 with a read-only token
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:app/src/main)" = 0b66cdb89e865f81af33bc222ee52e53be970458
+          gh api "repos/$GH_REPO/actions/artifacts/18442888635/zip" > base.zip
+          echo 'ce778e9e025f7f01fbdcdc2c12db2831b79e7b3c3eafc6bbaa6504de8042ff56  base.zip' | sha256sum -c -
+          unzip -p base.zip Doubean-1.0.0-arm64-v8a.apk > base.apk
+          echo '0f50d65df55b782b22a79f33f05f7ddd94d4e8b1e831c1ce66183e8617e3bb2b  base.apk' | sha256sum -c -
+          unzip -p base.apk META-INF/version-control-info.textproto | grep -F 67a0d0e5c5ae420ba15ab729893a9702472172f7
+          sha256sum base.apk
+      - name: Set up disposable Android 17 emulator
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME" measurements
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          image="system-images;android-37.0;google_apis;x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;37.0.0" "platform-tools" "emulator" "$image" >/dev/null
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs base.apk | grep -F 4e7de63872d89021d12e6cad6d4c988f9d235425fb50963e4126f51ef439441b
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name shelf --package "$image" --device pixel_7 --path "$ANDROID_AVD_HOME/shelf.avd"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/shelf.avd\ntarget=android-37.0\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/shelf.ini"
+          if [[ ! -w /dev/kvm ]]; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
+          python3 -m pip install -q --target="$RUNNER_TEMP/img" Pillow
+          echo "PYTHONPATH=$RUNNER_TEMP/img" >> "$GITHUB_ENV"
+      - name: Measure signed release on clean AVD
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -avd shelf -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -cores 2 -memory 3072 > "$RUNNER_TEMP/emu.log" 2>&1 &
+          trap 'adb emu kill >/dev/null || true' EXIT
+          sleep 5
+          kill -0 "$!" || { tail -30 "$RUNNER_TEMP/emu.log"; exit 1; }
+          timeout 120 adb wait-for-device
+          timeout 150 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          sleep 24
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 37
+          adb shell input keyevent 82
+          adb shell wm dismiss-keyguard
+          adb shell wm size 1080x2424
+          adb shell wm density 420
+          adb shell settings put system screen_off_timeout 1200000
+          adb shell wm size
+          adb shell wm density
+          adb shell dumpsys display > measurements/display.txt
+          grep -m 1 'DisplayDeviceInfo' measurements/display.txt | cut -c1-440 || true
+          if [[ "$CASE" != public ]]; then
+            adb shell svc wifi disable
+            adb shell svc data disable
+          fi
+          adb install base.apk
+          adb shell dumpsys package "$APP" | grep 'versionCode=1000000'
+          adb shell am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE -n "$APP/androidx.profileinstaller.ProfileInstallReceiver"
+          adb shell am force-stop "$APP"
+          adb shell cmd package compile -f -m speed-profile "$APP"
+          if [[ "$CASE" != public ]]; then
+            # Only seed public test caches on a disposable Google APIs test AVD.
+            adb shell getprop ro.kernel.qemu | grep 1
+            # ADB may close its own socket during the AVD service restart.
+            # Wait for reconnection and require the correct state before provisioning.
+            for attempt in 1 2 3; do
+              sleep 2
+              adb root || echo "Waiting for emulator debug bridge"
+              sleep 3
+              timeout 40 adb wait-for-device
+              if [[ "$(adb shell id -u | tr -d '\r')" = 0 ]]; then break; fi
+            done
+            test "$(adb shell id -u | tr -d '\r')" = 0
+            target="/data/user/0/$APP/cache"
+            owner=$(adb shell stat -c %u "$target" | tr -d '\r')
+            [[ "$owner" =~ ^[0-9]+$ ]] && (( owner >= 10000 )) || exit 1
+            epoch=$(date -u -d "$(adb shell date +%F | tr -d '\r')" +%s)
+            python3 tools/bench100_media.py seed --day "$((epoch / 86400))"
+            adb push seed/. "$target/"
+            adb shell test -f "$target/shelf-BOOK.json"
+            adb shell test -f "$target/coil3_disk_cache/journal"
+            adb shell chown -R "$owner:$owner" "$target"
+            adb shell restorecon -RF "$target"
+            adb shell ls -lZ "$target"
+            adb unroot || echo "Waiting for emulator reconnect"
+            sleep 3
+            timeout 40 adb wait-for-device
+            test "$(adb shell id -u | tr -d '\r')" = 2000
+          fi
+          sleep 5
+          python3 -u tools/bench100.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mem-100-${{ matrix.scenario }}
+          path: measurements/
+          retention-days: 5
