@@ -225,8 +225,12 @@ def run():
                      bounds(n)[1]>480 and bounds(n)[3]<1900)
     anchor=bounds(score)
     tap(score)
-    time.sleep(2)
-    assert "分页验证短评" in nodes()
+    time.sleep(1)
+    for _ in range(6):
+        comments = nodes()
+        if "分页验证短评" in comments:
+            break
+    assert "分页验证短评" in comments, list(comments)[:31]
     sh("input","keyevent",4)
     time.sleep(2)
     restored=snap("restored")

@@ -2,7 +2,7 @@ name: Android 17 ten-minute shelf endurance
 on:
   push:
     branches: ["pixel10/1.0.0"]
-    paths: ["tools/endurance.py", ".github/workflows/endurance.yml"]
+    paths: ["tools/endurance.py", "app/src/main/java/**/ui/Shelf*.kt", "tools/shelf_100.py", ".github/workflows/endurance.yml"]
 permissions:
   contents: read
 jobs:

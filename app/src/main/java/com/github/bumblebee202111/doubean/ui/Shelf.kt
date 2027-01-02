@@ -40,6 +40,7 @@ import com.github.bumblebee202111.doubean.feature.login.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 
 internal class ShelfModel : androidx.lifecycle.ViewModel() {
     private val sceneGate = SceneGate()
@@ -416,7 +417,10 @@ internal fun Shelf(model:ShelfModel, dynamic: Boolean, palette: (Boolean) -> Uni
                                         CompositionLocalProvider(LocalScoreTap provides openComments) {
                                             when (discovery.mode) {
                                                 Mode.HOME -> Browse(ListKey(type,lane), grids[index], model.feeds, open, pick, cover, overview,
-                                                    if (lane == 0) slides[index] else null,discovery,changeLane,page==null && selected==null && !sections.isScrollInProgress && sections.settledPage==index)
+                                                    if (lane == 0) slides[index] else null, discovery, changeLane,
+                                                    active = page == null && selected == null && tab == 0 &&
+                                                        !searching && sections.settledPage == index,
+                                                    pagerIdle = !sections.isScrollInProgress)
                                                 Mode.EXPLORE -> ExploreGrid(discovery,overview,pick,cover)
                                                 Mode.YEAR -> YearBoard(discovery,model.boards,pick) { title ->
                                                     searchFilter=index+1
@@ -527,7 +531,7 @@ internal fun Poster(row: Title, modifier: Modifier) {
 private fun Browse(
     key: ListKey, grid: LazyGridState, feeds: ShelfFeeds,
     open: (Page) -> Unit, select: (Title) -> Unit, cover: @Composable (Title, Modifier) -> Unit, overview: Overview, slides: PagerState?,
-    discovery:Discovery,changeLane:(Int)->Unit,active:Boolean
+    discovery:Discovery,changeLane:(Int)->Unit,active:Boolean,pagerIdle:Boolean
 ) {
     val section = key.section
     var refresh by remember(key) { mutableIntStateOf(0) }
@@ -535,7 +539,10 @@ private fun Browse(
     val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val lifecycle = (LocalActivity.current as LifecycleOwner).lifecycle
     val phase by lifecycle.currentStateFlow.collectAsState()
+    // A vertical fling can briefly start a nested pager scroll without changing the
+    // settled page. Gate new requests on idle, but only cancel when the owner leaves.
     val visible = active && phase == Lifecycle.State.RESUMED
+    val canBegin by rememberUpdatedState(pagerIdle)
     var handled by remember(key) { mutableIntStateOf(0) }
     var manualRefresh by remember(key) { mutableStateOf(false) }
     fun reload() {
@@ -556,6 +563,7 @@ private fun Browse(
     var consumed by remember(key) { mutableIntStateOf(0) }
     LaunchedEffect(key,visible,refresh) {
         if (!visible) return@LaunchedEffect
+        snapshotFlow { canBegin }.first { it }
         val manual = refresh != handled
         handled = refresh
         manualRefresh = manual
@@ -585,7 +593,7 @@ private fun Browse(
             val count = feed.stream?.cards?.size ?: firstCount.value
             val last = grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
             when {
-                feed.loading || feed.supplementing || feed.paging || refresh != handled -> null
+                !canBegin || feed.loading || feed.supplementing || feed.paging || refresh != handled -> null
                 request != consumed -> Pair(request, true)
                 feed.tail == Tail.READY && (feed.error == null || feed.resumePaging) &&
                     grid.layoutInfo.totalItemsCount == headers + count + 1 && nearTail(last,headers,count) ->
@@ -638,7 +646,7 @@ private fun Browse(
             if (slides != null) item(key = "精选", span = { GridItemSpan(maxLineSpan) }) {
                 when {
                     featured.isNotEmpty() && section==Section.BOOK -> BookShowcase(featured,select)
-                    featured.isNotEmpty() -> Featured(featured,slides,discovery,visible && !moving.value && !feed.loading && feed.error==null,refresh,select)
+                    featured.isNotEmpty() -> Featured(featured,slides,discovery,visible && pagerIdle && !moving.value && !feed.loading && feed.error==null,refresh,select)
                     feed.loading -> Box(Modifier.fillMaxWidth().height(heroHeight(section==Section.BOOK))
                         .clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center) { LoadingIndicator() }

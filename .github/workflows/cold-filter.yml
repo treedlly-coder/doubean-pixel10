@@ -35,7 +35,7 @@ jobs:
           "$ANDROID_HOME/platform-tools/adb" version
           if [[ ! -w /dev/kvm ]]; then sudo chgrp "$(id -gn)" /dev/kvm; sudo chmod g+rw /dev/kvm; fi
           DOUBEAN_UI_FIXTURE=1 python3 tools/pixel_screen.py prepare
-      - name: Verify thirty independent cold starts and first taps without internet permission
+      - name: Verify fifty independent cold starts and first taps without internet permission
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
