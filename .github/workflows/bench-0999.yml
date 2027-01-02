@@ -1,5 +1,6 @@
 name: 0.99.9 signed home memory and scroll measurements
 on:
+  workflow_dispatch:
   push:
     branches: ["pixel10/0.99.9-memory"]
     paths: [".github/workflows/bench-0999.yml", "tools/bench999*.py"]
@@ -13,7 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [public, cache1, cache2, cache3]
+        # The public and first two fixture runs already completed on the same APK.
+        scenario: ${{ fromJSON(github.event_name == 'push' && '["cache3"]' || '["public","cache1","cache2","cache3"]') }}
     env:
       CASE: ${{ matrix.scenario }}
       APP: com.github.bumblebee202111.doubean.pixel10
@@ -81,8 +83,16 @@ jobs:
           if [[ "$CASE" != public ]]; then
             # Only seed public test caches on a disposable Google APIs test AVD.
             adb shell getprop ro.kernel.qemu | grep 1
-            adb root
-            adb wait-for-device
+            # ADB may close its own socket during the AVD service restart.
+            # Wait for reconnection and require the correct state before provisioning.
+            for attempt in 1 2 3; do
+              sleep 2
+              adb root || echo "Waiting for emulator debug bridge"
+              sleep 3
+              timeout 40 adb wait-for-device
+              if [[ "$(adb shell id -u | tr -d '\r')" = 0 ]]; then break; fi
+            done
+            test "$(adb shell id -u | tr -d '\r')" = 0
             target="/data/user/0/$APP/cache"
             owner=$(adb shell stat -c %u "$target" | tr -d '\r')
             [[ "$owner" =~ ^[0-9]+$ ]] && (( owner >= 10000 )) || exit 1
@@ -94,8 +104,10 @@ jobs:
             adb shell chown -R "$owner:$owner" "$target"
             adb shell restorecon -RF "$target"
             adb shell ls -lZ "$target"
-            adb unroot
-            adb wait-for-device
+            adb unroot || echo "Waiting for emulator reconnect"
+            sleep 3
+            timeout 40 adb wait-for-device
+            test "$(adb shell id -u | tr -d '\r')" = 2000
           fi
           sleep 5
           python3 -u tools/bench999.py
